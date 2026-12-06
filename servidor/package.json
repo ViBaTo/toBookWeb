@@ -1,0 +1,13 @@
+{
+  "name": "tobook-servidor",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Servidor del agente de reservas de tobook (funciones que llama Retell). Se despliega en Railway.",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "start": "node index.js"
+  }
+}

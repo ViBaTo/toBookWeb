@@ -23,3 +23,10 @@ dist-ssr
 *.sln
 *.sw?
 .vercel
+
+# Secretos (claves de Supabase, Retell, avisos): nunca al repo
+.env
+.env.*
+!.env.example
+servidor/.env*
+!servidor/.env.example

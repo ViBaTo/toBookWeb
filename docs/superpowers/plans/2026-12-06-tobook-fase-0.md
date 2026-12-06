@@ -117,7 +117,7 @@ expect(resolverFecha('no sé', ahora)).toBe(null)
   - reserva válida → `ok:true` y `avisar` llamado una vez con tipo `'nueva'`;
   - `tobook_reservar` devuelve `sin_aforo` → `ok:false`, `avisar` no se llama;
   - mismo `call_id` dos veces → una sola reserva y un solo aviso;
-  - `agent_id` desconocido → 404; firma inválida → 401;
+  - `agent_id` desconocido → 200 `ok:false` motivo `error` (fallo del sistema: nunca reserva) y aviso a la guardia «*» de `LOCALES_RESPALDO`; firma inválida → 401;
   - `fecha_texto` que no se entiende → `ok:false, motivo:'fecha_no_entendida'`;
   - cancelar con teléfono y fecha que coinciden → `canceladas:1` y aviso `'cancelada'`; sin coincidencia → `canceladas:0`, sin aviso;
   - el teléfono se compara normalizado (`+34 600 11 22 33` = `600112233`).

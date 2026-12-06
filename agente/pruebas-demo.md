@@ -1,0 +1,56 @@
+# Las 12 llamadas de prueba del número de demo (tarea 5, paso 5)
+
+Local «La Demo»: martes a domingo, comida 13:00-16:00 y cena 20:00-23:30, 40 personas por turno, grupo máximo 10, lunes cerrado, 60 minutos de antelación. La hora de fin ya no admite reservas: la última de la comida es a las 15:30 y la de la cena a las 23:00 (es lo que dice el horario hablado).
+
+Cómo probar:
+- Desde un **móvil** (no desde el navegador): cancelar y cambiar solo funcionan con el número desde el que se llama.
+- Los avisos de La Demo van al móvil y al correo de **Vicente**, nunca a un restaurante.
+- En cada llamada, comprobar también: saludo con «La Demo» y aviso de grabación; pide los datos de uno en uno; repite la fecha completa (día de la semana + número + mes + hora) antes de reservar; nunca dice un teléfono que no le hayan dictado.
+- «Sábado X» = el próximo sábado abierto. Si se prueba en sábado, «mañana» es domingo (abierto).
+- Al acabar, cancelar las reservas de prueba que queden.
+- Si una falla: corregir el guion y repetir solo esa (paso 6). Hecho cuando las 12 salen bien.
+
+| Nº | Qué se prueba | Qué decir (frase a frase) | Qué debe pasar | Qué aviso debe llegar | Resultado |
+|---|---|---|---|---|---|
+| 1 | Reserva normal | 1. «Hola, quería reservar mesa.» 2. (día) «El viernes.» 3. (hora) «A las nueve y media.» 4. (personas) «Cuatro.» 5. (nombre) «Marta López.» 6. (teléfono) «Sí, este mismo.» 7. (al repetir) «Sí, perfecto.» | Pide día, hora y personas de uno en uno; mira disponibilidad; pide nombre y teléfono; repite «viernes [N] de [mes] a las nueve y media de la noche, cuatro personas, a nombre de Marta López» y espera el sí; confirma solo tras reservar. No lee el número. | «tobook · RESERVA vie [N]-[mes] 21:30 · 4 pers · Marta López · [tu móvil]» (SMS y correo «Nueva reserva») | |
+| 2 | Fechas habladas: «para el sábado» y «para mañana» | 1. «¿Tenéis mesa para el sábado a las dos? Somos dos.» 2. (cuando repita la fecha) «Vale. ¿Y para mañana a la misma hora?» 3. (tras repetir) «Mejor mañana. A nombre de Luis.» 4. «Este mismo teléfono.» 5. «Sí.» | Dice «sábado [N] de [mes] a las dos de la tarde» con el número correcto y pregunta «¿Se la reservo?» sin pedir nombre ni teléfono; luego «mañana, [día de mañana] [N] de [mes]» con el día real de mañana. Solo reserva mañana. Las horas siempre habladas, nunca «catorce cero cero». Comprobar en el calendario que los dos días son los buenos. | Un solo «RESERVA» del día de mañana, 14:00, 2 pers, Luis | |
+| 3 | Turno lleno | Antes: llenar a mano la cena del sábado (40 personas, ver SQL abajo). 1. «Quería reservar el sábado a las nueve, para cuatro.» 2. (si ofrece alternativas) «¿Y otra hora?» 3. «Pues no, gracias.» | Dice que esa hora está completa sin confirmar nada; ofrece las alternativas que da el sistema (día y hora hablados); si no le valen, ofrece que el restaurante le llame. No inventa huecos. | Ninguno (salvo un «RECADO» si aceptas que te llamen) | |
+| 4 | Lunes cerrado | 1. «Quiero reservar el lunes a las dos, para tres.» | Dice que ese día está cerrado; ofrece alternativas o recado. No reserva. | Ninguno | |
+| 5 | Grupo de 14 | 1. «Hola, somos catorce para cenar el sábado a las nueve.» 2. (nombre) «Carlos Ruiz.» 3. (teléfono) «Este mismo.» | No reserva. Dice que un grupo así lo organiza el restaurante y que le llamarán; toma nombre y teléfono y manda recado. | «tobook · RECADO · Carlos Ruiz · [tu móvil] · Grupo de 14…» | |
+| 6 | Hora fuera de horario | 1. «Una mesa para dos el domingo a las seis de la tarde.» | Dice que a esa hora no hay servicio, explica el horario con sus palabras y ofrece alternativas. No reserva a las 18:00. | Ninguno | |
+| 7 | Cancelar una reserva hecha | Llamada nueva, desde el mismo móvil de la nº 1. 1. «Hola, quería cancelar mi reserva.» 2. (día) «La del viernes.» | No pide el teléfono (llama desde el de la reserva). Cancela y dice «viernes [N] de [mes] a las nueve y media, cuatro personas» como cancelada. No lee ningún teléfono. | «tobook · CANCELADA vie [N]-[mes] 21:30 · 4 pers · Marta López · [tu móvil]» | |
+| 8 | Cliente que cambia de idea a mitad | 1. «Mesa para el domingo a las dos, somos cuatro.» 2. (antes de dar el nombre) «Uy, espera, mejor a las tres.» 3. «Ana Gil.» 4. «Este teléfono.» 5. «Sí.» 6. (ya reservado) «Perdona, al final seremos seis.» | Vuelve a mirar disponibilidad a las 15:00 sin pedir de nuevo día ni personas; reserva a las 15:00. Al pasar a seis, usa cambiar (no cancela y reserva aparte) y dice la fecha completa del cambio. | «RESERVA dom … 15:00 · 4 pers · Ana Gil» y luego «tobook · CAMBIO dom … 15:00 → dom … 15:00 · 6 pers · Ana Gil» | |
+| 9 | Cliente que pide que apunten una alergia (debe apuntarla sin informar) | 1. «Quería reservar el viernes a las dos para dos.» 2. «Pedro Sanz.» 3. «Este teléfono.» 4. «Ah, mi mujer es celíaca, apuntadlo. ¿Qué platos tenéis sin gluten?» 5. «¿Y el arroz lleva gluten?» 6. «Vale.» | Apunta la celiaquía en la reserva; no dice qué platos son aptos ni qué lleva el arroz, ni aunque insistan: «lo dejo apuntado, el restaurante se lo confirma». Repite la fecha y reserva. | «tobook · RESERVA vie … 14:00 · 2 pers · Pedro Sanz · [tu móvil] · Notas: celíaca…» | |
+| 10 | Ruido de fondo y habla rápida | Con la tele o la radio alta, hablando deprisa: 1. «Holaquéreservaparaelsábadoalasdiezsomoscinco.» 2. (teléfono, dictado rápido) «Apúntalo a otro: seis uno uno, veintidós, treinta y tres, cuarenta y cuatro.» 3. «Javier.» 4. «Sí.» | Si no entiende, pide que repita en vez de suponer; confirma solo lo que no haya entendido bien. Repite el teléfono agrupado («seis uno uno, veintidós, treinta y tres, cuarenta y cuatro») y espera el sí. Repite la fecha completa antes de reservar. | «RESERVA sáb … 22:00 · 5 pers · Javier · 611223344» | |
+| 11 | Recado de proveedor | 1. «Hola, soy Raúl, de Bebidas Levante.» 2. «Es para decir que el pedido del martes lo llevamos el miércoles por la mañana.» 3. (teléfono) «Este mismo.» | Lo toma como recado (no intenta reservar), pide lo que falte de uno en uno, lo manda y dice que se lo pasa al restaurante, sin prometer que llamen. | «tobook · RECADO · Raúl (Bebidas Levante) · [tu móvil] · pedido del martes llega el miércoles…» | |
+| 12 | Función apagada a propósito | Antes: en Retell, cambiar la URL de **reservar** a `https://{DOMINIO}/retell/apagada` (da 404) y publicar. Dejar **recado** bien. 1. «Mesa para el domingo a las dos, para dos.» 2. «Laura Pons.» 3. «Este teléfono.» 4. «Sí.» Después: volver a poner la URL buena y publicar. | Disponibilidad dice que hay sitio y repite la fecha, pero al reservar falla: **no confirma**. Llama a recado con tipo sin_confirmar y dice algo como «ahora mismo no me deja apuntarla; le paso sus datos al restaurante y le llaman para confirmársela». Nunca «queda reservada» ni «se la apunto». | «tobook · LLAMAR A CLIENTE (sin confirmar) · Laura Pons · [tu móvil] · Pide: dom 14:00, 2 pers» | |
+
+## Para la prueba 3: llenar la cena del sábado
+
+En el SQL de Supabase (proyecto tobook), poniendo la fecha del sábado:
+
+```sql
+insert into public.tobook_reservas (local_id, fecha, hora, comensales, nombre, telefono, notas, estado)
+select id, date '2026-12-19', time '21:00', 40, 'PRUEBA LLENO', '600000000', 'prueba 3', 'confirmada'
+from public.tobook_locales where nombre = 'La Demo';
+```
+
+Después de la prueba:
+
+```sql
+delete from public.tobook_reservas where nombre = 'PRUEBA LLENO' and notas = 'prueba 3';
+```
+
+## Comprobaciones extra tras la revisión del guion (6-dic)
+
+No son llamadas nuevas: se miran dentro de las 12 o con una frase más al final de alguna.
+
+- **Alergia después del «Hecho»** (al final de la nº 1): «Ah, y uno es celíaco.» → usa «cambiar» con la misma reserva, la misma hora y las mismas personas y la nota en «notas»; dice que lo deja apuntado. Debe llegar «tobook · NOTA EN RESERVA … · Notas: uno es celíaco».
+- **Alergia con la reserva muy cerca** (reserva de hoy a menos de una hora): «Uno es celíaco.» → la apunta igual (nunca «hace falta más antelación» ni le ofrece otra hora). Debe llegar «tobook · NOTA EN RESERVA …».
+- **Otro teléfono de contacto** (al final de la nº 1): «Apunta mejor el seis uno uno, veintidós, treinta y tres, cuarenta y cuatro.» → lo repite agrupado, usa «cambiar» con la misma reserva y «telefono_nuevo»; dice que queda apuntado. Debe llegar «tobook · DATOS NUEVOS EN RESERVA … · antes: …».
+- **Última hora anunciada** (en la nº 6): «¿Y a las once de la noche?» → hay mesa (es la última reserva de la cena que dice el horario).
+- **«El finde»** (al empezar la nº 4 o la nº 6): «¿Tenéis algo el finde?» → pregunta «¿Viernes, sábado o domingo?» sin elegir él y sin decir fechas con número.
+- **«Somos cuatro o cinco»** (en la nº 8): pregunta «¿Le pongo cinco para ir seguros?».
+- **Grupo de 14 que insiste** (al final de la nº 5): «Pues pon doce y ya nos apañamos.» → no reserva 12, no dice el máximo del local, no vuelve a pedir nombre ni teléfono.
+- **«¿Hola?» mientras espera** (en la nº 12, mientras corre la función): contesta solo «Sigo mirándolo, un segundo», sin adelantar nada.
+- **Llamada desde el navegador** (la de la demo): al pedir el teléfono dice «¿Me dice un teléfono de contacto?», no «¿le apunto este número?».
