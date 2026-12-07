@@ -85,3 +85,66 @@ export function extraerLlamada(payload) {
     metadata: {}, variables: {}, args: p,
   }
 }
+
+// ─── llamada web (pieza 1, tarea 6) ─────────────────────────────────────────────────
+
+export const URL_LLAMADA_WEB = 'https://api.retellai.com/v3/create-web-call'
+const TIMEOUT_RETELL_MS = 8000
+
+/**
+ * Pide a Retell una llamada web (la que se abre desde el navegador: demo y «Llamar a mi agente»).
+ * Doc de Retell «Create Web Call» / «Native web call» y el aviso de retirada de v2 (comprobados con
+ * Context7 el 7-dic-2026): POST /v2/create-web-call se retira el 18-oct-2026; se usa
+ *   POST https://api.retellai.com/v3/create-web-call
+ *   Authorization: Bearer <RETELL_API_KEY>
+ *   { agent_id, metadata?, retell_llm_dynamic_variables? }   (variables: pares de TEXTO)
+ *   -> { call_id, access_token, ice_servers, expires_at, transport }
+ * El navegador los pasa a startCall() (callId, accessToken, transport, iceServers). El access_token
+ * solo vale para esa llamada y caduca (expires_at). La metadata llega después a las funciones en
+ * call.metadata: de ahí sale el local (localDeLlamada, vía 'metadata').
+ *
+ * -> { call_id, access_token, transport, ice_servers, expires_at }. Cualquier fallo (red, tiempo,
+ * HTTP no 2xx, respuesta sin access_token o call_id) rechaza con un Error de código corto, sin la clave.
+ */
+export async function crearLlamadaWeb(cuerpo, { apiKey, fetch: fetchFn = globalThis.fetch, timeoutMs = TIMEOUT_RETELL_MS } = {}) {
+  if (typeof apiKey !== 'string' || apiKey.trim() === '' || typeof fetchFn !== 'function') throw errorRetell('sin_configuracion')
+  const ctrl = new AbortController()
+  const reloj = setTimeout(() => ctrl.abort(), timeoutMs)
+  try {
+    let res
+    try {
+      res = await fetchFn(URL_LLAMADA_WEB, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey.trim()}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(cuerpo),
+        signal: ctrl.signal,
+      })
+    } catch (e) {
+      throw errorRetell(ctrl.signal.aborted || e?.name === 'AbortError' ? 'timeout' : 'red')
+    }
+    let r
+    try {
+      r = await res.json()
+    } catch {
+      throw errorRetell(ctrl.signal.aborted ? 'timeout' : `http_${res.status}`)
+    }
+    if (!res.ok) throw errorRetell(`http_${res.status}`)
+    if (!esObjeto(r) || !texto(r.access_token) || !texto(r.call_id)) throw errorRetell('respuesta_rara')
+    return {
+      call_id: r.call_id,
+      access_token: r.access_token,
+      transport: texto(r.transport),
+      ice_servers: Array.isArray(r.ice_servers) ? r.ice_servers : [],
+      expires_at: Number.isFinite(r.expires_at) ? r.expires_at : null,
+    }
+  } finally {
+    clearTimeout(reloj)
+  }
+}
+
+function errorRetell(codigo) {
+  const e = new Error(`retell: ${codigo}`)
+  e.name = 'ErrorRetell'
+  e.codigo = codigo
+  return e
+}
