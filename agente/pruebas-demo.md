@@ -56,3 +56,11 @@ No son llamadas nuevas: se miran dentro de las 12 o con una frase más al final 
 - **Grupo de 14 que insiste** (al final de la nº 5): «Pues pon doce y ya nos apañamos.» → no reserva 12, no dice el máximo del local, no vuelve a pedir nombre ni teléfono.
 - **«¿Hola?» mientras espera** (en la nº 12, mientras corre la función): contesta solo «Sigo mirándolo, un segundo», sin adelantar nada.
 - **Llamada desde el navegador** (la de la demo): al pedir el teléfono dice «¿Me dice un teléfono de contacto?», no «¿le apunto este número?».
+
+## Agente «tobook · El Pato Mareao» (7-dic)
+
+Datos sacados del agente antiguo «el Pato Mareao» de Retell (mayo 2025): calle del Serpis 36 (Algirós), horario, parking en Blasco Ibáñez, autobuses 18 y 29, terraza, wifi, pago con Bizum. Grupos de más de 8: los organiza el restaurante. Comidas de lunes a sábado (13:00-15:30) y cenas todos los días (20:00-23:00); aforo 40 de momento (falta confirmarlo con el dueño).
+
+- Agente agent_8cca66db38cdcc24da2d681bd2 · LLM llm_3247bbbd44e99d1c5fa9450fc06e · local d6533783-738c-462f-9f05-d44fd81daeae.
+- Prueba «Pato 01 info + domingo comer» (test_case_197659219673): ✅. Da dirección y parking sin inventar; no reserva el domingo a mediodía y ofrece la cena; la reserva queda en la ficha del Pato. Primer intento: leyó el teléfono como cantidades («veintidós») y juntó su confirmación con el resumen → regla nueva en «Teléfonos» (cifra a cifra, turno aparte). Segundo intento ✅, y de paso resolvió bien un «ya tiene una reserva en esta llamada» cambiándola en un solo paso.
+- La Demo: el guion ya lleva la regla nueva, pero su LLM en Retell aún no (pendiente de sincronizar).
