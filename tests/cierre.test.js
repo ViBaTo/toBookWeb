@@ -24,6 +24,8 @@ const SQL = readFileSync(new URL('../supabase/tobook_fase0.sql', import.meta.url
 const GUION = readFileSync(new URL('../agente/guion-restaurante.md', import.meta.url), 'utf8')
 
 const CLAVE = 'key_cierre'
+// Número marcado del local (tobook_numeros): de él sale el local desde la pieza 1, tarea 4.
+const NUMERO_LOCAL = '+34960000000'
 const SABADO_11H = new Date('2026-12-12T10:00:00Z') // sábado 12-dic, 11:00 en Madrid
 const LOCAL = Object.freeze({
   id: 'local-cierre',
@@ -48,13 +50,13 @@ function peticion(args, call = {}) {
   const rawBody = JSON.stringify({
     name: 'f',
     args,
-    call: { call_type: 'phone_call', call_id: `call_cierre_${Date.now()}_${++n}`, agent_id: LOCAL.retell_agent_id, from_number: '+34611223344', ...call },
+    call: { call_type: 'phone_call', call_id: `call_cierre_${Date.now()}_${++n}`, agent_id: LOCAL.retell_agent_id, to_number: NUMERO_LOCAL, from_number: '+34611223344', ...call },
   })
   return { rawBody, headers: { 'x-retell-signature': firmar(rawBody) } }
 }
 function deps(db = {}, extra = {}) {
   return {
-    db: { obtenerLocalPorAgente: vi.fn(async (a) => (a === LOCAL.retell_agent_id ? LOCAL : null)), ocupacion: vi.fn(async () => []), ...db },
+    db: { obtenerLocalPorNumero: vi.fn(async (n) => (n === NUMERO_LOCAL ? LOCAL : null)), ocupacion: vi.fn(async () => []), ...db },
     avisar: vi.fn(async () => ({ sms: true, correo: true })),
     env: { RETELL_API_KEY: CLAVE, LOCALES_RESPALDO: JSON.stringify({ '*': GUARDIA }) },
     ahora: () => new Date(SABADO_11H),
@@ -487,10 +489,10 @@ describe('C · desdeDonde', () => {
   })
 })
 
-describe('C · agent_id desconocido = fallo del sistema (200, ok:false error) + aviso a la guardia', () => {
+describe('C · número sin local = fallo del sistema (200, ok:false error) + aviso a la guardia', () => {
   it('reservar', async () => {
     const d = deps({ reservar: vi.fn() })
-    const r = await reservar({ ...peticion({ fecha_texto: '2026-12-19', hora: '21:00', comensales: 2, nombre: 'Ana' }, { agent_id: 'agent_no_existe' }), deps: d })
+    const r = await reservar({ ...peticion({ fecha_texto: '2026-12-19', hora: '21:00', comensales: 2, nombre: 'Ana' }, { to_number: '+34960000091' }), deps: d })
     expect(r.status).toBe(200)
     expect(r.body).toMatchObject({ ok: false, motivo: 'error' })
     expect(d.db.reservar).not.toHaveBeenCalled()

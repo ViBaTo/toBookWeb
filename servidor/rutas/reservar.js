@@ -23,8 +23,9 @@ import {
   abrir, respuesta, evaluar, alternativasTrasLleno, avisosEnviados, avisarUnaVez, enviarConGuardia, avisarEnSegundoPlano, registrarFallo,
   claveSinConfirmar, claveHuboSinConfirmar,
   fechaHablada, horaPedida, comensalesPedidos, textoPlano, mensajeNoCabe, horaHablada, aLaHora, diaRelativo, diaParaDecir,
-  MENSAJE_ERROR_RESERVA, MENSAJE_ERROR_SIN_AVISO,
+  MENSAJE_ERROR_RESERVA, MENSAJE_ERROR_SIN_AVISO, MENSAJE_SOLO_RECADOS,
 } from '../lib/comun.js'
+import { numeroDeLlamada } from '../lib/local.js'
 
 const RUTA = '/retell/reservar'
 
@@ -66,7 +67,7 @@ export async function reservar({ rawBody, headers, deps }) {
         // Si al local no le llega por ningún canal, a la guardia «*» (la reserva puede incluso
         // haber quedado guardada: dudosa).
         enviar: () =>
-          enviarConGuardia({ deps, local, datos, tipo: 'sin_confirmar', ruta: RUTA, call_id, fase: 'aviso_sin_confirmar', agent_id: llamada.agent_id }),
+          enviarConGuardia({ deps, local, datos, tipo: 'sin_confirmar', ruta: RUTA, call_id, fase: 'aviso_sin_confirmar', numero: numeroDeLlamada(llamada) }),
         ruta: RUTA,
         call_id,
         fase: 'aviso_sin_confirmar',
@@ -85,7 +86,9 @@ export async function reservar({ rawBody, headers, deps }) {
     )
   }
 
-  // abrir() ya registró el fallo (base caída, agente sin local, local sin destino de aviso).
+  // Local en impago, de baja o desactivado: no se reserva ni se mira el aforo; el agente toma recado.
+  if (entrada.soloRecados) return respuesta(200, { ok: false, motivo: 'error', mensaje_para_agente: MENSAJE_SOLO_RECADOS }, call_id)
+  // abrir() ya registró el fallo (base caída, número sin local, local sin destino de aviso).
   if (entrada.errorBase) return falloSistema(entrada.localConocido, 'buscar_local', entrada.errorBase)
   const { local } = entrada
 
@@ -181,7 +184,7 @@ export async function reservar({ rawBody, headers, deps }) {
       if (!avisosEnviados.has(claveNueva) && (!existente || huboSinConfirmar)) {
         avisosEnviados.set(claveNueva, true)
         // No retrasa la respuesta, pero si no sale se reintenta y acaba en la guardia (comun.js).
-        avisarEnSegundoPlano({ deps, local, reserva: { ...pedido, fecha, telefono }, tipo: 'nueva', ruta: RUTA, call_id })
+        avisarEnSegundoPlano({ deps, local, reserva: { ...pedido, fecha, telefono }, tipo: 'nueva', ruta: RUTA, call_id, numero: numeroDeLlamada(llamada) })
       }
       const fh = fechaHablada(fecha, ahora)
       return respuesta(

@@ -9,12 +9,14 @@ import { telefonosDeLlamada } from '../servidor/lib/comun.js'
 import { leerTelefono } from '../servidor/lib/telefono.js'
 
 const CLAVE = 'key_retell_final2'
+// Número marcado del local (tobook_numeros): de él sale el local desde la pieza 1, tarea 4.
+const NUMERO_LOCAL = '+34960000000'
 const AHORA = new Date('2026-12-12T10:00:00Z') // sábado, 11:00 Madrid
 
 const DEMO = {
   id: 'local-demo',
   nombre: 'La Demo',
-  retell_agent_id: 'agent_demo',
+  retell_agent_id: 'agent_demo', call_type: 'phone_call', to_number: NUMERO_LOCAL,
   telefono_aviso: '+34600998877',
   email_aviso: 'dueno@lademo.es',
   turnos: [
@@ -37,7 +39,7 @@ let puerto
 beforeAll(async () => {
   deps = {
     db: {
-      obtenerLocalPorAgente: vi.fn(async (a) => (a === 'agent_demo' ? DEMO : null)),
+      obtenerLocalPorNumero: vi.fn(async (n) => (n === NUMERO_LOCAL ? DEMO : null)),
       ocupacion: vi.fn(async () => []),
       reservar: vi.fn(async (p) => ({ ok: true, reserva_id: 'res-1', existente: false, fecha: p.fecha, hora: p.hora, comensales: p.comensales })),
       cancelar: vi.fn(async () => ({ ok: true, canceladas: 0, reservas: [], opciones: [] })),
@@ -93,7 +95,7 @@ describe('teléfono de confianza: números que NO identifican a una persona', ()
     const raw = JSON.stringify({
       name: 'cancelar',
       args: { fecha_texto: 'el sábado 19' },
-      call: { call_type: 'phone_call', call_id: 'call_oculto_2', agent_id: 'agent_demo', from_number: '+266696687' },
+      call: { call_type: 'phone_call', call_id: 'call_oculto_2', agent_id: 'agent_demo', to_number: NUMERO_LOCAL, from_number: '+266696687' },
     })
     const r = await post('/retell/cancelar', raw)
     expect(r.status).toBe(200)
@@ -105,7 +107,7 @@ describe('teléfono de confianza: números que NO identifican a una persona', ()
     const raw = JSON.stringify({
       name: 'reservar',
       args: { fecha_texto: 'el sábado 19', hora: '21:00', comensales: 2, nombre: 'Ana' },
-      call: { call_type: 'phone_call', call_id: 'call_oculto_1', agent_id: 'agent_demo', from_number: '+266696687' },
+      call: { call_type: 'phone_call', call_id: 'call_oculto_1', agent_id: 'agent_demo', to_number: NUMERO_LOCAL, from_number: '+266696687' },
     })
     const r = await post('/retell/reservar', raw)
     expect(r.json.ok).not.toBe(true)
@@ -156,7 +158,7 @@ describe('recado: el mismo recado repetido en la misma llamada', () => {
     const raw = JSON.stringify({
       name: 'recado',
       args: { tipo: 'recado', nombre: 'Proveedor', telefono: '600112233', texto: 'Llamen al proveedor de bebidas' },
-      call: { call_type: 'phone_call', call_id: 'call_recado_rep', agent_id: 'agent_demo', from_number: '+34600112233' },
+      call: { call_type: 'phone_call', call_id: 'call_recado_rep', agent_id: 'agent_demo', to_number: NUMERO_LOCAL, from_number: '+34600112233' },
     })
     for (let i = 0; i < 3; i++) await post('/retell/recado', raw)
     expect(deps.avisar).toHaveBeenCalledTimes(1)

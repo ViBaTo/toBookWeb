@@ -14,6 +14,8 @@ import { normalizarTelefono, esTelefonoValido } from '../servidor/lib/telefono.j
 import { crearServidor, MAX_CUERPO } from '../servidor/index.js'
 
 const CLAVE = 'key_retell_adversario'
+// Número marcado del local (tobook_numeros): de él sale el local desde la pieza 1, tarea 4.
+const NUMERO_LOCAL = '+34960000000'
 const AHORA = new Date('2026-12-12T10:00:00Z') // sábado 12-dic-2026, 11:00 Madrid
 
 const DEMO = Object.freeze({
@@ -43,7 +45,7 @@ function peticion(args, call = {}) {
   const rawBody = JSON.stringify({
     name: 'f',
     args,
-    call: { call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, from_number: '+34611223344', ...call },
+    call: { call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, call_type: 'phone_call', to_number: NUMERO_LOCAL, from_number: '+34611223344', ...call },
   })
   return { rawBody, headers: { 'x-retell-signature': firmar(rawBody) } }
 }
@@ -53,7 +55,7 @@ function dbComoSql({ local = DEMO, ocupacion = [] } = {}) {
   const reservas = []
   return {
     reservas,
-    obtenerLocalPorAgente: vi.fn(async (a) => (a === local.retell_agent_id ? local : null)),
+    obtenerLocalPorNumero: vi.fn(async (n) => (n === NUMERO_LOCAL ? local : null)),
     ocupacion: vi.fn(async () => ocupacion),
     reservar: vi.fn(async (p) => {
       const previa = reservas.find((r) => r.call_id === p.call_id && r.estado === 'confirmada')
@@ -110,12 +112,12 @@ describe('cambiar la reserva dentro de la misma llamada (cancelar y volver a res
 describe('base caída: nunca ok:true y SIEMPRE sale el aviso sin_confirmar', () => {
   it('reservar con la base caída al buscar el local (proceso recién arrancado) -> aviso sin_confirmar igualmente', async () => {
     const db = dbComoSql()
-    db.obtenerLocalPorAgente = vi.fn(async () => {
+    db.obtenerLocalPorNumero = vi.fn(async () => {
       throw new Error('red')
     })
     const d = deps(db)
     const r = await reservar({
-      ...peticion({ fecha_texto: 'el domingo', hora: '14:00', comensales: 4, nombre: 'Ana' }, { agent_id: `agent_nunca_visto_${Date.now()}` }),
+      ...peticion({ fecha_texto: 'el domingo', hora: '14:00', comensales: 4, nombre: 'Ana' }, { to_number: '+34960000081' }),
       deps: d,
     })
     expect(r.body.ok).toBe(false)
@@ -125,12 +127,12 @@ describe('base caída: nunca ok:true y SIEMPRE sale el aviso sin_confirmar', () 
 
   it('recado (camino de emergencia) sale aunque la base no conteste y el local no esté en memoria', async () => {
     const db = dbComoSql()
-    db.obtenerLocalPorAgente = vi.fn(async () => {
+    db.obtenerLocalPorNumero = vi.fn(async () => {
       throw new Error('red')
     })
     const d = deps(db)
     const r = await recado({
-      ...peticion({ nombre: 'Ana', texto: 'quería mesa', tipo: 'sin_confirmar' }, { agent_id: `agent_nunca_visto_b_${Date.now()}` }),
+      ...peticion({ nombre: 'Ana', texto: 'quería mesa', tipo: 'sin_confirmar' }, { to_number: '+34960000082' }),
       deps: d,
     })
     expect(r.body.ok).toBe(true)
@@ -141,7 +143,7 @@ describe('base caída: nunca ok:true y SIEMPRE sale el aviso sin_confirmar', () 
     let llamada = 0
     const fetchFalso = vi.fn((url, init) => {
       llamada++
-      if (url.includes('tobook_locales')) return Promise.resolve(new Response(JSON.stringify([DEMO]), { status: 200 }))
+      if (url.includes('tobook_numeros')) return Promise.resolve(new Response(JSON.stringify([{ local: DEMO }]), { status: 200 }))
       if (url.includes('tobook_ocupacion')) return Promise.resolve(new Response('[]', { status: 200 }))
       return new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(Object.assign(new Error('a'), { name: 'AbortError' }))))
     })
@@ -159,7 +161,7 @@ describe('base caída: nunca ok:true y SIEMPRE sale el aviso sin_confirmar', () 
   it('cuerpo que se queda colgado (cabeceras sí, JSON no) -> también se corta', async () => {
     const fetchFalso = vi.fn(async () => ({ ok: true, status: 200, json: () => new Promise(() => {}) }))
     const db = crearDb({ url: 'https://x.supabase.co', clave: 'k', fetch: fetchFalso, timeoutMs: 30 })
-    await expect(db.obtenerLocalPorAgente('a')).rejects.toThrow()
+    await expect(db.obtenerLocalPorNumero(NUMERO_LOCAL)).rejects.toThrow()
   })
 
   it.each([
@@ -199,7 +201,7 @@ describe('nada lanza con argumentos raros del LLM', () => {
 
   it('args que no es objeto (string, lista, null) -> no lanza', async () => {
     for (const args of ['hola', [1, 2], null, 5]) {
-      const rawBody = JSON.stringify({ name: 'f', args, call: { call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id } })
+      const rawBody = JSON.stringify({ name: 'f', args, call: { call_type: 'phone_call', call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, to_number: NUMERO_LOCAL } })
       const r = await reservar({ rawBody, headers: { 'x-retell-signature': firmar(rawBody) }, deps: deps() })
       expect(r.status).toBe(200)
       expect(r.body.ok).toBe(false)
@@ -348,13 +350,13 @@ describe('firma de Retell', () => {
     expect(verificarRetell(raw, { 'x-retell-signature': firmar(raw, 'otra') }, CLAVE)).toBe(false)
   })
 
-  it('firma válida en otra ruta: el local sigue saliendo del agent_id firmado, no de los args', async () => {
+  it('firma válida en otra ruta: el local sigue saliendo del número firmado, no de los args', async () => {
     const d = deps()
     await reservar({
-      ...peticion({ fecha_texto: 'el domingo', hora: '14:00', comensales: 4, nombre: 'Ana', agent_id: 'agent_otro', local_id: 'otro' }),
+      ...peticion({ fecha_texto: 'el domingo', hora: '14:00', comensales: 4, nombre: 'Ana', agent_id: 'agent_otro', local_id: 'otro', to_number: '+34960000086' }),
       deps: d,
     })
-    expect(d.db.obtenerLocalPorAgente).toHaveBeenCalledWith(DEMO.retell_agent_id)
+    expect(d.db.obtenerLocalPorNumero).toHaveBeenCalledWith(NUMERO_LOCAL)
     expect(d.db.reservar.mock.calls[0][0].local_id).toBe(DEMO.id)
   })
 })
@@ -397,8 +399,8 @@ describe('servidor HTTP (puerto efímero)', () => {
   it('cuerpo de exactamente MAX_CUERPO se acepta; uno más -> 413', async () => {
     const base = await arrancar(deps())
     const relleno = (len) => {
-      const esqueleto = JSON.stringify({ name: 'f', args: { notas: '' }, call: { call_id: 'c', agent_id: DEMO.retell_agent_id } })
-      return JSON.stringify({ name: 'f', args: { notas: 'x'.repeat(len - esqueleto.length) }, call: { call_id: 'c', agent_id: DEMO.retell_agent_id } })
+      const esqueleto = JSON.stringify({ name: 'f', args: { notas: '' }, call: { call_type: 'phone_call', call_id: 'c', agent_id: DEMO.retell_agent_id, to_number: NUMERO_LOCAL } })
+      return JSON.stringify({ name: 'f', args: { notas: 'x'.repeat(len - esqueleto.length) }, call: { call_type: 'phone_call', call_id: 'c', agent_id: DEMO.retell_agent_id, to_number: NUMERO_LOCAL } })
     }
     const justo = relleno(MAX_CUERPO)
     expect(Buffer.byteLength(justo)).toBe(MAX_CUERPO)
@@ -411,7 +413,7 @@ describe('servidor HTTP (puerto efímero)', () => {
 
   it('con query string la ruta se reconoce; método raro en /salud -> 405', async () => {
     const base = await arrancar(deps())
-    const raw = JSON.stringify({ name: 'f', args: {}, call: { call_id: 'c', agent_id: 'desconocido' } })
+    const raw = JSON.stringify({ name: 'f', args: {}, call: { call_type: 'phone_call', call_id: 'c', agent_id: 'desconocido', to_number: '+34960000085' } })
     const r = await fetch(`${base}/retell/reservar?x=1`, { method: 'POST', body: raw, headers: { 'x-retell-signature': firmar(raw) } })
     // Agente sin local: fallo del sistema (200, ok:false, motivo error), no un 404 mudo.
     expect(r.status).toBe(200)
@@ -429,7 +431,7 @@ describe('servidor HTTP (puerto efímero)', () => {
     const raw = JSON.stringify({
       name: 'f',
       args: { fecha_texto: 'el domingo', hora: '14:00', comensales: 4, nombre: 'Ana' },
-      call: { call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, from_number: '+34611223344' },
+      call: { call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, call_type: 'phone_call', to_number: NUMERO_LOCAL, from_number: '+34611223344' },
     })
     const r = await fetch(`${base}/retell/reservar`, { method: 'POST', body: raw, headers: { 'x-retell-signature': firmar(raw) } })
     const texto = await r.text()
@@ -476,14 +478,14 @@ describe('R2: cancelar cuando la base falla', () => {
 describe('R2: base caída al buscar el local y teléfono mal dictado', () => {
   it('el aviso sin_confirmar lleva un teléfono al que se pueda llamar, o el agente no da por avisado al restaurante', async () => {
     const db = dbComoSql()
-    db.obtenerLocalPorAgente = vi.fn(async () => {
+    db.obtenerLocalPorNumero = vi.fn(async () => {
       throw new Error('red')
     })
     const d = deps(db)
     const r = await reservar({
       ...peticion(
         { fecha_texto: 'el domingo', hora: '14:00', comensales: 4, nombre: 'Ana', telefono: '611 22 33 4' },
-        { from_number: '+34622334455', agent_id: `agent_r2_tel_${Date.now()}` }
+        { from_number: '+34622334455', to_number: '+34960000083' }
       ),
       deps: d,
     })
@@ -616,11 +618,11 @@ describe('R3: avisos de emergencia', () => {
     // Con teléfono mal dictado cancelar pide el teléfono otra vez (no llega a la base)…
     expect(r.body.motivo).toBe('telefono_no_valido')
     // …y con la base caída al buscar el local, el aviso usa el from_number.
-    db.obtenerLocalPorAgente = vi.fn(async () => {
+    db.obtenerLocalPorNumero = vi.fn(async () => {
       throw new Error('red')
     })
     const r2 = await cancelar({
-      ...peticion({ fecha_texto: 'el domingo', telefono: '611 22 33 4' }, { from_number: '+34622334455', agent_id: `agent_r3_${Date.now()}` }),
+      ...peticion({ fecha_texto: 'el domingo', telefono: '611 22 33 4' }, { from_number: '+34622334455', to_number: '+34960000084' }),
       deps: d,
     })
     expect(r2.body.ok).toBe(false)

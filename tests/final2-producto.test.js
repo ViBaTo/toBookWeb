@@ -9,6 +9,8 @@ import { cancelar } from '../servidor/rutas/cancelar.js'
 import { cambiar } from '../servidor/rutas/cambiar.js'
 
 const CLAVE = 'key_retell_final2'
+// Número marcado del local (tobook_numeros): de él sale el local desde la pieza 1, tarea 4.
+const NUMERO_LOCAL = '+34960000000'
 const SABADO_11H = new Date('2026-12-12T10:00:00Z') // sábado 12-dic-2026, 11:00 Madrid
 
 const DEMO = Object.freeze({
@@ -35,7 +37,7 @@ function peticion(args, call = {}) {
   const rawBody = JSON.stringify({
     name: 'f',
     args,
-    call: { call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, from_number: '+34611223344', ...call },
+    call: { call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, call_type: 'phone_call', to_number: NUMERO_LOCAL, from_number: '+34611223344', ...call },
   })
   return { rawBody, headers: { 'x-retell-signature': firmar(rawBody) } }
 }
@@ -47,7 +49,7 @@ function dbComoSql() {
   const vista = (r) => ({ fecha: r.fecha, hora: r.hora, comensales: r.comensales })
   return {
     reservas,
-    obtenerLocalPorAgente: vi.fn(async (a) => (a === DEMO.retell_agent_id ? DEMO : null)),
+    obtenerLocalPorNumero: vi.fn(async (n) => (n === NUMERO_LOCAL ? DEMO : null)),
     ocupacion: vi.fn(async () => confirmadas().map(vista)),
     reservaDeLlamada: vi.fn(async () => null),
     reservar: vi.fn(async (p) => {

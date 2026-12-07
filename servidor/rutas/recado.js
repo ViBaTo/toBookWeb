@@ -21,6 +21,7 @@ import {
   abrir, respuesta, avisosEnviados, avisarUnaVez, enviarConGuardia, horaPedida, comensalesPedidos, textoPlano,
   claveSinConfirmar, claveHuboSinConfirmar,
 } from '../lib/comun.js'
+import { numeroDeLlamada } from '../lib/local.js'
 
 const RUTA = '/retell/recado'
 
@@ -94,7 +95,7 @@ export async function recado({ rawBody, headers, deps }) {
     // Si al local no le llega por ningún canal, a la guardia «*»: el recado es el último recurso
     // cuando todo lo demás falló, tiene que llegar a alguien.
     enviar: () =>
-      enviarConGuardia({ deps, local, datos: aviso, tipo, ruta: RUTA, call_id, fase: `aviso_${tipo}`, agent_id: llamada.agent_id }),
+      enviarConGuardia({ deps, local, datos: aviso, tipo, ruta: RUTA, call_id, fase: `aviso_${tipo}`, numero: numeroDeLlamada(llamada) }),
     ruta: RUTA,
     call_id,
     fase: `aviso_${tipo}`,

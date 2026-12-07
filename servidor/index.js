@@ -1,6 +1,7 @@
 // Servidor del agente de reservas de tobook (Railway). Node 22 (fijado en package.json: Railpack reduce «>=20» a Node 20, sin soporte), sin dependencias.
 //
 //   POST /retell/disponibilidad | /retell/reservar | /retell/cancelar | /retell/cambiar | /retell/recado
+//   POST /retell/entrante  -> aviso de llamada entrante: la ficha del local del número marcado
 //   GET  /salud  -> 200 {ok:true} (sin tocar la base; lo usa el healthcheck de Railway)
 //
 // crearServidor(deps) devuelve un http.Server SIN escuchar (para las pruebas). Solo al
@@ -14,12 +15,13 @@ import { reservar } from './rutas/reservar.js'
 import { cancelar } from './rutas/cancelar.js'
 import { cambiar } from './rutas/cambiar.js'
 import { recado } from './rutas/recado.js'
+import { entrante } from './rutas/entrante.js'
 import { crearDb } from './lib/db.js'
 import { avisar as avisarReal } from './lib/aviso.js'
 import { apurar, esperarPendientes, cuantosPendientes } from './lib/pendientes.js'
 import { tieneFirmaConForma } from './lib/retell.js'
 
-// Tope del cuerpo. Con args_at_root:false (obligatorio: el local sale de call.agent_id) Retell
+// Tope del cuerpo. Con args_at_root:false (obligatorio: el local sale de call.to_number o call.metadata) Retell
 // manda el objeto `call` entero, con el transcript hasta ese momento TRES veces (transcript,
 // transcript_object y transcript_with_tool_calls, estos dos con tiempos por palabra):
 // ~110 bytes por palabra hablada, ~18 KB por minuto. 64 KB se pasaba hacia los 3,5 minutos y
@@ -46,6 +48,7 @@ const RUTAS = {
   '/retell/cancelar': cancelar,
   '/retell/cambiar': cambiar,
   '/retell/recado': recado,
+  '/retell/entrante': entrante,
 }
 
 function enviar(res, status, body, extra = {}) {

@@ -28,6 +28,7 @@ import {
   telefonosDeLlamada, desdeDonde, reservaParaAgente, leerReservas,
   MENSAJE_CANCELAR_ERROR, MENSAJE_CANCELAR_ERROR_SIN_AVISO,
 } from '../lib/comun.js'
+import { numeroDeLlamada } from '../lib/local.js'
 
 const RUTA = '/retell/cancelar'
 
@@ -75,7 +76,7 @@ export async function cancelar({ rawBody, headers, deps }) {
             ruta: RUTA,
             call_id,
             fase: 'aviso_recado',
-            agent_id: llamada.agent_id,
+            numero: numeroDeLlamada(llamada),
           }),
         ruta: RUTA,
         call_id,
@@ -130,7 +131,7 @@ export async function cancelar({ rawBody, headers, deps }) {
 
   if (canceladas > 0) {
     for (const reserva of reservas) {
-      avisarEnSegundoPlano({ deps, local, reserva, tipo: 'cancelada', ruta: RUTA, call_id })
+      avisarEnSegundoPlano({ deps, local, reserva, tipo: 'cancelada', ruta: RUTA, call_id, numero: numeroDeLlamada(llamada) })
     }
     if (clave) {
       canceladoEnLlamada.set(clave, { canceladas, reservas, ts: Date.now() })
@@ -154,7 +155,7 @@ export async function cancelar({ rawBody, headers, deps }) {
       enviar: () =>
         enviarConGuardia({
           deps, local, datos: { nombre, telefono: tels.dictado, recado: texto }, tipo: 'recado',
-          ruta: RUTA, call_id, fase: 'aviso_cancelar_otro_numero', agent_id: llamada.agent_id,
+          ruta: RUTA, call_id, fase: 'aviso_cancelar_otro_numero', numero: numeroDeLlamada(llamada),
         }),
       ruta: RUTA,
       call_id,

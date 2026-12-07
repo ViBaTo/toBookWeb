@@ -1,7 +1,7 @@
 // Acceso a Supabase por PostgREST, con fetch nativo (sin SDK).
 //
 //   crearDb({ url, clave, fetch?, timeoutMs? })
-//     -> { obtenerLocalPorAgente, ocupacion, reservar, reservaDeLlamada, cancelar, cambiar }
+//     -> { obtenerLocalPorNumero, obtenerLocalPorId, ocupacion, reservar, reservaDeLlamada, cancelar, cambiar }
 //
 // - Clave secreta nueva (sb_secret_...) en la cabecera `apikey` (doc de Supabase: las claves
 //   nuevas van en `apikey`, no en Authorization). Entra como service_role.
@@ -26,7 +26,14 @@ export class ErrorBase extends Error {
 const COLUMNAS_LOCAL = [
   'id', 'nombre', 'retell_agent_id', 'telefono_aviso', 'email_aviso', 'turnos',
   'dias_cerrados', 'grupo_max', 'antelacion_min_minutos', 'activo',
+  'cuenta_id', 'nombre_hablado', 'estado', 'extras_lista', 'como_llegar', 'direccion',
 ].join(',')
+
+// Número marcado en E.164 (tobook_numeros solo admite '+34' y 9 cifras, ver supabase/tobook_pieza1.sql;
+// aquí se acepta cualquier E.164 y la base dirá que no existe). Lo demás no llega a la base.
+const E164 = /^\+[1-9][0-9]{6,14}$/
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const esLocal = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeoutMs = 4000 } = {}) {
   const base = typeof url === 'string' ? url.trim().replace(/\/+$/, '') : ''
@@ -81,15 +88,35 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
   const rpc = (nombre, params) => pedir(`rpc/${nombre}`, { method: 'POST', body: JSON.stringify(params) })
 
   return {
-    /** Local cuyo retell_agent_id es exactamente agentId, o null. */
-    async obtenerLocalPorAgente(agentId) {
-      if (typeof agentId !== 'string' || agentId === '') return null
+    /**
+     * Local del número marcado (tobook_numeros.e164 -> tobook_locales), o null si el número no está
+     * o no tiene local. Una sola petición: el local va incrustado por la clave ajena local_id
+     * (embedding many-to-one de PostgREST, que lo devuelve como OBJETO y con alias `local:`;
+     * doc de PostgREST v14 «Resource Embedding», comprobada con Context7 el 7-dic-2026).
+     * El «+» va codificado (%2B): sin codificar, PostgREST lo leería como un espacio.
+     */
+    async obtenerLocalPorNumero(e164) {
+      const numero = typeof e164 === 'string' ? e164.trim() : ''
+      if (!E164.test(numero)) return null
       const filas = await pedir(
-        `tobook_locales?select=${COLUMNAS_LOCAL}&retell_agent_id=eq.${encodeURIComponent(agentId)}&limit=1`,
+        `tobook_numeros?select=local:tobook_locales(${COLUMNAS_LOCAL})&e164=eq.${encodeURIComponent(numero)}&limit=1`,
         { method: 'GET' }
       )
       if (!Array.isArray(filas)) throw new ErrorBase('respuesta_rara')
-      return filas[0] ?? null
+      const local = filas[0]?.local ?? null
+      if (local !== null && !esLocal(local)) throw new ErrorBase('respuesta_rara')
+      return local
+    },
+
+    /** Local con ese id (uuid), o null. Lo que no es un uuid no llega a la base. */
+    async obtenerLocalPorId(id) {
+      const v = typeof id === 'string' ? id.trim() : ''
+      if (!UUID.test(v)) return null
+      const filas = await pedir(`tobook_locales?select=${COLUMNAS_LOCAL}&id=eq.${encodeURIComponent(v)}&limit=1`, { method: 'GET' })
+      if (!Array.isArray(filas)) throw new ErrorBase('respuesta_rara')
+      const local = filas[0] ?? null
+      if (local !== null && !esLocal(local)) throw new ErrorBase('respuesta_rara')
+      return local
     },
 
     /** [{fecha, hora, comensales}] confirmados entre dos fechas (incluidas). */

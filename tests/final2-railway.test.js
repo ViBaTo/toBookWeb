@@ -139,7 +139,7 @@ describe('Retell corta (timeout_ms) mientras el servidor aún trabaja', () => {
     process.on('uncaughtException', alError)
     const deps = {
       db: {
-        obtenerLocalPorAgente: async () => {
+        obtenerLocalPorNumero: async () => {
           await new Promise((r) => setTimeout(r, 300))
           return local
         },
@@ -156,7 +156,7 @@ describe('Retell corta (timeout_ms) mientras el servidor aún trabaja', () => {
     const raw = JSON.stringify({
       name: 'reservar',
       args: { fecha_texto: 'el martes', hora: '14:00', comensales: 2, nombre: 'Ana' },
-      call: { call_id: 'call_abort', agent_id: 'agent_x', from_number: '+34611223344' },
+      call: { call_type: 'phone_call', call_id: 'call_abort', agent_id: 'agent_x', from_number: '+34611223344', to_number: '+34960000000' },
     })
     const ts = Date.now()
     const firma = `v=${ts},d=${createHmac('sha256', CLAVE).update(raw + ts).digest('hex')}`

@@ -21,6 +21,8 @@ import { avisar as avisarReal } from '../servidor/lib/aviso.js'
 import { resolverFecha } from '../servidor/lib/fechas.js'
 
 const CLAVE = 'key_retell_final'
+// Número marcado del local (tobook_numeros): de él sale el local desde la pieza 1, tarea 4.
+const NUMERO_LOCAL = '+34960000000'
 const SABADO_11H = new Date('2026-12-12T10:00:00Z') // sábado 12-dic-2026, 11:00 Madrid
 
 const DEMO = Object.freeze({
@@ -50,7 +52,7 @@ function peticion(args, call = {}) {
   const rawBody = JSON.stringify({
     name: 'f',
     args,
-    call: { call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, from_number: '+34611223344', ...call },
+    call: { call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, call_type: 'phone_call', to_number: NUMERO_LOCAL, from_number: '+34611223344', ...call },
   })
   return { rawBody, headers: { 'x-retell-signature': firmar(rawBody) } }
 }
@@ -68,7 +70,7 @@ function dbComoSql({ local = DEMO } = {}) {
   }
   return {
     reservas,
-    obtenerLocalPorAgente: vi.fn(async (a) => (a === local.retell_agent_id ? local : null)),
+    obtenerLocalPorNumero: vi.fn(async (n) => (n === NUMERO_LOCAL ? local : null)),
     ocupacion: vi.fn(async () => ocupacionReal()),
     reservar: vi.fn(async (p) => {
       const previa = reservas.find((r) => r.call_id === p.call_id && r.estado === 'confirmada')
@@ -165,16 +167,16 @@ const espera = () => new Promise((r) => setTimeout(r, 0))
 afterEach(() => vi.restoreAllMocks())
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Decidido: agent_id desconocido = fallo del sistema -> 200 ok:false 'error' (nunca reserva) y
+// Decidido: número sin local = fallo del sistema -> 200 ok:false 'error' (nunca reserva) y
 // aviso a la guardia «*» de LOCALES_RESPALDO. NO es un 404.
-describe('P1 · agent_id desconocido o local inactivo: fallo del sistema (200 ok:false) con aviso a la guardia', () => {
-  it('reservar con un agent_id que no está en la base (alta mal hecha) avisa a la guardia «*»', async () => {
+describe('P1 · número sin local o local inactivo: fallo del sistema (200 ok:false) con aviso a la guardia', () => {
+  it('reservar a un número que no está en la base (alta mal hecha) avisa a la guardia «*»', async () => {
     const respaldo = JSON.stringify({ '*': { nombre: 'guardia', telefono_aviso: '+34600000001', email_aviso: 'g@tobook.ai' } })
     const d = deps(dbComoSql(), { env: { RETELL_API_KEY: CLAVE, LOCALES_RESPALDO: respaldo } })
     const r = await reservar({
       ...peticion(
         { fecha_texto: 'el sábado', hora: '21:00', comensales: 4, nombre: 'Ana', telefono: '622334455' },
-        { agent_id: 'agent_copiado_sin_dar_de_alta' }
+        { to_number: '+34960000092' }
       ),
       deps: d,
     })
@@ -184,13 +186,13 @@ describe('P1 · agent_id desconocido o local inactivo: fallo del sistema (200 ok
     expect(tipos(d)).toContain('sin_confirmar')
   })
 
-  it('recado con ese mismo agent_id: 200 y el aviso llega a la guardia (no un 404)', async () => {
+  it('recado a ese mismo número: 200 y el aviso llega a la guardia (no un 404)', async () => {
     const respaldo = JSON.stringify({ '*': { nombre: 'guardia', telefono_aviso: '+34600000001', email_aviso: 'g@tobook.ai' } })
     const d = deps(dbComoSql(), { env: { RETELL_API_KEY: CLAVE, LOCALES_RESPALDO: respaldo } })
     const r = await recado({
       ...peticion(
         { tipo: 'sin_confirmar', nombre: 'Ana', telefono: '622334455', texto: 'mesa para 4 el sábado 21:00' },
-        { agent_id: 'agent_copiado_sin_dar_de_alta' }
+        { to_number: '+34960000092' }
       ),
       deps: d,
     })

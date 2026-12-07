@@ -7,12 +7,14 @@ import { crearServidor, MAX_CUERPO } from '../servidor/index.js'
 import { verificarRetell } from '../servidor/lib/retell.js'
 
 const CLAVE = 'key_retell_final'
+// Número marcado del local (tobook_numeros): de él sale el local desde la pieza 1, tarea 4.
+const NUMERO_LOCAL = '+34960000000'
 const AHORA = new Date('2026-12-12T10:00:00Z') // sábado, 11:00 Madrid
 
 const DEMO = {
   id: 'local-demo',
   nombre: 'La Demo',
-  retell_agent_id: 'agent_demo',
+  retell_agent_id: 'agent_demo', call_type: 'phone_call', to_number: NUMERO_LOCAL,
   telefono_aviso: '+34600998877',
   email_aviso: 'dueno@lademo.es',
   turnos: [
@@ -47,7 +49,7 @@ function callRealista(palabras, extra = {}) {
   return {
     call_type: 'phone_call',
     call_id: 'call_' + 'a'.repeat(28),
-    agent_id: 'agent_demo',
+    agent_id: 'agent_demo', call_type: 'phone_call', to_number: NUMERO_LOCAL,
     agent_version: 3,
     agent_name: 'tobook La Demo',
     call_status: 'ongoing',
@@ -76,7 +78,7 @@ let base
 beforeAll(async () => {
   deps = {
     db: {
-      obtenerLocalPorAgente: vi.fn(async (a) => (a === 'agent_demo' ? DEMO : null)),
+      obtenerLocalPorNumero: vi.fn(async (n) => (n === NUMERO_LOCAL ? DEMO : null)),
       ocupacion: vi.fn(async () => []),
       reservar: vi.fn(async (p) => ({ ok: true, reserva_id: 'res-1', existente: false, fecha: p.fecha, hora: p.hora, comensales: p.comensales })),
       cancelar: vi.fn(async () => ({
@@ -175,7 +177,7 @@ describe('cancelar: identidad del cliente', () => {
     const raw = JSON.stringify({
       name: 'cancelar',
       args: { fecha_texto: 'el sábado 19', telefono: '699 88 77 66' },
-      call: { call_type: 'phone_call', call_id: 'call_cancelar_ajena', agent_id: 'agent_demo', from_number: '+34611223344' },
+      call: { call_type: 'phone_call', call_id: 'call_cancelar_ajena', agent_id: 'agent_demo', to_number: NUMERO_LOCAL, from_number: '+34611223344' },
     })
     const r = await post('/retell/cancelar', raw)
     expect(r.status).toBe(200)

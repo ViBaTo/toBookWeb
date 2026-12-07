@@ -13,12 +13,14 @@ import { disponibilidad } from '../servidor/rutas/disponibilidad.js'
 import { ErrorBase } from '../servidor/lib/db.js'
 
 const CLAVE = 'key_retell_final3'
+// Número marcado del local (tobook_numeros): de él sale el local desde la pieza 1, tarea 4.
+const NUMERO_LOCAL = '+34960000000'
 const AHORA = new Date('2026-12-12T10:00:00Z')
 
 const DEMO = {
   id: 'local-demo',
   nombre: 'La Demo',
-  retell_agent_id: 'agent_demo',
+  retell_agent_id: 'agent_demo', call_type: 'phone_call', to_number: NUMERO_LOCAL,
   telefono_aviso: '+34600998877',
   email_aviso: 'dueno@lademo.es',
   turnos: [
@@ -37,7 +39,7 @@ function cuerpo(args, callId) {
   return JSON.stringify({
     name: 'x',
     args,
-    call: { call_id: callId, agent_id: 'agent_demo', from_number: '+34611223344', call_type: 'phone_call' },
+    call: { call_id: callId, agent_id: 'agent_demo', to_number: NUMERO_LOCAL, from_number: '+34611223344', call_type: 'phone_call' },
   })
 }
 
@@ -57,7 +59,7 @@ function depsSinAviso(db) {
 describe('nunca prometer «el restaurante le llamará» si el aviso no ha salido', () => {
   it('reservar: la base cae y el sin_confirmar NO sale -> el mensaje no puede prometer la llamada sin condición', async () => {
     const deps = depsSinAviso({
-      obtenerLocalPorAgente: vi.fn(async () => DEMO),
+      obtenerLocalPorNumero: vi.fn(async () => DEMO),
       ocupacion: vi.fn(async () => []),
       reservar: vi.fn(async () => {
         throw new ErrorBase('timeout')
@@ -73,7 +75,7 @@ describe('nunca prometer «el restaurante le llamará» si el aviso no ha salido
 
   it('disponibilidad: la base cae -> el mensaje no puede prometer la llamada sin condición', async () => {
     const deps = depsSinAviso({
-      obtenerLocalPorAgente: vi.fn(async () => DEMO),
+      obtenerLocalPorNumero: vi.fn(async () => DEMO),
       ocupacion: vi.fn(async () => {
         throw new ErrorBase('timeout')
       }),
@@ -95,7 +97,7 @@ describe('nunca prometer «el restaurante le llamará» si el aviso no ha salido
 
     it('el 500 no promete la llamada sin condición (ni siquiera cuando lo que falló fue /retell/recado)', async () => {
       const deps = {
-        db: { obtenerLocalPorAgente: vi.fn(async () => DEMO) },
+        db: { obtenerLocalPorNumero: vi.fn(async () => DEMO) },
         avisar: vi.fn(async () => ({ sms: true, correo: true })),
         env: { RETELL_API_KEY: CLAVE },
         ahora: () => {

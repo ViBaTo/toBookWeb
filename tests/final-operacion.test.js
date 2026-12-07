@@ -8,11 +8,13 @@ import { crearDb } from '../servidor/lib/db.js'
 import { reservar } from '../servidor/rutas/reservar.js'
 
 const CLAVE = 'key_retell_de_prueba'
+// Número marcado del local (tobook_numeros): de él sale el local desde la pieza 1, tarea 4.
+const NUMERO_LOCAL = '+34960000000'
 const AHORA = new Date('2026-12-12T10:00:00Z') // sábado, 11:00 Madrid
 const DEMO = {
   id: 'local-demo',
   nombre: 'La Demo',
-  retell_agent_id: 'agent_demo',
+  retell_agent_id: 'agent_demo', call_type: 'phone_call', to_number: NUMERO_LOCAL,
   telefono_aviso: '+34600998877',
   email_aviso: 'dueno@lademo.es',
   turnos: [{ dias: [1, 2, 3, 4, 5, 6, 7], desde: '20:00', hasta: '23:30', aforo: 40 }],
@@ -57,7 +59,7 @@ function payloadLargo(minutos, args) {
     call: {
       call_type: 'phone_call',
       call_id: callId(),
-      agent_id: 'agent_demo',
+      agent_id: 'agent_demo', call_type: 'phone_call', to_number: NUMERO_LOCAL,
       agent_version: 3,
       from_number: '+34611223344',
       to_number: '+34960000000',
@@ -89,7 +91,7 @@ describe('Final — cuerpo de Retell en llamadas largas', () => {
   it('reservar al final de una llamada de 4 minutos NO debe acabar en 413 mudo (sin reserva y sin aviso)', async () => {
     const avisar = vi.fn(async () => ({ sms: true, correo: true }))
     const db = {
-      obtenerLocalPorAgente: vi.fn(async () => DEMO),
+      obtenerLocalPorNumero: vi.fn(async () => DEMO),
       ocupacion: vi.fn(async () => []),
       reservar: vi.fn(async () => ({ ok: true, reserva_id: 'r1', existente: false })),
       cancelar: vi.fn(),
@@ -113,7 +115,7 @@ describe('Final — «dudosa» con errores de pasarela (502/503/504/52x)', () =>
     it(`HTTP ${status} sin código de Postgres al guardar: el aviso debe decir «mirar si quedó guardada»`, async () => {
       const fetchFalso = vi.fn(async (url) => {
         const u = String(url)
-        if (u.includes('tobook_locales')) return new Response(JSON.stringify([DEMO]), { status: 200 })
+        if (u.includes('tobook_numeros')) return new Response(JSON.stringify([{ local: DEMO }]), { status: 200 })
         if (u.includes('rpc/tobook_ocupacion')) return new Response('[]', { status: 200 })
         if (u.includes('rpc/tobook_reservar')) return new Response('<html>Gateway Time-out</html>', { status })
         throw new Error('url inesperada')
@@ -123,7 +125,7 @@ describe('Final — «dudosa» con errores de pasarela (502/503/504/52x)', () =>
       const raw = JSON.stringify({
         name: 'reservar',
         args: { fecha_texto: 'hoy', hora: '21:00', comensales: 4, nombre: 'Marta', telefono: '600112233' },
-        call: { call_id: callId(), agent_id: 'agent_demo', from_number: '+34611223344' },
+        call: { call_id: callId(), agent_id: 'agent_demo', call_type: 'phone_call', to_number: NUMERO_LOCAL, from_number: '+34611223344' },
       })
       const r = await reservar({
         rawBody: raw,

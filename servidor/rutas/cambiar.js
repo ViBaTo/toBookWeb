@@ -49,6 +49,7 @@ import {
   fechaHablada, horaPedida, comensalesPedidos, textoPlano, mensajeNoCabe, telefonosDeLlamada, desdeDonde, listaAlternativas,
   horaHablada, aLaHora, diaRelativo, diaParaDecir, reservaParaAgente, leerReservas,
 } from '../lib/comun.js'
+import { numeroDeLlamada } from '../lib/local.js'
 
 const RUTA = '/retell/cambiar'
 const DIAS_ALTERNATIVAS = 7
@@ -106,7 +107,7 @@ export async function cambiar({ rawBody, headers, deps }) {
       enviar: () =>
         enviarConGuardia({
           deps, local, datos: { nombre, telefono, recado: texto }, tipo: 'recado',
-          ruta: RUTA, call_id, fase: `aviso_recado_${motivoClave}`, agent_id: llamada.agent_id,
+          ruta: RUTA, call_id, fase: `aviso_recado_${motivoClave}`, numero: numeroDeLlamada(llamada),
         }),
       ruta: RUTA,
       call_id,
@@ -335,7 +336,7 @@ export async function cambiar({ rawBody, headers, deps }) {
           enviar: () =>
             enviarConGuardia({
               deps, local, datos: { nombre: nombreReserva, telefono: telefonoReserva, recado: texto }, tipo: 'recado',
-              ruta: RUTA, call_id, fase: 'aviso_recado_nota', agent_id: llamada.agent_id,
+              ruta: RUTA, call_id, fase: 'aviso_recado_nota', numero: numeroDeLlamada(llamada),
             }),
           ruta: RUTA,
           call_id,

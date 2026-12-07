@@ -23,12 +23,14 @@ import { createHmac } from 'node:crypto'
 import { crearServidor, MAX_CUERPO } from '../servidor/index.js'
 
 const CLAVE = 'key_retell_de_prueba'
+// Número marcado del local (tobook_numeros): de él sale el local desde la pieza 1, tarea 4.
+const NUMERO_LOCAL = '+34960000000'
 const AHORA = new Date('2026-12-12T10:00:00Z') // sábado 12-dic-2026, 11:00 Madrid
 
 const DEMO = {
   id: 'local-demo',
   nombre: 'La Demo',
-  retell_agent_id: 'agent_demo',
+  retell_agent_id: 'agent_demo', call_type: 'phone_call', to_number: NUMERO_LOCAL,
   telefono_aviso: '+34600998877',
   email_aviso: 'dueno@lademo.es',
   turnos: [
@@ -54,7 +56,7 @@ function cuerpo(args, call = {}) {
     call: {
       call_type: 'phone_call',
       call_id: `call_srv_${Date.now()}_${++n}`,
-      agent_id: 'agent_demo',
+      agent_id: 'agent_demo', call_type: 'phone_call', to_number: NUMERO_LOCAL,
       from_number: '+34611223344',
       ...call,
     },
@@ -64,7 +66,7 @@ function cuerpo(args, call = {}) {
 function crearDeps() {
   return {
     db: {
-      obtenerLocalPorAgente: vi.fn(async (a) => (a === 'agent_demo' ? DEMO : null)),
+      obtenerLocalPorNumero: vi.fn(async (n) => (n === NUMERO_LOCAL ? DEMO : null)),
       ocupacion: vi.fn(async () => []),
       reservar: vi.fn(async (p) => ({ ok: true, reserva_id: 'res-1', existente: false, fecha: p.fecha, hora: p.hora, comensales: p.comensales })),
       cancelar: vi.fn(async () => ({ ok: true, canceladas: 0, reservas: [] })),
@@ -132,7 +134,7 @@ describe('servidor HTTP', () => {
     })
     expect(r.status).toBe(401)
     expect(r.tipo).toMatch(/application\/json/)
-    expect(deps.db.obtenerLocalPorAgente).not.toHaveBeenCalled()
+    expect(deps.db.obtenerLocalPorNumero).not.toHaveBeenCalled()
   })
 
   it.each(['/retell/reservar', '/retell/cancelar', '/retell/recado'])('POST %s sin firma -> 401', async (ruta) => {
@@ -149,7 +151,7 @@ describe('servidor HTTP', () => {
   })
 
   it('la firma se comprueba sobre el cuerpo crudo exacto (espacios y orden incluidos)', async () => {
-    const raw = '{ "name":"funcion",  "call":{"agent_id":"agent_demo","call_id":"c_crudo"},\n "args":{"fecha_texto":"el sábado","hora":"14:00","comensales":4} }'
+    const raw = '{ "name":"funcion",  "call":{"call_type":"phone_call","agent_id":"agent_demo","to_number":"+34960000000","call_id":"c_crudo"},\n "args":{"fecha_texto":"el sábado","hora":"14:00","comensales":4} }'
     const r = await pedir('/retell/disponibilidad', { body: raw, headers: firmado(raw) })
     expect(r.status).toBe(200)
   })
@@ -198,8 +200,8 @@ describe('servidor HTTP', () => {
   })
 
   it('un fallo inesperado (excepción síncrona de la base) -> JSON sin traza ni detalles, nunca cabe:true', async () => {
-    // obtenerLocalPorAgente devuelve algo que rompe la ruta de forma no prevista
-    deps.db.obtenerLocalPorAgente.mockImplementationOnce(() => {
+    // obtenerLocalPorNumero devuelve algo que rompe la ruta de forma no prevista
+    deps.db.obtenerLocalPorNumero.mockImplementationOnce(() => {
       throw new Error('fallo raro con clave sb_secret_ABC')
     })
     const raw = cuerpo({ fecha_texto: 'el sábado', hora: '14:00', comensales: 4 })

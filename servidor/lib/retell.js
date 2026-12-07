@@ -58,9 +58,12 @@ const esObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const texto = (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null)
 
 /**
- * Cuerpo por defecto de Retell: { name, args: {...}, call: { call_id, agent_id, from_number, ... } }.
+ * Cuerpo por defecto de Retell: { name, args: {...}, call: { call_id, agent_id, call_type, from_number,
+ * to_number, metadata, retell_llm_dynamic_variables, ... } } (doc «Custom Function», comprobada con
+ * Context7 el 7-dic-2026: `from_number`/`to_number` solo vienen en llamadas de teléfono, nunca en las web).
  * Con «args at root» (Payload: args only) el cuerpo entero son los argumentos y no hay `call`:
- * entonces no hay agent_id: no se reserva y se avisa a la guardia (el local NUNCA sale de los args).
+ * entonces no hay número ni metadata: no se reserva y se avisa a la guardia (el local NUNCA sale de los args).
+ *   metadata y variables: siempre objetos (vacíos si no vienen o no tienen forma de objeto).
  */
 export function extraerLlamada(payload) {
   const p = esObjeto(payload) ? payload : {}
@@ -69,9 +72,16 @@ export function extraerLlamada(payload) {
       name: texto(p.name),
       agent_id: texto(p.call.agent_id),
       call_id: texto(p.call.call_id),
+      call_type: texto(p.call.call_type),
       from_number: texto(p.call.from_number),
+      to_number: texto(p.call.to_number),
+      metadata: esObjeto(p.call.metadata) ? p.call.metadata : {},
+      variables: esObjeto(p.call.retell_llm_dynamic_variables) ? p.call.retell_llm_dynamic_variables : {},
       args: esObjeto(p.args) ? p.args : {},
     }
   }
-  return { name: null, agent_id: null, call_id: null, from_number: null, args: p }
+  return {
+    name: null, agent_id: null, call_id: null, call_type: null, from_number: null, to_number: null,
+    metadata: {}, variables: {}, args: p,
+  }
 }
