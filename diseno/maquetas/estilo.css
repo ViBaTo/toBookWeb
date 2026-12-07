@@ -1,0 +1,477 @@
+/*
+  tobook · estilo.css
+  ESTE FICHERO MANDA: es la fuente de verdad del estilo de tobook (ver diseno/estilo.md).
+  src/ no lo usa todavía; de momento solo lo usan las maquetas de diseno/maquetas/.
+  HTML y CSS a mano, sin librerías ni fuentes externas. Solo versión clara.
+*/
+
+/* ---------- Variables ---------- */
+:root {
+  color-scheme: light;
+
+  /* Color */
+  --bg: #F2F2F7;          /* fondo agrupado */
+  --surface: #FFFFFF;     /* grupos, tarjetas, hojas */
+  --ink: #111113;         /* texto · 18,86:1 sobre surface, 16,90:1 sobre bg */
+  --ink-2: #636366;       /* texto secundario · 5,99:1 sobre surface, 5,37:1 sobre bg */
+  --line: #E5E5EA;        /* separadores */
+  --line-strong: #D1D1D6; /* borde del botón secundario */
+  --brand: #1F5BD8;       /* azul tobook · blanco encima 5,92:1 */
+  --brand-soft: #EAF0FD;  /* fondo suave de marca · brand encima 5,18:1 */
+  --on-brand: #FFFFFF;
+
+  --ok: #1B7A3A;   --ok-bg: #E6F4EA;     /* 4,75:1 · 5,40:1 sobre blanco */
+  --wait: #8A5300; --wait-bg: #FDF1DC;   /* 5,66:1 · 6,33:1 sobre blanco */
+  --bad: #B42318;  --bad-bg: #FCE9E7;    /* 5,62:1 · 6,57:1 sobre blanco */
+  --noshow: #636366; --noshow-bg: #F2F2F7; /* 5,37:1 */
+
+  /* Espacios */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 48px;
+  --gutter: var(--sp-4);       /* margen lateral de la app */
+  --gutter-web: var(--sp-5);   /* margen lateral de la web en móvil */
+
+  /* Radios */
+  --r-tag: 6px;
+  --r-field: 10px;
+  --r-card: 14px;
+  --r-sheet: 22px;
+  --r-pill: 999px;
+
+  /* Sombras (solo barra de pestañas, hoja y botón redondo de añadir) */
+  --shadow-float: 0 8px 24px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+
+  /* Tipografía */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  --fs-large: 34px;   --lh-large: 41px;   /* título de pantalla, 700, -0.4px */
+  --fs-section: 20px; --lh-section: 25px; /* título de sección, 600 */
+  --fs-body: 17px;    --lh-body: 22px;    /* texto */
+  --fs-sub: 15px;     --lh-sub: 20px;     /* texto secundario */
+  --fs-small: 13px;   --lh-small: 18px;   /* dato pequeño: el mínimo */
+  --fs-web-title: clamp(40px, 7vw, 64px);
+  --lh-web-title: 1.05;
+
+  /* Medidas */
+  --col-time: 56px;
+  --tap: 44px;
+  --btn-h: 50px;
+  --app-max: 460px;
+  --web-max: 1120px;
+}
+
+/* ---------- Reset mínimo ---------- */
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body, h1, h2, h3, h4, p, ul, ol, figure, blockquote { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+img, svg { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+/* hidden siempre oculta: si no, cualquier pieza con display propio (.card-pend, .field, .btn--block…) lo pisa */
+[hidden] { display: none !important; }
+
+body {
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--ink);
+  background: var(--bg);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Iconos SVG: trazo fino estilo SF Symbols */
+.icon {
+  width: 24px; height: 24px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.75;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.icon--sm { width: 16px; height: 16px; }
+
+/* Foco visible */
+:focus { outline: none; }
+:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---------- Pantalla (columna de app) ---------- */
+.screen {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 0 var(--gutter) calc(96px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg);
+}
+@media (min-width: 600px) {
+  .screen { max-width: var(--app-max); }
+}
+
+/* ---------- Texto ---------- */
+.large-title {
+  font-size: var(--fs-large);
+  line-height: var(--lh-large);
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  margin: var(--sp-1) 0 var(--sp-4);
+}
+.section-title {
+  font-size: var(--fs-section);
+  line-height: var(--lh-section);
+  font-weight: 600;
+  margin: var(--sp-6) 0 var(--sp-2);
+}
+.small {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--ink-2);
+}
+.sub {
+  font-size: var(--fs-sub);
+  line-height: var(--lh-sub);
+  color: var(--ink-2);
+}
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- Botones ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
+  min-height: var(--tap);
+  padding: 0 var(--sp-5);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  transition: opacity .15s ease, background-color .15s ease;
+}
+.btn:active { opacity: .7; }
+.btn[disabled], .btn[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+.btn--block { display: flex; width: 100%; }
+
+.btn--primary {
+  height: var(--btn-h);
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.btn--secondary {
+  height: var(--btn-h);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+}
+.btn--text {
+  padding: 0 var(--sp-2);
+  color: var(--brand);
+  background: none;
+}
+
+/* ---------- Lista agrupada ---------- */
+.group {
+  background: var(--surface);
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+.group + .group { margin-top: var(--sp-5); }
+.group__footer {
+  padding: var(--sp-2) var(--sp-4) 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--ink-2);
+}
+
+/* ---------- Fila de reserva ---------- */
+.row-res {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--col-time) 1fr auto;
+  column-gap: var(--sp-3);
+  align-items: start;
+  min-height: var(--tap);
+  padding: var(--sp-3) var(--sp-4);
+}
+/* separador que empieza tras la columna de la hora.
+   Solo si hay una fila visible antes: al filtrar (filas con hidden) la primera visible no lleva raya */
+.row-res:not([hidden]) ~ .row-res::before {
+  content: "";
+  position: absolute; top: 0; right: 0;
+  left: calc(var(--sp-4) + var(--col-time) + var(--sp-3));
+  border-top: 0.5px solid var(--line);
+}
+.row-res__time {
+  grid-column: 1; grid-row: 1 / span 4;
+  font-size: var(--fs-body); line-height: var(--lh-body);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.row-res__body { grid-column: 2; min-width: 0; }
+.row-res__name {
+  font-size: var(--fs-body); line-height: var(--lh-body);
+  font-weight: 600;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere;
+}
+.row-res__meta {
+  font-size: var(--fs-sub); line-height: var(--lh-sub);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.row-res__note {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-sub); line-height: var(--lh-sub);
+  color: var(--ink-2);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere;
+}
+.row-res__src {
+  display: inline-flex; align-items: center; gap: var(--sp-1);
+  margin-top: var(--sp-1);
+  font-size: var(--fs-small); line-height: var(--lh-small);
+  color: var(--ink-2);
+}
+.row-res__src .icon { width: 16px; height: 16px; }
+.row-res__aside {
+  grid-column: 3; grid-row: 1;
+  display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-1);
+}
+/* última línea de la fila: origen a la izquierda y etiqueta de estado a la derecha,
+   para que el nombre y la nota usen todo el ancho a 360 px */
+.row-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--sp-1) var(--sp-2);
+  margin-top: var(--sp-2);
+}
+.row-foot .row-res__src { margin-top: 0; }
+/* cancelada: nombre tachado */
+.row-res--cancelled .row-res__name { text-decoration: line-through; color: var(--ink-2); }
+
+/* ---------- Etiqueta de estado ---------- */
+.tag {
+  display: inline-flex; align-items: center; gap: var(--sp-1);
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-tag);
+  font-size: var(--fs-small); line-height: var(--lh-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tag .icon { width: 14px; height: 14px; stroke-width: 2; }
+.tag--ok     { color: var(--ok);     background: var(--ok-bg); }
+.tag--wait   { color: var(--wait);   background: var(--wait-bg); }
+.tag--bad    { color: var(--bad);    background: var(--bad-bg); }
+.tag--noshow { color: var(--noshow); background: var(--noshow-bg); }
+
+/* ---------- Tarjeta de pendiente ---------- */
+.card-pend {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  column-gap: var(--sp-3);
+  align-items: start;
+  padding: var(--sp-4);
+  background: var(--surface);
+  border-radius: var(--r-card);
+}
+.card-pend + .card-pend { margin-top: var(--sp-3); }
+.card-pend__icon {
+  display: grid; place-items: center;
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--ink);
+}
+.card-pend__title { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; }
+.card-pend__reason { font-size: var(--fs-sub); line-height: var(--lh-sub); color: var(--ink-2); }
+.card-pend__time {
+  font-size: var(--fs-small); line-height: var(--lh-small);
+  color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right;
+}
+.card-pend__actions { grid-column: 2 / -1; margin-top: var(--sp-3); display: flex; gap: var(--sp-2); }
+.card-pend__actions .btn { height: var(--tap); }
+
+/* ---------- Campo de formulario ---------- */
+.field {
+  position: relative;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  min-height: var(--tap);
+  padding: 0 var(--sp-4);         /* fila de una línea: 44 px, como en iOS (el campo ya mide 44) */
+  background: var(--surface);
+}
+.field + .field::before {
+  content: ""; position: absolute; top: 0; left: var(--sp-4); right: 0;
+  border-top: 0.5px solid var(--line);
+}
+.field__label { flex: none; font-size: var(--fs-body); line-height: var(--lh-body); }
+.field__value {
+  flex: 1; text-align: right;
+  font-size: var(--fs-body); line-height: var(--lh-body);
+  color: var(--ink-2); font-variant-numeric: tabular-nums;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.field__input {
+  flex: 1; width: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0; background: transparent;
+  font-size: var(--fs-body); line-height: var(--lh-body);
+  text-align: right;
+}
+.field__input::placeholder { color: var(--ink-2); }
+.field__input:focus-visible { outline: none; }
+.field:focus-within { box-shadow: inset 0 0 0 3px var(--brand); border-radius: var(--r-field); }
+.field--stack { flex-direction: column; align-items: stretch; padding-block: var(--sp-3); }
+.field--stack .field__input { text-align: left; }
+
+/* ---------- Barra de pestañas inferior ---------- */
+.tabbar {
+  position: fixed; z-index: 20;
+  left: 12px; right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 0;
+  padding: var(--sp-1);           /* sin hueco entre pestañas: «Llamadas» no roza su cápsula */
+  background: var(--surface);
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-float);
+}
+@media (min-width: 600px) {
+  .tabbar {
+    left: 50%; right: auto;
+    width: calc(var(--app-max) - 24px);
+    transform: translateX(-50%);
+  }
+}
+.tabbar__item {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 52px;
+  padding: var(--sp-1) 0;
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  font-size: var(--fs-small); line-height: var(--lh-small);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tabbar__item .icon { width: 24px; height: 24px; }
+.tabbar__item[aria-current="page"],
+.tabbar__item[aria-current="true"] {
+  color: var(--brand);
+  background: var(--brand-soft);
+  font-weight: 600;
+}
+.tabbar__badge { font-variant-numeric: tabular-nums; }
+
+/* ---------- Cabecera con cambio de local ---------- */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  min-height: var(--tap);
+  padding-top: calc(var(--sp-2) + env(safe-area-inset-top, 0px));
+}
+.topbar__venue {
+  display: inline-flex; align-items: center; gap: var(--sp-1);
+  min-height: var(--tap);
+  font-size: var(--fs-sub); line-height: var(--lh-sub);
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+}
+.topbar__venue .icon { width: 16px; height: 16px; color: var(--ink-2); }
+.topbar__day {
+  font-size: var(--fs-sub); line-height: var(--lh-sub);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- Reproductor de audio ---------- */
+.player {
+  display: flex; align-items: center; gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface);
+  border-radius: var(--r-card);
+}
+.player__play {
+  display: grid; place-items: center; flex: none;
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--surface);
+}
+.player__play .icon { width: 20px; height: 20px; }
+.player__wave { flex: 1; height: 32px; }
+/* color fijado en cada barra (no por herencia de currentColor desde <svg>) */
+.player__wave rect { fill: var(--line-strong); }
+.player__wave rect.is-played { fill: var(--ink); }
+.player__time {
+  flex: none;
+  font-size: var(--fs-small); line-height: var(--lh-small);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.player__speed {
+  flex: none;
+  min-width: var(--tap); min-height: var(--tap);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-small); line-height: var(--lh-small);
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Hoja que sube ---------- */
+.sheet {
+  position: fixed; z-index: 30;
+  left: 0; right: 0; bottom: 0;
+  max-height: 92vh; max-height: 92dvh;
+  overflow-y: auto;
+  padding: var(--sp-2) var(--gutter) calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  box-shadow: var(--shadow-float);
+}
+.sheet::before {
+  content: ""; display: block;
+  width: 36px; height: 5px; margin: 0 auto var(--sp-3);
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+}
+.sheet .group { background: var(--bg); }
+.sheet .field { background: var(--bg); }
+.sheet__footer { position: sticky; bottom: 0; padding-top: var(--sp-3); background: var(--surface); }
+@media (min-width: 600px) {
+  .sheet { left: 50%; right: auto; width: var(--app-max); transform: translateX(-50%); }
+}
+.sheet-backdrop { position: fixed; inset: 0; z-index: 29; background: rgba(0,0,0,.25); }
+
+/* ---------- Web (contenedor ancho) ---------- */
+/* .web pone solo el margen lateral. Una sección con class="web …" pone su relleno
+   con padding-block (nunca el atajo padding: … 0, que borra el margen lateral) */
+.web { max-width: var(--web-max); margin: 0 auto; padding-inline: var(--gutter-web); }
+.web-title {
+  font-size: var(--fs-web-title);
+  line-height: var(--lh-web-title);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- Movimiento reducido ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

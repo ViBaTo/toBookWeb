@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tobook · Web: portada</title>
+<meta name="claude:search" content="Maqueta estática de la portada de la web de tobook para dueños de restaurantes. Muestra el titular, el botón para probar, el número de demo, un móvil con la pantalla Hoy, cómo funciona en tres pasos y el precio.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  /* Solo lo propio de esta pantalla. Colores, letra y piezas vienen de estilo.css. */
+  body { background: var(--surface); }
+
+  /* Franja de maqueta (fuera de la pantalla) */
+  .mq-bar { background: var(--bg); border-bottom: 0.5px solid var(--line); }
+  .mq-bar a { display: inline-flex; align-items: center; min-height: var(--tap); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--ink-2); }
+
+  /* Barra de arriba */
+  .w-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 64px; }
+  .w-brand { display: inline-flex; align-items: center; min-height: var(--tap); font-size: var(--fs-section); line-height: var(--lh-section); font-weight: 700; letter-spacing: -0.3px; }
+  .w-nav .btn--secondary { height: var(--tap); padding: 0 var(--sp-4); font-size: var(--fs-sub); }
+
+  /* Portada */
+  /* Solo arriba y abajo: el margen lateral lo pone .web (si no, el texto va pegado al borde a 390) */
+  .hero { display: grid; gap: var(--sp-8); padding-top: var(--sp-7); padding-bottom: var(--sp-8); }
+  .hero__lead { margin-top: var(--sp-5); font-size: var(--fs-section); line-height: 28px; color: var(--ink-2); max-width: 34ch; }
+  .hero__cta { margin-top: var(--sp-7); }
+  .hero__cta .btn--primary { height: auto; min-height: var(--btn-h); padding: var(--sp-3) var(--sp-5); white-space: normal; }
+  .demo { margin-top: var(--sp-5); }
+  .demo__label { font-size: var(--fs-sub); line-height: var(--lh-sub); color: var(--ink-2); }
+  .demo__num { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--tap); font-size: 22px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .demo__num .icon { width: 22px; height: 22px; }
+  .demo__num:hover span { text-decoration: underline; text-underline-offset: 3px; }
+
+  /* Móvil con la pantalla «Hoy» (hecho en HTML, a tamaño real: nada se escala) */
+  .hero__visual { display: flex; justify-content: center; }
+  /* Pantalla de 390 px como un iPhone real (410 con el marco): las filas caben igual que en hoy.html */
+  .phone { width: min(100%, 410px); border: 10px solid var(--ink); border-radius: 50px; background: var(--ink); }
+  .phone__screen { position: relative; height: 640px; overflow: hidden; border-radius: 40px; background: var(--bg); container-type: inline-size; }
+  .phone__status { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 44px; padding: 0 28px; font-size: var(--fs-small); line-height: var(--lh-small); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .phone__island { width: 96px; height: 28px; border-radius: var(--r-pill); background: var(--ink); }
+  .phone__sys { display: flex; justify-content: flex-end; align-items: center; gap: var(--sp-1); }
+  .phone__sys svg { display: block; height: 12px; width: auto; }
+  /* Mismo margen que la app; la lista se funde con el fondo abajo en vez de quedar cortada por el marco */
+  .phone__body { padding: 0 var(--gutter); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--sp-8)), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--sp-8)), transparent); height: calc(100% - 44px); overflow: hidden; }
+  .phone .topbar { padding-top: 0; }
+  .phone .topbar__venue { padding: 0; }
+  .just-in { display: grid; grid-template-columns: 24px 1fr; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); }
+  .just-in .icon { color: var(--ok); }
+  .just-in__title { font-weight: 600; }
+  .shift { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-3); }
+  .shift .section-title { margin: var(--sp-5) 0 var(--sp-2); }
+  /* Misma fila que hoy.html: la etiqueta baja a la línea del origen (.row-foot) y el nombre usa todo el ancho */
+  .phone .row-res { grid-template-columns: var(--col-time) 1fr; }
+  /* «4 personas · Terraza» no se parte nunca por el punto */
+  .phone .row-res__meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Secciones */
+  .w-h2 { font-size: clamp(28px, 4.5vw, 40px); line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+  .how { padding: var(--sp-8) 0; border-top: 0.5px solid var(--line); }
+  .how__list { display: grid; gap: var(--sp-6); margin-top: var(--sp-7); }
+  .how__item .icon { width: 32px; height: 32px; color: var(--ink); }
+  .how__title { margin-top: var(--sp-3); font-size: var(--fs-section); line-height: var(--lh-section); font-weight: 600; }
+  .how__text { margin-top: var(--sp-2); font-size: var(--fs-body); line-height: 24px; color: var(--ink-2); max-width: 32ch; }
+
+  .price { padding: var(--sp-8) 0; background: var(--bg); }
+  /* Un solo eje: título y tarjeta a la izquierda, como «Cómo funciona» */
+  .price-card { max-width: 400px; margin-top: var(--sp-7); padding: var(--sp-7) var(--sp-5); background: var(--surface); border-radius: var(--r-card); }
+  .price-card__amount { font-size: 64px; line-height: 1; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .price-card__per { margin-top: var(--sp-3); }
+  /* 16 px por lado: a 390 la frase entera cabe en una línea (310 px de hueco para ~270 de texto) */
+  .price-card .btn--primary { margin-top: var(--sp-6); height: auto; min-height: var(--btn-h); padding: var(--sp-3) var(--sp-4); white-space: normal; }
+  .price-card__setup { margin-top: var(--sp-4); }
+  .notice { display: flex; gap: var(--sp-2); align-items: flex-start; max-width: 400px; margin-top: var(--sp-5); }
+  .notice .icon { margin-top: 1px; color: var(--ink-2); }
+
+  /* Pie */
+  /* La raya va a todo lo ancho (como la de «Cómo funciona») y el contenido dentro de .web */
+  .w-foot { border-top: 0.5px solid var(--line); }
+  .w-foot__in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-5); padding-top: var(--sp-6); padding-bottom: var(--sp-6); }
+  .w-foot ul { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); }
+  .w-foot a { display: inline-flex; align-items: center; min-height: var(--tap); }
+
+  /* Referencias de la maqueta (fuera de la pantalla) */
+  .mq-refs { padding: var(--sp-4) 0 var(--sp-7); background: var(--bg); }
+  .mq-refs a { text-decoration: underline; text-underline-offset: 2px; }
+
+  /* A 390 el titular va a 40 px: tracking más suave para que las letras no se peguen */
+  @media (max-width: 599px) {
+    .hero .web-title { letter-spacing: -0.01em; }
+  }
+  @media (min-width: 600px) {
+    .hero__cta .btn--primary, .price-card .btn--primary { white-space: nowrap; }
+    .hero__cta .btn--primary { width: auto; display: inline-flex; }
+  }
+  @media (min-width: 768px) {
+    .how__list { grid-template-columns: repeat(3, 1fr); gap: var(--sp-7); }
+  }
+  @media (min-width: 960px) {
+    .w-nav { min-height: 72px; }
+    /* El héroe empieza a 56 px de la barra: a 1280x800 caben titular, subtítulo, botón y número sin bajar */
+    .hero { grid-template-columns: 1fr 410px; align-items: center; gap: var(--sp-8); padding-top: 56px; padding-bottom: 72px; }
+    .hero .web-title { font-size: clamp(48px, 4.6vw, 64px); }
+    .how, .price { padding: 96px 0; }
+    /* Móvil entero a la vista (580 px con el marco): la lista se funde abajo dentro de la pantalla */
+    .phone__screen { height: 560px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Franja de maqueta: no forma parte de la web -->
+<div class="mq-bar">
+  <div class="web"><a href="index.html">← Todas las pantallas</a></div>
+</div>
+
+<header class="web">
+  <nav class="w-nav" aria-label="Principal">
+    <a class="w-brand" href="#">tobook</a>
+    <a class="btn btn--secondary" href="#precio">Prueba tobook</a>
+  </nav>
+</header>
+
+<main>
+  <section class="web hero" aria-labelledby="titular">
+    <div>
+      <h1 id="titular" class="web-title">Tu restaurante coge todas las reservas. También en pleno servicio.</h1>
+      <p class="hero__lead">Cuando no llegas al teléfono, contesta un asistente de voz y te deja la reserva apuntada.</p>
+
+      <div class="hero__cta">
+        <a class="btn btn--primary btn--block" href="#precio">Prueba tobook con tu restaurante</a>
+        <div class="demo">
+          <p class="demo__label">O llama ahora a nuestro restaurante de prueba:</p>
+          <a class="demo__num" href="tel:+34960000000">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 3.8h2.6l1.6 4.3-2.1 1.4a11.5 11.5 0 0 0 6.2 6.2l1.4-2.1 4.3 1.6v2.6a1.8 1.8 0 0 1-1.9 1.8C10.8 19.1 4.9 13.2 4.4 5.7a1.8 1.8 0 0 1 1.8-1.9z"/></svg>
+            <span>960 000 000</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <figure class="hero__visual">
+      <figcaption class="visually-hidden">Así ve tu equipo la pantalla Hoy de tobook en el móvil.</figcaption>
+      <div class="phone">
+        <div class="phone__screen">
+          <div class="phone__status" aria-hidden="true">
+            <span>21:02</span><span class="phone__island"></span>
+            <span class="phone__sys">
+              <svg viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="0.8" fill="currentColor"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="0.8" fill="currentColor"/><rect x="9" y="3" width="3" height="9" rx="0.8" fill="currentColor"/><rect x="13.5" y="0" width="3" height="12" rx="0.8" fill="currentColor"/></svg>
+              <svg viewBox="0 0 26 12"><rect x="0.75" y="0.75" width="21.5" height="10.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".45"/><rect x="2.5" y="2.5" width="15" height="7" rx="1.6" fill="currentColor"/><path d="M24 4.2v3.6a1.9 1.9 0 0 0 0-3.6z" fill="currentColor" opacity=".45"/></svg>
+            </span>
+          </div>
+          <div class="phone__body">
+            <div class="topbar">
+              <span class="topbar__venue">Casa Lola
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+              <span class="topbar__day">Sáb 12 dic</span>
+            </div>
+            <p class="large-title">Hoy</p>
+
+            <div class="group">
+              <div class="just-in">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.2 12.3l2.6 2.6 5-5.3"/></svg>
+                <div>
+                  <p class="just-in__title">Lucía ha reservado para 4 a&nbsp;las&nbsp;21:00</p>
+                  <p class="small">Hace 2 min · Lo cogió tu agente</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="shift">
+              <p class="section-title">Cena</p>
+              <p class="small num">38 de 40</p>
+            </div>
+            <ul class="group">
+              <li class="row-res">
+                <span class="row-res__time">20:30</span>
+                <div class="row-res__body">
+                  <p class="row-res__name">Irene Castro</p>
+                  <p class="row-res__meta">2&nbsp;personas · Barra</p>
+                  <div class="row-foot"><span class="row-res__src"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>Agente</span><span class="tag tag--ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Confirmada</span></div>
+                </div>
+              </li>
+              <li class="row-res">
+                <span class="row-res__time">21:00</span>
+                <div class="row-res__body">
+                  <p class="row-res__name">Lucía Martín</p>
+                  <p class="row-res__meta">4&nbsp;personas · Terraza</p>
+                  <p class="row-res__note">Cumpleaños.</p>
+                  <div class="row-foot"><span class="row-res__src"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>Agente</span><span class="tag tag--ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Confirmada</span></div>
+                </div>
+              </li>
+              <li class="row-res">
+                <span class="row-res__time">21:00</span>
+                <div class="row-res__body">
+                  <p class="row-res__name">María del Carmen Fernández-Villaverde</p>
+                  <p class="row-res__meta">3&nbsp;personas · Sala</p>
+                  <p class="row-res__note">Celíaca. Viene con su madre en silla de ruedas: mesa sin escalón, cerca de la puerta. Cumpleaños, traen tarta.</p>
+                  <div class="row-foot"><span class="row-res__src"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>Personal</span><span class="tag tag--ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Confirmada</span></div>
+                </div>
+              </li>
+              <li class="row-res">
+                <span class="row-res__time">21:15</span>
+                <div class="row-res__body">
+                  <p class="row-res__name">Javier Ortega</p>
+                  <p class="row-res__meta">5&nbsp;personas · Sala</p>
+                  <p class="row-res__note">Viene con un bebé.</p>
+                  <div class="row-foot"><span class="row-res__src"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>Agente</span><span class="tag tag--ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Confirmada</span></div>
+                </div>
+              </li>
+              <li class="row-res">
+                <span class="row-res__time">21:30</span>
+                <div class="row-res__body">
+                  <p class="row-res__name">Diego Romero</p>
+                  <p class="row-res__meta">6&nbsp;personas · Terraza</p>
+                  <p class="row-res__note">Pidió terraza. Falta confirmar la mesa.</p>
+                  <div class="row-foot"><span class="row-res__src"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>Agente</span><span class="tag tag--wait"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Sin confirmar</span></div>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </figure>
+  </section>
+
+  <section class="how" aria-labelledby="como">
+    <div class="web">
+      <h2 id="como" class="w-h2">Cómo funciona</h2>
+      <ul class="how__list">
+        <li class="how__item">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6M9 12h6M9 15.5h3.5"/></svg>
+          <h3 class="how__title">Contestas unas preguntas</h3>
+          <p class="how__text">Tu horario, tus turnos y cuántas personas caben. Con eso tu agente sabe qué puede ofrecer.</p>
+        </li>
+        <li class="how__item">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3l4-3.5v12l-4-3.5H4z"/><path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+          <h3 class="how__title">Oyes a tu agente</h3>
+          <p class="how__text">Lo llamas tú primero y haces una reserva de prueba. Así sabes cómo atiende a tus clientes.</p>
+        </li>
+        <li class="how__item">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 6.5h2.2l1.3 3.6-1.8 1.2a9.5 9.5 0 0 0 5.1 5.1l1.2-1.8 3.6 1.3v2.2a1.5 1.5 0 0 1-1.6 1.5C9.4 19.2 4.4 14.2 4 7.9a1.5 1.5 0 0 1 1.5-1.4z"/><path d="M15 3.5h5.5V9M20.5 3.5L14 10"/></svg>
+          <h3 class="how__title">Desvías las llamadas que no coges</h3>
+          <p class="how__text">Si no llegas al teléfono, contesta tu agente. La reserva aparece en tobook al momento.</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="precio" class="price" aria-labelledby="precio-titulo">
+    <div class="web">
+      <h2 id="precio-titulo" class="w-h2">Un solo precio</h2>
+      <div class="price-card">
+        <p class="price-card__amount">249&nbsp;€</p>
+        <p class="price-card__per sub">al mes por local · IVA no incluido</p>
+        <a class="btn btn--primary btn--block" href="#precio">Prueba tobook con tu restaurante</a>
+        <p class="price-card__setup small num">Y 300 € de alta, una sola vez</p>
+      </div>
+      <p class="notice small">
+        <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg>
+        <span>Al empezar, tus clientes oyen: «Le atiende un asistente virtual y la llamada se graba».</span>
+      </p>
+    </div>
+  </section>
+</main>
+
+<footer class="w-foot">
+  <div class="web w-foot__in">
+    <p class="small">© 2026 tobook</p>
+    <ul class="small" aria-label="Legal">
+      <li><a href="#">Aviso legal</a></li>
+      <li><a href="#">Privacidad</a></li>
+      <li><a href="#">Cookies</a></li>
+    </ul>
+  </div>
+</footer>
+
+<!-- Referencias de la maqueta: no forman parte de la web -->
+<div class="mq-refs">
+  <p class="web small">Referencias:
+    <a href="https://mobbin.com/sites/sections/bacfcd5d-bcca-4640-8fcf-da2f03dc8669?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp">Beside (número de prueba a la vista)</a> ·
+    <a href="https://mobbin.com/sites/sections/03f765e3-3432-4ac7-ab08-a240654f65db?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp">Beside (titular corto y móvil con el producto)</a> ·
+    <a href="https://mobbin.com/screens/45bbe6d2-3b83-489e-b138-f7e03760aeb4?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp">Lightyear (portada en el móvil)</a> ·
+    <a href="https://mobbin.com/sites/sections/b8f0bfb5-9da2-45b1-978f-1251f7ec3a49?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp">Linear (sobriedad)</a> ·
+    <a href="https://mobbin.com/sites/sections/e42c8789-8709-4d25-8778-8f18b6cb3719?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp">Reflect (orden del precio)</a> ·
+    <a href="https://mobbin.com/sites/sections/a3608df7-8dd4-4bb5-a149-ce8276e15175?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp">Fruitful (tarjeta de precio)</a> ·
+    <a href="https://mobbin.com/screens/66c4d2c4-d12b-44b6-abd5-f9fe72270c9d?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp">stoic. (precio y botón al alcance del pulgar)</a> ·
+    <a href="https://mobbin.com/screens/3aa7e761-4210-45bb-991c-9c899877e8ac?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp">ClassPass (fila de reserva del móvil)</a>
+  </p>
+</div>
+
+</body>
+</html>

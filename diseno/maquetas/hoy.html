@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tobook · Hoy</title>
+<meta name="claude:search" content="Maqueta estática de la pantalla Hoy del panel de tobook para el personal del restaurante. Muestra pendientes, la siguiente mesa, la ocupación de comida y cena y las reservas del día por turnos. Incluye tres variantes: día normal, día vacío y día lleno con 30 reservas.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  /* Solo lo propio de esta pantalla. Todo lo demás sale de estilo.css. */
+
+  /* Franja de maqueta (fuera de la pantalla). Una sola fila a 390 px, para no robar alto a la primera pantalla */
+  .mq {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: var(--sp-1) var(--sp-3);
+    padding: var(--sp-1) var(--gutter);
+    background: var(--line);
+    font-size: var(--fs-small); line-height: var(--lh-small);
+    color: var(--ink-2);
+  }
+  .mq a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--ink); }
+  .mq fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; padding: 0; border: 0; }
+  .seg { display: inline-flex; flex-wrap: wrap; padding: 2px; border-radius: var(--r-pill); background: var(--line-strong); }
+  .seg label {
+    display: inline-flex; align-items: center; min-height: var(--tap);
+    padding: 0 var(--sp-3); border-radius: var(--r-pill);
+    color: var(--ink); cursor: pointer; white-space: nowrap;
+  }
+  .seg label:has(input:checked) { background: var(--surface); font-weight: 600; }
+  .seg label:has(input:focus-visible) { outline: 3px solid var(--brand); outline-offset: 1px; }
+
+  /* Variantes: por defecto se ve el día normal */
+  .variant { display: none; }
+  .variant--normal { display: block; }
+  body:has(#v-vacio:checked) .variant--normal,
+  body:has(#v-lleno:checked) .variant--normal { display: none; }
+  body:has(#v-vacio:checked) .variant--vacio,
+  body:has(#v-lleno:checked) .variant--lleno { display: block; }
+  body:has(#v-vacio:checked) .fab,
+  body:has(#v-vacio:checked) .tabbar__badge,
+  body:has(#v-vacio:checked) .tabbar__badge-sr { display: none; }
+
+  /* Hueco abajo para la barra de pestañas flotante (12 + 64) y respiro. */
+  .hoy .screen { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
+  .hoy .title-row { margin-bottom: var(--sp-2); }
+
+  /* Título de sección con número */
+  .sec-head { display: flex; align-items: baseline; gap: var(--sp-2); }
+  .sec-head .count { font-weight: 400; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+  /* Pendientes compactos: un solo grupo blanco, una fila por pendiente.
+     Toda la fila abre el detalle (allí está «Llamar»); a la derecha, solo «Hecho». */
+  .pend-row {
+    position: relative;
+    display: grid; grid-template-columns: 40px 1fr auto;
+    column-gap: var(--sp-3); align-items: center;
+    min-height: var(--tap);
+    padding: var(--sp-3) var(--sp-4);
+  }
+  .pend-row .card-pend__icon { align-self: start; }
+  /* separador tras el icono; la primera fila visible no lleva raya */
+  .pend-row:not([hidden]) ~ .pend-row::before {
+    content: ""; position: absolute; top: 0; right: 0;
+    left: calc(var(--sp-4) + 40px + var(--sp-3));
+    border-top: 0.5px solid var(--line);
+  }
+  .pend-row .tag { margin-bottom: var(--sp-1); }
+  .pend-row .card-pend__title { overflow-wrap: anywhere; }
+  .pend-row__open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .pend-row__open:focus-visible { outline: none; }
+  .pend-row__open:focus-visible::after { outline: 3px solid var(--brand); outline-offset: -3px; }
+  /* motivo en una línea: si no cabe, puntos suspensivos (el detalle lo enseña entero) */
+  .pend-row .card-pend__reason { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pend-row .card-pend__reason time { font-variant-numeric: tabular-nums; }
+  .pend-row__done {
+    position: relative; z-index: 1;
+    height: var(--tap); padding: 0 var(--sp-3); gap: var(--sp-1);
+    font-size: var(--fs-sub); line-height: var(--lh-sub);
+  }
+  .pend__empty {
+    display: flex; align-items: center; gap: var(--sp-3);
+    min-height: var(--tap); padding: var(--sp-3) var(--sp-4);
+    background: var(--surface); border-radius: var(--r-card);
+    color: var(--ink-2);
+  }
+
+  /* Lo próximo */
+  /* Toda la tarjeta se toca (sin flecha). Arriba: cuándo y estado; abajo, todo a la izquierda
+     para que el botón redondo nunca quede encima de texto. */
+  .next {
+    position: relative; display: block;
+    padding: var(--sp-4) var(--sp-4) var(--sp-5);
+    background: var(--surface); border-radius: var(--r-card);
+  }
+  .next__top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+  .next__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-3); }
+  .next__meta .row-res__src { margin-top: 0; }
+  /* Hora grande y nombre en la misma línea; si el nombre es largo, baja entero debajo de la hora */
+  .next__main {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3);
+    margin-top: var(--sp-1);
+  }
+  .next__time {
+    font-size: var(--fs-large); line-height: var(--lh-large); font-weight: 700; letter-spacing: -0.4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .next__name {
+    font-size: var(--fs-section); line-height: var(--lh-section); font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  /* Ocupación: una fila compacta justo bajo «Hoy», dos medidores lado a lado.
+     Cada medidor: «Comida 26 de 40», barra fina y una línea pequeña de estado (siempre una, para que queden alineados). */
+  .occ { display: grid; grid-template-columns: 1fr 1fr; }
+  .occ__turn { padding: var(--sp-3) var(--sp-4); }
+  .occ__turn + .occ__turn { border-left: 0.5px solid var(--line); }
+  .occ__head { display: flex; align-items: baseline; gap: var(--sp-2); white-space: nowrap; }
+  .occ__value { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .occ__bar { height: 4px; margin: var(--sp-2) 0 var(--sp-1); border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
+  .occ__bar span { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+  .occ__turn.is-full .occ__bar span { background: var(--wait); }
+  .occ__state { display: flex; align-items: center; gap: var(--sp-1); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .occ__turn.is-full .occ__state { color: var(--wait); font-weight: 600; }
+
+  /* Filtros: una sola fila con el mismo margen a izquierda y derecha (16 px);
+     los botones se reparten el ancho. Si un día no caben, se desliza de lado. */
+  .chips {
+    display: flex; flex-wrap: nowrap; gap: var(--sp-2);
+    margin: 0 0 var(--sp-2);
+    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 1 0 auto;
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1);
+    min-height: var(--tap); padding: 0 var(--sp-2);
+    white-space: nowrap;
+    border-radius: var(--r-pill); border: 1px solid var(--line-strong);
+    background: var(--surface);
+    font-size: var(--fs-sub); line-height: var(--lh-sub); font-weight: 600;
+  }
+  .chip span { font-weight: 400; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+  .chip[aria-pressed="true"] span { color: inherit; opacity: .8; }
+
+  /* Turnos con cabecera pegajosa */
+  .turn__head {
+    position: sticky; top: 0; z-index: 2;
+    display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3);
+    min-height: var(--tap);
+    padding: var(--sp-4) 0 var(--sp-2);
+    background: var(--bg);
+  }
+  .turn__head h3 { font-size: var(--fs-section); line-height: var(--lh-section); font-weight: 600; }
+  .turn__head .small { font-variant-numeric: tabular-nums; text-align: right; }
+
+  /* Fila de reserva: aquí la etiqueta baja a la última línea, a la derecha,
+     para que el nombre y la nota usen todo el ancho a 360 px */
+  .hoy .row-res { grid-template-columns: var(--col-time) 1fr; }
+  .row-res__name a::after { content: ""; position: absolute; inset: 0; }
+  /* Nota larga que importa en sala (accesibilidad, alergias): hasta 3 líneas, entera */
+  .row-res__note--long { -webkit-line-clamp: 3; line-clamp: 3; }
+
+  /* Día vacío */
+  .empty { padding: var(--sp-7) var(--sp-4) var(--sp-6); text-align: center; }
+  .empty > .icon { width: 40px; height: 40px; margin: 0 auto var(--sp-3); color: var(--ink-2); stroke-width: 1.5; }
+  .empty .section-title { margin: 0 0 var(--sp-2); }
+  .empty .sub { max-width: 300px; margin: 0 auto var(--sp-5); }
+
+  /* Botón de reserva nueva: «+» redondo junto al título, como en Calendario y Recordatorios de Apple.
+     Arriba a la derecha no tapa nada (flotando abajo pisaba filtros y tarjetas). */
+  .title-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+  .title-row .large-title { margin-bottom: 0; }
+  .fab {
+    flex: none;
+    display: grid; place-items: center;
+    width: var(--tap); height: var(--tap);
+    border-radius: 50%;
+    background: var(--brand); color: var(--on-brand);
+  }
+  .fab:active { opacity: .7; }
+  .fab .icon { width: 24px; height: 24px; stroke-width: 2; }
+
+  /* Número de pendientes en la pestaña Llamadas */
+  .tabbar__item { position: relative; }
+  .tabbar__badge {
+    position: absolute; top: 2px; left: calc(50% + 6px);
+    min-width: 20px; height: 20px; padding: 0 6px;
+    border-radius: var(--r-pill);
+    background: var(--bad); color: var(--on-brand);
+    font-size: var(--fs-small); line-height: 20px; font-weight: 600; text-align: center;
+  }
+
+  /* Aviso «Hecho · Deshacer» */
+  .toast {
+    position: fixed; z-index: 25;
+    left: 12px; right: 12px;
+    bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+    display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+    padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4);
+    border-radius: var(--r-card);
+    background: var(--ink); color: var(--surface);
+    font-size: var(--fs-sub); line-height: var(--lh-sub);
+    box-shadow: var(--shadow-float);
+  }
+  .toast button { min-height: var(--tap); padding: 0 var(--sp-3); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  @media (min-width: 600px) {
+    .toast { left: 50%; right: auto; width: calc(var(--app-max) - 24px); transform: translateX(-50%); }
+  }
+
+  /* Referencias (fuera de la pantalla) */
+  .refs {
+    max-width: var(--app-max); margin: 0 auto;
+    padding: var(--sp-4) var(--gutter) calc(160px + env(safe-area-inset-bottom, 0px));
+    border-top: 0.5px solid var(--line-strong);
+  }
+  .refs a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+</style>
+</head>
+<body class="hoy">
+
+<!-- Iconos (trazo 1.75, estilo SF Symbols, dibujados a mano) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+  <symbol id="i-noshow" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5M4 4l16 16"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 3.5h2.6l1.6 4.3-2 1.4a11 11 0 0 0 6 6l1.4-2 4.3 1.6v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-today" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.75" cy="6.5" r="1"/><circle cx="4.75" cy="12" r="1"/><circle cx="4.75" cy="17.5" r="1"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.6-3 3-4.8 6-4.8s5.4 1.8 6 4.8M16 5a3 3 0 0 1 0 6M17.5 14.6c1.9.6 3.1 2.2 3.5 4.9"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="18.5" cy="12" r="1.25"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></symbol>
+</svg>
+
+<!-- Franja de maqueta: no es parte de la app -->
+<div class="mq">
+  <a href="index.html">← Pantallas</a>
+  <fieldset>
+    <legend class="visually-hidden">Ver el día</legend>
+    <div class="seg">
+      <label><input type="radio" name="variante" id="v-normal" class="visually-hidden" checked>Normal</label>
+      <label><input type="radio" name="variante" id="v-vacio" class="visually-hidden">Vacío</label>
+      <label><input type="radio" name="variante" id="v-lleno" class="visually-hidden">Lleno (30)</label>
+    </div>
+  </fieldset>
+</div>
+
+<main class="screen">
+  <header class="topbar">
+    <button type="button" class="topbar__venue" aria-haspopup="dialog" aria-label="Local: Casa Lola. Cambiar de local">
+      Casa Lola
+      <svg class="icon" aria-hidden="true"><use href="#i-chev-down"/></svg>
+    </button>
+    <p class="topbar__day"><time datetime="2026-12-12">Sábado, 12 de diciembre</time></p>
+  </header>
+  <div class="title-row">
+    <h1 class="large-title">Hoy</h1>
+    <a class="fab" href="#" aria-label="Reserva nueva" title="Reserva nueva"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></a>
+  </div>
+
+  <!-- ===================== (a) Día normal ===================== -->
+  <div class="variant variant--normal">
+    <section aria-labelledby="n-occ-t">
+      <h2 class="visually-hidden" id="n-occ-t">Ocupación</h2>
+      <div class="group occ">
+        <div class="occ__turn">
+          <p class="occ__head"><span class="sub">Comida</span><span class="occ__value">26 de 40</span></p>
+          <div class="occ__bar" aria-hidden="true"><span style="width:65%"></span></div>
+          <p class="small occ__state">Quedan 14</p>
+        </div>
+        <div class="occ__turn is-full">
+          <p class="occ__head"><span class="sub">Cena</span><span class="occ__value">38 de 40</span></p>
+          <div class="occ__bar" aria-hidden="true"><span style="width:95%"></span></div>
+          <p class="small occ__state"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-gauge"/></svg>Casi lleno</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="pend" aria-labelledby="n-pend-t">
+      <h2 class="section-title sec-head" id="n-pend-t">Pendientes <span class="count pend__count">2</span></h2>
+      <ul class="group pend__list">
+        <li class="pend-row">
+          <span class="card-pend__icon"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg></span>
+          <div>
+            <span class="tag tag--wait"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Sin confirmar</span>
+            <p class="card-pend__title"><a class="pend-row__open" href="#">Diego Romero · 6 personas a las 21:30</a></p>
+            <p class="card-pend__reason"><time>20:23</time> · Pidió terraza y el agente no pudo cerrarla: está casi llena; llámale y ofrécele sala</p>
+          </div>
+          <button type="button" class="btn btn--secondary pend-row__done" data-done aria-label="Hecho: Diego Romero"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"/></svg>Hecho</button>
+        </li>
+        <li class="pend-row">
+          <span class="card-pend__icon"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg></span>
+          <div>
+            <p class="card-pend__title"><a class="pend-row__open" href="#">Llamó Javier Ortega</a></p>
+            <p class="card-pend__reason"><time>19:58</time> · Pregunta si hay tronas; tiene mesa para 5 a las 21:15</p>
+          </div>
+          <button type="button" class="btn btn--secondary pend-row__done" data-done aria-label="Hecho: llamada de Javier Ortega"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"/></svg>Hecho</button>
+        </li>
+      </ul>
+      <p class="pend__empty" hidden><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Nada pendiente. Todo al día.</p>
+    </section>
+
+    <section aria-labelledby="n-next-t">
+      <h2 class="section-title" id="n-next-t">Lo próximo</h2>
+      <a class="next" href="#">
+        <div class="next__top">
+          <p class="sub">En 25 min</p>
+          <span class="tag tag--ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Confirmada</span>
+        </div>
+        <p class="next__main"><time class="next__time">21:00</time><span class="next__name">Lucía Martín</span></p>
+        <p class="next__meta"><span class="sub">4 personas · Terraza</span><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Agente</span></p>
+        <p class="sub">Cumpleaños.</p>
+      </a>
+    </section>
+
+    <section class="list" aria-labelledby="n-res-t">
+      <h2 class="section-title" id="n-res-t">Reservas</h2>
+      <div class="chips" role="group" aria-label="Filtrar reservas">
+        <button type="button" class="chip" aria-pressed="true" data-filter="all">Todas <span>15</span></button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="wait">Sin confirmar <span>1</span></button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="bad">Canceladas <span>2</span></button>
+      </div>
+
+      <section class="turn" aria-labelledby="n-t1">
+        <div class="turn__head"><h3 id="n-t1">Comida</h3><p class="small">6 reservas · 26 de 40</p></div>
+        <ul class="group">
+          <li class="row-res" data-state="ok">
+            <time class="row-res__time">13:30</time>
+            <div class="row-res__body">
+              <p class="row-res__name"><a href="#">Andrés Gil</a></p>
+              <p class="row-res__meta">4 personas · Sala</p>
+              <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-person"/></svg>Personal</span><span class="tag tag--ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Confirmada</span></div>
+            </div>
+          </li>
+          <li class="row-res" data-state="ok">
+            <time class="row-res__time">13:30</time>
+            <div class="row-res__body">
+              <p class="row-res__name"><a href="#">Rosa Navarro</a></p>
+              <p class="row-res__meta">6 personas · Terraza</p>
+              <p class="row-res__note">Una trona.</p>
+              <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Agente</span><span class="tag tag--ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Confirmada</span></div>
+            </div>
+          </li>
+          <li class="row-res" data-state="ok">
+            <time class="row-res__time">14:00</time>
+            <div class="row-res__body">
+              <p class="row-res__name"><a href="#">Pablo Ruiz</a></p>
+              <p class="row-res__meta">6 personas · Sala</p>
+              <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Agente</span><span class="tag tag--ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Confirmada</span></div>
+            </div>
+          </li>
+          <li class="row-res" data-state="noshow">
+            <time class="row-res__time">14:00</time>
+            <div class="row-res__body">
+              <p class="row-res__name"><a href="#">Elena Sanz</a></p>
+              <p class="row-res__meta">2 personas · Barra</p>
+              <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Agente</span><span class="tag tag--noshow"><svg class="icon" aria-hidden="true"><use href="#i-noshow"/></svg>No se presentó</span></div>
+            </div>
+          </li>
+          <li class="row-res" data-state="ok">
+            <time class="row-res__time">14:30</time>
+            <div class="row-res__body">
+              <p class="row-res__name"><a href="#">Tomás Herrera</a></p>
+              <p class="row-res__meta">8 personas · Reservado</p>
+              <p class="row-res__note">Comida de empresa. Quieren factura a nombre de la empresa.</p>
+              <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-person"/></svg>Personal</span><span class="tag tag--ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Confirmada</span></div>
+            </div>
+          </li>
+          <li class="row-res row-res--cancelled" data-state="bad">
+            <time class="row-res__time">15:00</time>
+            <div class="row-res__body">
+              <p class="row-res__name"><a href="#">Clara Vidal</a></p>
+              <p class="row-res__meta">4 personas · Terraza</p>
+              <p class="row-res__note">Canceló por teléfono a las 11:20.</p>
+              <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Agente</span><span class="tag tag--bad"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>Cancelada</span></div>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section class="turn" aria-labelledby="n-t2">
+        <div class="turn__head"><h3 id="n-t2">Cena</h3><p class="small">9 reservas · 38 de 40</p></div>
+        <ul class="group">
+          <li class="row-res" data-state="ok">
+            <time class="row-res__time">20:30</time>
+            <div class="row-res__body">
+              <p class="row-res__name"><a href="#">Irene Castro</a></p>
+              <p class="row-res__meta">2 personas · Barra</p>
+              <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Agente</span><span class="tag tag--ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Confirmada</span></div>
+            </div>
+          </li>
+          <li class="row-res" data-state="ok">
+            <time class="row-res__time">21:00</time>
+            <div class="row-res__body">
+              <p class="row-res__name"><a href="#">Lucía Martín</a></p>
+              <p class="row-res__meta">4 personas · Terraza</p>
+              <p class="row-res__note">Cumpleaños.</p>
+              <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Agente</span><span class="tag tag--ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Confirmada</span></div>
+            </div>
+          </li>
+          <li class="row-res" data-state="ok">
+            <time class="row-res__time">21:00</time>
+            <div class="row-res__body">
+              <p class="row-res__name"><a href="#">María del Carmen Fernández-Villaverde</a></p>
+              <p class="row-res__meta">3 personas · Sala</p>
+              <p class="row-res__note row-res__note--long">Celíaca. Su madre va en silla de ruedas: mesa sin escalón, junto a la puerta. Traen tarta.</p>
+              <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-person"/></svg>Personal</span><span class="tag tag--ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Confirmada</span></div>
+            </div>
+          </li>
+          <li class="row-res" data-state="ok">
+            <time class="row-res__time">21:15</time>
+            <div class="row-res__body">
+              <p class="row-res__name"><a href="#">Javier Ortega</a></p>
+              <p class="row-res__meta">5 personas · Sala</p>
+              <p class="row-res__note">Viene con un bebé.</p>
+              <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Agente</span><span class="tag tag--ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Confirmada</span></div>
+            </div>
+          </li>
+          <li class="row-res" data-state="wait">
+            <time class="row-res__time">21:30</time>
+            <div class="row-res__body">
+              <p class="row-res__name"><a href="#">Diego Romero</a></p>
+              <p class="row-res__meta">6 personas · Terraza</p>
+              <p class="row-res__note">Pidió terraza. Falta confirmar la mesa.</p>
+              <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Agente</span><span class="tag tag--wait"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Sin confirmar</span></div>
+            </div>
+          </li>
+          <li class="row-res" data-state="ok">
+            <time class="row-res__time">21:30</time>
+            <div class="row-res__body">
+              <p class="row-res__name"><a href="#">Nuria Prieto</a></p>
+              <p class="row-res__meta">4 personas · Sala</p>
+              <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-person"/></svg>Personal</span><span class="tag tag--ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Confirmada</span></div>
+            </div>
+          </li>
+          <li class="row-res" data-state="ok">
+            <time class="row-res__time">22:00</time>
+            <div class="row-res__body">
+              <p class="row-res__name"><a href="#">Alberto Lozano</a></p>
+              <p class="row-res__meta">8 personas · Reservado</p>
+              <p class="row-res__note">Cena de amigos. Menú cerrado.</p>
+              <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Agente</span><span class="tag tag--ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Confirmada</span></div>
+            </div>
+          </li>
+          <li class="row-res" data-state="ok">
+            <time class="row-res__time">22:00</time>
+            <div class="row-res__body">
+              <p class="row-res__name"><a href="#">Marta Iglesias</a></p>
+              <p class="row-res__meta">6 personas · Sala</p>
+              <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Agente</span><span class="tag tag--ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Confirmada</span></div>
+            </div>
+          </li>
+          <li class="row-res row-res--cancelled" data-state="bad">
+            <time class="row-res__time">22:30</time>
+            <div class="row-res__body">
+              <p class="row-res__name"><a href="#">Carlos Peña</a></p>
+              <p class="row-res__meta">2 personas · Barra</p>
+              <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Agente</span><span class="tag tag--bad"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>Cancelada</span></div>
+            </div>
+          </li>
+        </ul>
+      </section>
+    </section>
+  </div>
+
+  <!-- ===================== (b) Día vacío ===================== -->
+  <div class="variant variant--vacio">
+    <section aria-labelledby="v-occ-t">
+      <h2 class="visually-hidden" id="v-occ-t">Ocupación</h2>
+      <div class="group occ">
+        <div class="occ__turn">
+          <p class="occ__head"><span class="sub">Comida</span><span class="occ__value">0 de 40</span></p>
+          <div class="occ__bar" aria-hidden="true"><span style="width:0"></span></div>
+          <p class="small occ__state">Quedan 40</p>
+        </div>
+        <div class="occ__turn">
+          <p class="occ__head"><span class="sub">Cena</span><span class="occ__value">0 de 40</span></p>
+          <div class="occ__bar" aria-hidden="true"><span style="width:0"></span></div>
+          <p class="small occ__state">Quedan 40</p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="v-pend-t">
+      <h2 class="section-title" id="v-pend-t">Pendientes</h2>
+      <p class="pend__empty"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Nada pendiente. Todo al día.</p>
+    </section>
+
+    <section class="empty" aria-labelledby="v-empty-t">
+      <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+      <h2 class="section-title" id="v-empty-t">Hoy no hay reservas</h2>
+      <p class="sub">Cuando alguien reserve, por teléfono o con el agente, la verás aquí al momento.</p>
+      <a class="btn btn--primary" href="#"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Añadir reserva</a>
+    </section>
+  </div>
+
+  <!-- ===================== (c) Día lleno (30) ===================== -->
+  <div class="variant variant--lleno">
+    <section aria-labelledby="l-occ-t">
+      <h2 class="visually-hidden" id="l-occ-t">Ocupación</h2>
+      <div class="group occ" id="l-occ"><!-- lo rellena el script --></div>
+    </section>
+
+    <section class="pend" aria-labelledby="l-pend-t">
+      <h2 class="section-title sec-head" id="l-pend-t">Pendientes <span class="count pend__count">2</span></h2>
+      <ul class="group pend__list">
+        <li class="pend-row">
+          <span class="card-pend__icon"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg></span>
+          <div>
+            <span class="tag tag--wait"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Sin confirmar</span>
+            <p class="card-pend__title"><a class="pend-row__open" href="#">Diego Romero · 2 personas a las 21:30</a></p>
+            <p class="card-pend__reason"><time>20:23</time> · Pidió terraza y el agente no pudo cerrarla: la cena está llena; llámale y ofrécele otra hora</p>
+          </div>
+          <button type="button" class="btn btn--secondary pend-row__done" data-done aria-label="Hecho: Diego Romero"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"/></svg>Hecho</button>
+        </li>
+        <li class="pend-row">
+          <span class="card-pend__icon"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg></span>
+          <div>
+            <p class="card-pend__title"><a class="pend-row__open" href="#">Llamó Javier Ortega</a></p>
+            <p class="card-pend__reason"><time>19:58</time> · Pregunta si hay tronas; tiene mesa para 5 a las 21:15</p>
+          </div>
+          <button type="button" class="btn btn--secondary pend-row__done" data-done aria-label="Hecho: llamada de Javier Ortega"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"/></svg>Hecho</button>
+        </li>
+      </ul>
+      <p class="pend__empty" hidden><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Nada pendiente. Todo al día.</p>
+    </section>
+
+    <section aria-labelledby="l-next-t">
+      <h2 class="section-title" id="l-next-t">Lo próximo</h2>
+      <a class="next" href="#">
+        <div class="next__top">
+          <p class="sub">En 25 min</p>
+          <span class="tag tag--ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Confirmada</span>
+        </div>
+        <p class="next__main"><time class="next__time">21:00</time><span class="next__name">Lucía Martín</span></p>
+        <p class="next__meta"><span class="sub">4 personas · Terraza</span><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Agente</span></p>
+        <p class="sub">Cumpleaños.</p>
+      </a>
+    </section>
+
+    <section class="list" aria-labelledby="l-res-t">
+      <h2 class="section-title" id="l-res-t">Reservas</h2>
+      <div class="chips" role="group" aria-label="Filtrar reservas" id="l-chips"><!-- lo rellena el script --></div>
+      <div id="l-turns"><noscript><p class="sub">Esta variante genera sus 30 filas con un script.</p></noscript></div>
+    </section>
+  </div>
+</main>
+
+<p class="refs small">
+  Referencias:
+  <a href="https://mobbin.com/screens/f793066c-c8d8-487c-b3ed-4ed2977f3522?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Apple Store</a> (esqueleto de Hoy) ·
+  <a href="https://mobbin.com/screens/3aa7e761-4210-45bb-991c-9c899877e8ac?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">ClassPass</a> (fila de dos columnas) ·
+  <a href="https://mobbin.com/screens/714cff52-5dbc-4a9b-82da-fb910da4e4dc?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Luma</a> (filtros con número y etiqueta de estado) ·
+  <a href="https://mobbin.com/screens/3d9cd38b-74bd-4443-aba7-471f838e791b?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Whatnot Seller Hub</a> (pendiente primero, en tarjetas) ·
+  <a href="https://mobbin.com/screens/67c923f2-ca98-4d58-bcb1-922b4fd933e2?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Fresha partner</a> (lo próximo y pantalla vacía) ·
+  <a href="https://mobbin.com/screens/2c470604-2e04-46c2-8730-694b64473345?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Microsoft Outlook (widgets)</a> (barra de ocupación y lo siguiente en grande) ·
+  <a href="https://mobbin.com/screens/f11e63f9-f7a3-4a8c-a69e-ded25968fc95?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Slack</a> (botón «Hecho» visible y número en la pestaña) ·
+  <a href="https://mobbin.com/screens/3d9ccfd8-2425-49e9-a00b-27189140d3a3?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Linear Mobile</a> (deshacer abajo) ·
+  <a href="https://mobbin.com/screens/f8a9de1f-ef1c-45e6-8db3-9239bdd5c690?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Linear Mobile</a> (icono de estado que cambia de forma) ·
+  <a href="https://mobbin.com/screens/339f3f52-b26d-493c-9f4d-68ea03944e0f?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Quo</a> (barra de pestañas en cápsula) ·
+  <a href="https://mobbin.com/screens/ebc012c3-f9d6-4e09-b84c-013ba91da31b?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Mercury</a> (cambio de local arriba a la izquierda).
+</p>
+
+
+<nav class="tabbar" aria-label="Secciones">
+  <a class="tabbar__item" href="hoy.html" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-today"/></svg>Hoy</a>
+  <a class="tabbar__item" href="#"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>Reservas</a>
+  <a class="tabbar__item" href="#"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg>Llamadas<span class="tabbar__badge" aria-hidden="true">1</span><span class="visually-hidden tabbar__badge-sr">, 1 pendiente</span></a>
+  <a class="tabbar__item" href="#"><svg class="icon" aria-hidden="true"><use href="#i-people"/></svg>Contactos</a>
+  <a class="tabbar__item" href="#"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg>Más</a>
+</nav>
+
+<div class="toast" id="toast" role="status" hidden>
+  <span>Marcado como hecho</span>
+  <button type="button" id="toast-undo">Deshacer</button>
+</div>
+
+<script>
+{
+  const CAP = 40;
+  const STATES = {
+    ok: ['tag--ok', 'i-check', 'Confirmada'],
+    wait: ['tag--wait', 'i-clock', 'Sin confirmar'],
+    bad: ['tag--bad', 'i-x', 'Cancelada'],
+    noshow: ['tag--noshow', 'i-noshow', 'No se presentó']
+  };
+  const SRC = { A: ['i-wave', 'Agente'], P: ['i-person', 'Personal'] };
+  const ic = (id, cls = 'icon') => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+
+  // Día lleno: 30 reservas inventadas. [hora, nombre, personas, zona, estado, origen, nota]
+  const LLENO = [
+    ['Comida', [
+      ['13:00', 'Ana López', 2, 'Sala', 'ok', 'P', ''],
+      ['13:00', 'Rubén Díaz', 2, 'Barra', 'ok', 'A', ''],
+      ['13:15', 'Carmen Vega', 4, 'Terraza', 'ok', 'A', 'Una trona.'],
+      ['13:15', 'Hugo Serrano', 2, 'Sala', 'ok', 'A', ''],
+      ['13:30', 'Pilar Moreno', 3, 'Sala', 'ok', 'P', ''],
+      ['13:30', 'Iván Cano', 2, 'Terraza', 'noshow', 'A', ''],
+      ['13:45', 'Laura Blanco', 4, 'Sala', 'ok', 'A', 'Alergia a los frutos secos.'],
+      ['14:00', 'Óscar Medina', 2, 'Barra', 'ok', 'P', ''],
+      ['14:00', 'Beatriz Ramos', 2, 'Terraza', 'bad', 'A', 'Canceló por teléfono a las 10:05.'],
+      ['14:15', 'Raúl Ortiz', 6, 'Reservado', 'ok', 'P', 'Bautizo. Traen tarta.'],
+      ['14:15', 'Silvia Marín', 2, 'Sala', 'ok', 'A', ''],
+      ['14:30', 'Fernando Gil', 2, 'Terraza', 'ok', 'A', ''],
+      ['14:30', 'Teresa Rubio', 3, 'Sala', 'ok', 'A', ''],
+      ['14:45', 'Mario Santos', 2, 'Barra', 'ok', 'A', ''],
+      ['15:00', 'Alicia Peña', 3, 'Sala', 'ok', 'P', '']
+    ]],
+    ['Cena', [
+      ['20:00', 'Daniel Herrero', 2, 'Terraza', 'ok', 'A', ''],
+      ['20:00', 'Eva Molina', 2, 'Sala', 'ok', 'A', ''],
+      ['20:30', 'Jorge Reyes', 4, 'Sala', 'ok', 'P', ''],
+      ['20:30', 'Irene Castro', 2, 'Barra', 'ok', 'A', ''],
+      ['21:00', 'Lucía Martín', 4, 'Terraza', 'ok', 'A', 'Cumpleaños.'],
+      ['21:00', 'María del Carmen Fernández-Villaverde', 3, 'Sala', 'ok', 'P', 'Celíaca. Su madre va en silla de ruedas: mesa sin escalón, junto a la puerta. Traen tarta.'],
+      ['21:15', 'Javier Ortega', 5, 'Sala', 'ok', 'A', 'Viene con un bebé.'],
+      ['21:30', 'Diego Romero', 2, 'Terraza', 'wait', 'A', 'Pidió terraza. Falta confirmar la mesa.'],
+      ['21:30', 'Nuria Prieto', 2, 'Sala', 'ok', 'P', ''],
+      ['21:45', 'Álvaro Fuentes', 2, 'Barra', 'bad', 'A', ''],
+      ['22:00', 'Alberto Lozano', 6, 'Reservado', 'ok', 'A', 'Cena de amigos. Menú cerrado.'],
+      ['22:00', 'Marta Iglesias', 2, 'Sala', 'ok', 'A', ''],
+      ['22:15', 'Pablo Ruiz', 2, 'Terraza', 'ok', 'A', ''],
+      ['22:30', 'Cristina Soto', 2, 'Sala', 'ok', 'A', ''],
+      ['22:30', 'Samuel Ibáñez', 2, 'Barra', 'ok', 'P', '']
+    ]]
+  ];
+
+  const row = ([t, name, n, zone, st, src, note]) => {
+    const [tagCls, tagIc, tagTxt] = STATES[st];
+    return `<li class="row-res${st === 'bad' ? ' row-res--cancelled' : ''}" data-state="${st}">
+      <time class="row-res__time">${t}</time>
+      <div class="row-res__body">
+        <p class="row-res__name"><a href="#">${name}</a></p>
+        <p class="row-res__meta">${n} ${n === 1 ? 'persona' : 'personas'} · ${zone}</p>
+        ${note ? `<p class="row-res__note${note.length > 80 ? ' row-res__note--long' : ''}">${note}</p>` : ''}
+        <div class="row-foot"><span class="row-res__src">${ic(SRC[src][0])}${SRC[src][1]}</span><span class="tag ${tagCls}">${ic(tagIc)}${tagTxt}</span></div>
+      </div>
+    </li>`;
+  };
+
+  const all = LLENO.flatMap(([, rows]) => rows);
+  const count = st => all.filter(r => r[4] === st).length;
+  let occ = '', turns = '';
+  LLENO.forEach(([turn, rows], i) => {
+    const seats = rows.filter(r => r[4] !== 'bad').reduce((s, r) => s + r[2], 0);
+    const pct = Math.min(100, Math.round(seats / CAP * 100));
+    const left = Math.max(0, CAP - seats);
+    const full = pct > 90;
+    // Siempre una sola línea pequeña, para que los dos medidores queden alineados
+    const state = pct >= 100 ? 'Lleno' : full ? 'Casi lleno' : `Quedan ${left}`;
+    occ += `<div class="occ__turn${full ? ' is-full' : ''}">
+      <p class="occ__head"><span class="sub">${turn}</span><span class="occ__value">${seats} de ${CAP}</span></p>
+      <div class="occ__bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
+      <p class="small occ__state">${full ? ic('i-gauge', 'icon icon--sm') : ''}${state}</p>
+    </div>`;
+    turns += `<section class="turn" aria-labelledby="l-t${i}">
+      <div class="turn__head"><h3 id="l-t${i}">${turn}</h3><p class="small">${rows.length} reservas · ${seats} de ${CAP}</p></div>
+      <ul class="group">${rows.map(row).join('')}</ul>
+    </section>`;
+  });
+  document.getElementById('l-occ').innerHTML = occ;
+  document.getElementById('l-turns').innerHTML = turns;
+  document.getElementById('l-chips').innerHTML =
+    `<button type="button" class="chip" aria-pressed="true" data-filter="all">Todas <span>${all.length}</span></button>` +
+    `<button type="button" class="chip" aria-pressed="false" data-filter="wait">Sin confirmar <span>${count('wait')}</span></button>` +
+    `<button type="button" class="chip" aria-pressed="false" data-filter="bad">Canceladas <span>${count('bad')}</span></button>`;
+
+  // Hecho / Deshacer y filtros
+  const toast = document.getElementById('toast');
+  let last = null, timer = 0;
+  const refresh = sec => {
+    const left = sec.querySelectorAll('.pend-row:not([hidden])').length;
+    const n = sec.querySelector('.pend__count');
+    n.textContent = left;
+    n.hidden = left === 0;
+    sec.querySelector('.pend__list').hidden = left === 0;
+    sec.querySelector('.pend__empty').hidden = left > 0;
+  };
+  document.addEventListener('click', e => {
+    const done = e.target.closest('[data-done]');
+    if (done) {
+      last = done.closest('.pend-row');
+      last.hidden = true;
+      refresh(last.closest('.pend'));
+      toast.hidden = false;
+      clearTimeout(timer);
+      timer = setTimeout(() => { toast.hidden = true; }, 6000);
+      document.getElementById('toast-undo').focus();
+      return;
+    }
+    if (e.target.closest('#toast-undo') && last) {
+      last.hidden = false;
+      refresh(last.closest('.pend'));
+      toast.hidden = true;
+      last.querySelector('[data-done]').focus();
+      last = null;
+      return;
+    }
+    const chip = e.target.closest('[data-filter]');
+    if (chip) {
+      const list = chip.closest('.list');
+      const f = chip.dataset.filter;
+      list.querySelectorAll('[data-filter]').forEach(c => c.setAttribute('aria-pressed', String(c === chip)));
+      list.querySelectorAll('.row-res').forEach(r => { r.hidden = f !== 'all' && r.dataset.state !== f; });
+      list.querySelectorAll('.turn').forEach(t => {
+        t.hidden = !t.querySelector('.row-res:not([hidden])');
+      });
+    }
+  });
+}
+</script>
+</body>
+</html>

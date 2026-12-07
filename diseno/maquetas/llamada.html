@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tobook · Ficha de llamada</title>
+<meta name="claude:search" content="Maqueta estática de la ficha de una llamada atendida por el agente de voz en el panel de tobook. Muestra el resultado y el resumen arriba, la reserva que salió de la llamada, el reproductor de la grabación y la conversación escrita. Datos de ejemplo inventados del local Casa Lola.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  /* Propio de esta pantalla */
+  .maqueta {
+    display: flex; align-items: center;
+    padding: 0 var(--gutter);
+    background: var(--line);
+    font-size: var(--fs-small); line-height: var(--lh-small);
+  }
+  .maqueta a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--ink-2); }
+
+  .back { margin-left: calc(-1 * var(--sp-2)); padding-top: var(--sp-2); }
+  .back .btn { gap: 2px; padding-left: var(--sp-1); }
+
+  .caller { margin-top: var(--sp-3); font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; overflow-wrap: anywhere; }
+  .caller .num { font-weight: 400; color: var(--ink-2); }
+  .when { margin-top: 2px; }
+
+  .result { margin-top: var(--sp-6); }
+  .result .large-title { margin-bottom: var(--sp-2); }
+
+  /* Misma fila de reserva que en Hoy: origen a la izquierda, estado a la derecha del todo.
+     El chevron va después del estado, pequeño, sin columna propia */
+  a.row-res { color: inherit; }
+  .row-res__name, .row-res__meta { display: block; }
+  a.row-res:active { background: var(--bg); }
+  .row-foot__end { display: inline-flex; align-items: center; gap: var(--sp-1); margin-left: auto; }
+  .row-foot__end .chev { width: 16px; height: 16px; color: var(--ink-2); }
+
+  /* Más aire abajo: la barra de pestañas flotante no tapa la conversación ni las acciones */
+  .screen { padding-bottom: calc(128px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Reproductor (los colores de la onda están en estilo.css) */
+  .player__time { margin: 0; }
+  /* Play y pausa del mismo tamaño visual (~12×16 px), rellenos y centrados */
+  .player__play .icon { width: 24px; height: 24px; }
+  .player__play .i-pause { display: none; }
+  .player__play[data-state="playing"] .i-play { display: none; }
+  .player__play[data-state="playing"] .i-pause { display: block; }
+  .i-play, .i-pause { fill: currentColor; stroke: none; }
+  .player__seek {
+    position: relative;
+    flex: 1; display: flex; align-items: center;
+    min-height: var(--tap);
+    cursor: pointer; touch-action: pan-y;
+  }
+  .player__seek:focus-visible { outline-offset: 0; border-radius: var(--r-tag); }
+  .player__seek .player__wave { width: 100%; }
+  /* Avance: lo escuchado en negro, lo que falta en gris claro y una raya fina donde va */
+  .player__seek .player__wave rect { fill: #C7C7CC; }
+  .player__seek .player__wave rect.is-played { fill: var(--ink); }
+  .player__cursor {
+    position: absolute; top: 50%; left: 0;
+    width: 2px; height: 32px; margin-left: -1px;
+    border-radius: 1px;
+    background: var(--ink);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  /* Conversación: cada turno se toca y el audio salta a ese momento */
+  /* El texto queda a 16 px del borde, como el resto de grupos */
+  .transcript { padding: var(--sp-3) var(--sp-2); }
+  .turn {
+    display: block; width: 100%;
+    min-height: var(--tap);
+    padding: var(--sp-3) var(--sp-2);
+    border-radius: var(--r-field);
+    text-align: left;
+  }
+  .turn:active { background: var(--bg); }
+  .turn__who { display: block; margin-bottom: 2px; }
+  .turn__text { display: block; }
+  /* El turno que suena: solo fondo suave y «Agente · 0:00» en azul (sin barra de acento) */
+  .turn[aria-current="true"] { background: var(--brand-soft); }
+  .turn[aria-current="true"] .turn__who { color: var(--brand); font-weight: 600; }
+
+  /* Dos acciones iguales: ninguna compite (el azul se reserva) */
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); margin-top: var(--sp-7); }
+  .actions .btn { padding: 0 var(--sp-3); }
+
+  .refs {
+    margin: 0 auto;
+    padding: var(--sp-6) var(--gutter) calc(112px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--line);
+  }
+  .refs a { text-decoration: underline; text-underline-offset: 2px; }
+  @media (min-width: 600px) {
+    .refs { max-width: var(--app-max); }
+  }
+</style>
+</head>
+<body>
+
+<div class="maqueta">
+  <a href="index.html">← Todas las pantallas</a>
+</div>
+
+<main class="screen">
+
+  <nav class="back" aria-label="Volver">
+    <a class="btn btn--text" href="#">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      Llamadas
+    </a>
+  </nav>
+
+  <header>
+    <p class="caller">Lucía Martín · <span class="num">600 000 021</span></p>
+    <p class="sub when num">Hoy, 13:42 · 1 min 32 s</p>
+  </header>
+
+  <section class="result" aria-labelledby="resultado">
+    <h1 class="large-title" id="resultado">Reserva hecha</h1>
+    <p class="summary">Mesa para 4 el sábado a las 21:00. Pidió terraza y se le dijo que depende del tiempo.</p>
+  </section>
+
+  <section aria-labelledby="t-reserva">
+    <h2 class="section-title" id="t-reserva">Reserva</h2>
+    <div class="group">
+      <a class="row-res" href="#" aria-label="Ver la reserva: sábado 12 de diciembre a las 21:00, 4 personas, terraza, a nombre de Lucía Martín. Confirmada.">
+        <span class="row-res__time">21:00</span>
+        <span class="row-res__body">
+          <span class="row-res__name">Lucía Martín</span>
+          <span class="row-res__meta">Sáb 12 dic · 4 personas · Terraza</span>
+          <span class="row-foot">
+            <span class="row-res__src">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v2M8 8v8M12 5v14M16 8v8M20 11v2"/></svg>
+              Agente
+            </span>
+            <span class="row-foot__end">
+              <span class="tag tag--ok">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                Confirmada
+              </span>
+              <svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+            </span>
+          </span>
+        </span>
+      </a>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-grabacion">
+    <h2 class="section-title" id="t-grabacion">Grabación</h2>
+    <div class="player">
+      <button class="player__play" type="button" aria-label="Reproducir la grabación" data-state="paused">
+        <svg class="icon i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.2c0-.8.9-1.3 1.6-.9l10.3 6.8c.6.4.6 1.4 0 1.8L10.1 19.7c-.7.4-1.6-.1-1.6-.9z"/></svg>
+        <svg class="icon i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.75" y="4" width="4.5" height="16" rx="1.25"/><rect x="13.75" y="4" width="4.5" height="16" rx="1.25"/></svg>
+      </button>
+      <div class="player__seek" role="slider" tabindex="0" aria-label="Posición de la grabación" aria-valuemin="0" aria-valuemax="92" aria-valuenow="0" aria-valuetext="0:00 de 1:32">
+        <svg class="player__wave" viewBox="0 0 160 32" preserveAspectRatio="none" aria-hidden="true" fill="currentColor"><rect x="1" y="13" width="2" height="6" rx="1"/><rect x="5" y="10" width="2" height="12" rx="1"/><rect x="9" y="6" width="2" height="20" rx="1"/><rect x="13" y="8" width="2" height="16" rx="1"/><rect x="17" y="7" width="2" height="18" rx="1"/><rect x="21" y="10.5" width="2" height="11" rx="1"/><rect x="25" y="12" width="2" height="8" rx="1"/><rect x="29" y="8.5" width="2" height="15" rx="1"/><rect x="33" y="8.5" width="2" height="15" rx="1"/><rect x="37" y="6.5" width="2" height="19" rx="1"/><rect x="41" y="9.5" width="2" height="13" rx="1"/><rect x="45" y="12" width="2" height="8" rx="1"/><rect x="49" y="11" width="2" height="10" rx="1"/><rect x="53" y="6" width="2" height="20" rx="1"/><rect x="57" y="8" width="2" height="16" rx="1"/><rect x="61" y="7.5" width="2" height="17" rx="1"/><rect x="65" y="8.5" width="2" height="15" rx="1"/><rect x="69" y="12.5" width="2" height="7" rx="1"/><rect x="73" y="9.5" width="2" height="13" rx="1"/><rect x="77" y="7.5" width="2" height="17" rx="1"/><rect x="81" y="3" width="2" height="26" rx="1"/><rect x="85" y="9" width="2" height="14" rx="1"/><rect x="89" y="9" width="2" height="14" rx="1"/><rect x="93" y="12.5" width="2" height="7" rx="1"/><rect x="97" y="10" width="2" height="12" rx="1"/><rect x="101" y="8" width="2" height="16" rx="1"/><rect x="105" y="7" width="2" height="18" rx="1"/><rect x="109" y="6" width="2" height="20" rx="1"/><rect x="113" y="11.5" width="2" height="9" rx="1"/><rect x="117" y="11" width="2" height="10" rx="1"/><rect x="121" y="7.5" width="2" height="17" rx="1"/><rect x="125" y="6.5" width="2" height="19" rx="1"/><rect x="129" y="6" width="2" height="20" rx="1"/><rect x="133" y="10" width="2" height="12" rx="1"/><rect x="137" y="12.5" width="2" height="7" rx="1"/><rect x="141" y="11" width="2" height="10" rx="1"/><rect x="145" y="6.5" width="2" height="19" rx="1"/><rect x="149" y="6" width="2" height="20" rx="1"/><rect x="153" y="7.5" width="2" height="17" rx="1"/><rect x="157" y="9" width="2" height="14" rx="1"/></svg>
+        <span class="player__cursor" aria-hidden="true"></span>
+      </div>
+      <p class="player__time"><span class="t-now">0:00</span> / 1:32</p>
+      <button class="player__speed" type="button" aria-label="Velocidad 1×">1×</button>
+    </div>
+    <p class="group__footer">Las grabaciones se borran a los 30 días.</p>
+  </section>
+
+  <section aria-labelledby="t-conversacion">
+    <h2 class="section-title" id="t-conversacion">Conversación</h2>
+    <p class="visually-hidden">Toca una frase para escucharla desde ese momento.</p>
+    <ol class="group transcript">
+      <li><button class="turn" type="button" data-t="0"><span class="turn__who small num">Agente · 0:00</span><span class="turn__text">Buenas, le atiende el asistente virtual de Casa Lola. La llamada se graba. ¿En qué le ayudo?</span></button></li>
+      <li><button class="turn" type="button" data-t="7"><span class="turn__who small num">Cliente · 0:07</span><span class="turn__text">Hola, quería reservar mesa para el sábado por la noche.</span></button></li>
+      <li><button class="turn" type="button" data-t="11"><span class="turn__who small num">Agente · 0:11</span><span class="turn__text">Claro. ¿Para cuántas personas y a qué hora le vendría bien?</span></button></li>
+      <li><button class="turn" type="button" data-t="16"><span class="turn__who small num">Cliente · 0:16</span><span class="turn__text">Para cuatro, a las nueve si puede ser.</span></button></li>
+      <li><button class="turn" type="button" data-t="21"><span class="turn__who small num">Agente · 0:21</span><span class="turn__text">El sábado 12 a las 21:00 tengo sitio para cuatro. ¿A nombre de quién la pongo?</span></button></li>
+      <li><button class="turn" type="button" data-t="28"><span class="turn__who small num">Cliente · 0:28</span><span class="turn__text">Lucía Martín. ¿Y podría ser en la terraza?</span></button></li>
+      <li><button class="turn" type="button" data-t="34"><span class="turn__who small num">Agente · 0:34</span><span class="turn__text">La terraza depende del tiempo que haga ese día. Le dejo anotado que la prefiere y, si se puede, se la ponemos fuera.</span></button></li>
+      <li><button class="turn" type="button" data-t="46"><span class="turn__who small num">Cliente · 0:46</span><span class="turn__text">Vale, me parece bien.</span></button></li>
+      <li><button class="turn" type="button" data-t="50"><span class="turn__who small num">Agente · 0:50</span><span class="turn__text">Queda hecha: cuatro personas el sábado 12 a las 21:00, a nombre de Lucía Martín, con este mismo teléfono. ¿Necesita algo más?</span></button></li>
+      <li><button class="turn" type="button" data-t="66"><span class="turn__who small num">Cliente · 1:06</span><span class="turn__text">No, nada más. Muchas gracias.</span></button></li>
+    </ol>
+  </section>
+
+  <div class="actions">
+    <a class="btn btn--secondary" href="tel:600000021" aria-label="Llamar a Lucía Martín">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h2.6l1.6 4.3-2 1.4a11 11 0 0 0 6 6l1.4-2 4.3 1.6v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg>
+      Llamar
+    </a>
+    <a class="btn btn--secondary" href="#">
+      Ver contacto
+    </a>
+  </div>
+
+</main>
+
+<nav class="tabbar" aria-label="Secciones">
+  <a class="tabbar__item" href="hoy.html">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.5"/></svg>
+    Hoy
+  </a>
+  <a class="tabbar__item" href="#">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.75" cy="6.5" r="1"/><circle cx="4.75" cy="12" r="1"/><circle cx="4.75" cy="17.5" r="1"/></svg>
+    Reservas
+  </a>
+  <a class="tabbar__item" href="#" aria-current="page">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h2.6l1.6 4.3-2 1.4a11 11 0 0 0 6 6l1.4-2 4.3 1.6v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg>
+    Llamadas
+  </a>
+  <a class="tabbar__item" href="#">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.6-3 3-4.8 6-4.8s5.4 1.8 6 4.8M16 5a3 3 0 0 1 0 6M17.5 14.6c1.9.6 3.1 2.2 3.5 4.9"/></svg>
+    Contactos
+  </a>
+  <a class="tabbar__item" href="#">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="18.5" cy="12" r="1.25"/></svg>
+    Más
+  </a>
+</nav>
+
+<footer class="refs small">
+  <p>Referencias:
+    <a href="https://mobbin.com/screens/6f30ae7d-6f1b-4d50-a0b4-58c706b77be1?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Granola</a> (resumen primero),
+    <a href="https://mobbin.com/screens/133736a1-0af5-40ad-8039-c937a7d6f904?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">ElevenLabs</a> (resultado y reproductor pequeño),
+    <a href="https://mobbin.com/screens/59ad9f82-3854-4df2-9746-64deb358b9e0?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Otter AI</a> (conversación por turnos),
+    <a href="https://mobbin.com/screens/c47d0102-4ae3-423c-a0b2-91264b9166a6?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Beside</a> (recepcionista por voz),
+    <a href="https://mobbin.com/screens/70a9c4d6-8e37-4b3f-833d-5cda1105c610?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Lyft</a> («Hoy, 13:42 · 1 min 32 s»),
+    <a href="https://mobbin.com/screens/f314557f-6003-4d02-9b2c-d324e3a0d139?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Otter AI</a> (resumen en dos líneas),
+    <a href="https://mobbin.com/screens/68beb003-7824-4bf9-aa4f-ec3de8d0ee7e?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Slack</a>,
+    <a href="https://mobbin.com/screens/9585a256-c45c-4689-9271-28ff1d60d360?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Once</a> y
+    <a href="https://mobbin.com/screens/cd311622-847b-44b5-9558-3a24e8213d95?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Hinge</a> (reproductor),
+    <a href="https://mobbin.com/screens/339f3f52-b26d-493c-9f4d-68ea03944e0f?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Quo</a> y
+    <a href="https://mobbin.com/screens/da5b1f34-e51d-45c9-90aa-ba08e5684afa?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Linear Mobile</a> (barra de pestañas).
+  </p>
+</footer>
+
+<script>
+{
+  const play = document.querySelector('.player__play');
+  const speedBtn = document.querySelector('.player__speed');
+  const seek = document.querySelector('.player__seek');
+  const now = document.querySelector('.t-now');
+  const bars = Array.from(document.querySelectorAll('.player__wave rect'));
+  const cursor = document.querySelector('.player__cursor');
+  const turns = Array.from(document.querySelectorAll('.turn'));
+  const TOTAL = 92;
+  const speeds = [1, 1.5, 2];
+  let si = 0, t = 0, timer = null;
+
+  const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const render = () => {
+    const p = t / TOTAL;
+    bars.forEach((b, i) => b.classList.toggle('is-played', (i + 0.5) / bars.length <= p));
+    cursor.style.left = (p * 100) + '%';
+    now.textContent = fmt(t);
+    seek.setAttribute('aria-valuenow', String(Math.floor(t)));
+    seek.setAttribute('aria-valuetext', fmt(t) + ' de ' + fmt(TOTAL));
+    let cur = null;
+    if (timer || t > 0) turns.forEach(b => { if (Number(b.dataset.t) <= t) cur = b; });
+    turns.forEach(b => b === cur ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
+  };
+  const stop = () => {
+    clearInterval(timer); timer = null;
+    play.dataset.state = 'paused';
+    play.setAttribute('aria-label', 'Reproducir la grabación');
+  };
+  const start = () => {
+    if (t >= TOTAL) t = 0;
+    play.dataset.state = 'playing';
+    play.setAttribute('aria-label', 'Pausar la grabación');
+    timer = setInterval(() => {
+      t = Math.min(TOTAL, t + 0.25 * speeds[si]);
+      render();
+      if (t >= TOTAL) stop();
+    }, 250);
+    render();
+  };
+  const goTo = s => { t = Math.max(0, Math.min(TOTAL, s)); render(); };
+
+  play.addEventListener('click', () => (timer ? stop() : start()));
+  speedBtn.addEventListener('click', () => {
+    si = (si + 1) % speeds.length;
+    const label = String(speeds[si]).replace('.', ',') + '×';
+    speedBtn.textContent = label;
+    speedBtn.setAttribute('aria-label', 'Velocidad ' + label);
+  });
+
+  // Tocar o arrastrar la onda lleva a ese punto
+  const fromPointer = e => {
+    const r = seek.getBoundingClientRect();
+    goTo(((e.clientX - r.left) / r.width) * TOTAL);
+  };
+  seek.addEventListener('pointerdown', e => {
+    seek.setPointerCapture(e.pointerId);
+    fromPointer(e);
+  });
+  seek.addEventListener('pointermove', e => { if (seek.hasPointerCapture(e.pointerId)) fromPointer(e); });
+  seek.addEventListener('keydown', e => {
+    const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
+    if (step) { e.preventDefault(); goTo(t + step); }
+    else if (e.key === 'Home') { e.preventDefault(); goTo(0); }
+    else if (e.key === 'End') { e.preventDefault(); goTo(TOTAL); }
+  });
+
+  // Tocar una frase de la conversación salta a ese momento y la reproduce
+  turns.forEach(b => b.addEventListener('click', () => {
+    goTo(Number(b.dataset.t));
+    if (!timer) start();
+  }));
+}
+</script>
+</body>
+</html>
