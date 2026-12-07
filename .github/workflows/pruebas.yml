@@ -1,0 +1,31 @@
+# Batería de pruebas de tobook en los corredores propios de Google (gcp-runners-2, etiqueta gcp-tobook).
+# No usa los corredores de kliniKOS.
+name: pruebas
+
+on:
+  pull_request:
+  push:
+    branches: ['tobook/**']
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vitest:
+    runs-on: [self-hosted, gcp-tobook]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: npx vitest run
+        run: npx vitest run
+        env:
+          # Pruebas contra la base «tobook-pruebas» (tests/pieza1-base.test.js): se saltan si faltan.
+          SUPABASE_PRUEBAS_URL: ${{ secrets.SUPABASE_PRUEBAS_URL }}
+          SUPABASE_PRUEBAS_SECRET_KEY: ${{ secrets.SUPABASE_PRUEBAS_SECRET_KEY }}
+          SUPABASE_PRUEBAS_ANON_KEY: ${{ secrets.SUPABASE_PRUEBAS_ANON_KEY }}
