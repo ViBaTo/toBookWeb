@@ -21,7 +21,7 @@ import {
   sumarDias,
 } from './fechas.js'
 
-const PASO_MINUTOS = 30
+export const PASO_MINUTOS = 30 // también lo usa ficha.js: la última hora que se dice de un turno es `hasta` menos el paso
 const DIAS_ADELANTE = 7
 
 function comensalesValidos(c) {
