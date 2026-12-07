@@ -34,7 +34,7 @@ Sin esto, no hay llamada en directo: usa el plan B (grabación de prueba + captu
   3. Un recado (un proveedor, por ejemplo).
   4. Alguien que pregunta por una alergia: debe **apuntarla**, no informar de alérgenos.
   5. Alguien que pregunta por la carta o precios: no debe inventar nada.
-- [ ] Mirar qué avisos llegan con el cambio de hora. Hoy un cambio es anular y reservar de nuevo: llegan dos correos, CANCELADA y la reserva nueva. Si el cambio falla en la prueba, en la demo enseña la **cancelación** en vez del cambio.
+- [ ] Mirar qué avisos llegan con el cambio de hora. Un cambio llega en UN solo correo: «CAMBIO vie 20:00 → vie 22:00». Si la nueva hora no cabe, el cliente conserva la reserva que tenía. Si el cambio falla en la prueba, en la demo enseña la **cancelación** en vez del cambio.
 - [ ] Borrar o apuntar las reservas de prueba para que no llenen el turno que vas a usar en directo.
 - [ ] Llevar `venta/oferta.md` impreso o en el móvil, con {nombre_grupo}, {nombre_local} y la fecha rellenos.
 - [ ] Tener a mano dónde apuntar las respuestas (la hoja de seguimiento, o una nota en el móvil si aún no existe).
@@ -111,7 +111,7 @@ Cambia a la pestaña del correo. Ya deberían estar los avisos de la llamada.
 
 Enséñale:
 1. **Reserva nueva:** día, hora, personas, nombre, teléfono y notas. «Le llega al local al momento. Lo apuntan donde lo apuntan hoy.»
-2. **El cambio o la cancelación:** «Si cambia la hora, os llegan dos avisos: la cancelada y la nueva. Si cancela, os enteráis sin tener que mirar nada.»
+2. **El cambio o la cancelación:** «Si cambia la hora, os llega un aviso con la hora de antes y la nueva. Y si la nueva no cabe, no pierde la que tenía. Si cancela, os enteráis sin tener que mirar nada.»
 3. **Grupo grande o "llamar al cliente":** «Lo que el agente no puede cerrar, os lo pasa con los datos para que llaméis vosotros.»
 
 Cómo llega la llamada al agente, en una frase:

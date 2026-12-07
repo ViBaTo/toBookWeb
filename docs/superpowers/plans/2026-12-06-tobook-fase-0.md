@@ -60,11 +60,11 @@
 - `tobook_reservas`: `id uuid`, `local_id uuid`, `fecha date`, `hora time`, `comensales int`, `nombre text`, `telefono text`, `notas text`, `estado text` (`confirmada` | `cancelada` | `sin_confirmar`), `call_id text unique`, `creado_en timestamptz`.
 - Función SQL `tobook_reservar(p_local uuid, p_fecha date, p_hora time, p_comensales int, p_nombre text, p_telefono text, p_notas text, p_call_id text, p_aforo int, p_desde time, p_hasta time) returns jsonb`: bloquea el local, suma los comensales confirmados del turno y solo inserta si caben. Devuelve `{ok:true, reserva_id}` o `{ok:false, motivo:"sin_aforo"}`. Si el `call_id` ya existe, devuelve la reserva existente.
 
-- [ ] **Paso 1:** escribir el SQL. Seguridad por filas activada en las dos tablas, sin políticas (solo entra la clave de servicio desde las funciones).
-- [ ] **Paso 2:** mirar las tablas que ya hay en VIBATO para confirmar que no existe nada con prefijo `tobook_`.
-- [ ] **Paso 3:** aplicar y comprobar con una consulta que las dos tablas y la función existen.
-- [ ] **Paso 4:** insertar el local de demostración «La Demo»: comida 13:00-16:00 y cena 20:00-23:30 de martes a domingo, aforo 40 por turno, grupo máximo 10, lunes cerrado.
-- [ ] **Paso 5:** commit.
+- [x] **Paso 1:** escribir el SQL. Seguridad por filas activada en las dos tablas, sin políticas (solo entra la clave de servicio desde las funciones). — *Hecho 7-dic: `supabase/tobook_fase0.sql` (incluye también `tobook_cancelar`, `tobook_cambiar` atómico, `tobook_ocupacion`, normalización de teléfonos y rechazo de números ocultos).*
+- [x] **Paso 2:** mirar las tablas que ya hay en VIBATO para confirmar que no existe nada con prefijo `tobook_`. — *Hecho 7-dic: **cambio:** no va en VIBATO sino en un proyecto Supabase NUEVO «tobook» (ref dttafgkugrfszmkoafbb), vacío antes de aplicar.*
+- [x] **Paso 3:** aplicar y comprobar con una consulta que las dos tablas y la función existen. — *Hecho 7-dic: aplicado en el proyecto «tobook»; 2 tablas y 7 funciones; el código de cada función en la base coincide con el fichero (huella md5); anon y authenticated no pueden leer ni ejecutar nada.*
+- [x] **Paso 4:** insertar el local de demostración «La Demo»: comida 13:00-16:00 y cena 20:00-23:30 de martes a domingo, aforo 40 por turno, grupo máximo 10, lunes cerrado. — *Hecho 7-dic: activo, avisos al correo de Vicente hasta que haya restaurante real.*
+- [x] **Paso 5:** commit. — *Hecho 7-dic: commit 99c6b95.*
 
 ### Tarea 2: Lógica de aforo y de fechas
 
@@ -74,7 +74,7 @@
 - `comprobarHueco(local, ocupadosEnTurno, {fecha, hora, comensales}, ahora) -> {cabe: boolean, turno?: {desde, hasta, aforo}, motivo?: 'cerrado'|'fuera_de_horario'|'sin_aforo'|'grupo_grande'|'poca_antelacion'|'pasado'}`
 - `resolverFecha(texto, ahora) -> 'YYYY-MM-DD' | null` para: «hoy», «mañana», «pasado mañana», día de la semana («el sábado» = el próximo, nunca hoy si ya pasó el turno), «el 24», «el 24 de diciembre», y fecha ya en formato ISO.
 
-- [ ] **Paso 1: pruebas que fallan.** Con el local «La Demo» y `ahora` = sábado 12-dic-2026 a las 11:00 de Madrid:
+- [x] **Paso 1: pruebas que fallan.** Con el local «La Demo» y `ahora` = sábado 12-dic-2026 a las 11:00 de Madrid:
 
 ```js
 // aforo
@@ -96,10 +96,10 @@ expect(resolverFecha('el 24 de diciembre', ahora)).toBe('2026-12-24')
 expect(resolverFecha('no sé', ahora)).toBe(null)
 ```
 
-- [ ] **Paso 2:** ejecutar `npx vitest run tests/aforo.test.js tests/fechas.test.js` y ver que fallan porque las funciones no existen.
-- [ ] **Paso 3:** escribir las dos funciones. Sin librerías de fechas: `Intl.DateTimeFormat` con `timeZone: 'Europe/Madrid'`.
-- [ ] **Paso 4:** ejecutar de nuevo y ver que pasan.
-- [ ] **Paso 5:** commit.
+- [x] **Paso 2:** ejecutar `npx vitest run tests/aforo.test.js tests/fechas.test.js` y ver que fallan porque las funciones no existen.
+- [x] **Paso 3:** escribir las dos funciones. Sin librerías de fechas: `Intl.DateTimeFormat` con `timeZone: 'Europe/Madrid'`.
+- [x] **Paso 4:** ejecutar de nuevo y ver que pasan.
+- [x] **Paso 5:** commit.
 
 ### Tarea 3: Las tres funciones que usa el agente
 
@@ -113,7 +113,7 @@ expect(resolverFecha('no sé', ahora)).toBe(null)
 - `cancelar`: entra `{telefono, fecha_texto}` → sale `{ok, canceladas: n}`. Si `ok`, llama a `avisar(local, reserva, 'cancelada')`.
 - `verificarRetell(req) -> boolean` en `api/_lib/retell.js`: firma de Retell según su documentación actual. Sin firma válida, 401.
 
-- [ ] **Paso 1: pruebas que fallan** en `tests/reservar.test.js`, con `db.js` y `aviso.js` simulados:
+- [x] **Paso 1: pruebas que fallan** en `tests/reservar.test.js`, con `db.js` y `aviso.js` simulados:
   - reserva válida → `ok:true` y `avisar` llamado una vez con tipo `'nueva'`;
   - `tobook_reservar` devuelve `sin_aforo` → `ok:false`, `avisar` no se llama;
   - mismo `call_id` dos veces → una sola reserva y un solo aviso;
@@ -121,11 +121,11 @@ expect(resolverFecha('no sé', ahora)).toBe(null)
   - `fecha_texto` que no se entiende → `ok:false, motivo:'fecha_no_entendida'`;
   - cancelar con teléfono y fecha que coinciden → `canceladas:1` y aviso `'cancelada'`; sin coincidencia → `canceladas:0`, sin aviso;
   - el teléfono se compara normalizado (`+34 600 11 22 33` = `600112233`).
-- [ ] **Paso 2:** ejecutar `npx vitest run tests/reservar.test.js` y ver que falla.
-- [ ] **Paso 3:** escribir `db.js`, `retell.js` y las tres funciones. Claves por variables de entorno de Vercel: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `RETELL_API_KEY`.
-- [ ] **Paso 4:** en `vercel.json`, hacer que la regla que manda todo a `index.html` no capture `/api/*`.
-- [ ] **Paso 5:** ejecutar las pruebas y ver que pasan.
-- [ ] **Paso 6:** prueba real de «dos a la vez»: contra la base, lanzar dos `tobook_reservar` simultáneos de 4 comensales con 38 ocupados sobre 40; esperado: una `ok:true` y otra `sin_aforo`. Borrar después las filas de prueba.
+- [x] **Paso 2:** ejecutar `npx vitest run tests/reservar.test.js` y ver que falla.
+- [x] **Paso 3:** escribir `db.js`, `retell.js` y las tres funciones. Claves por variables de entorno de Vercel: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `RETELL_API_KEY`. — *Hecho 7-dic: **cambio:** el servidor va en **Railway** (carpeta `servidor/`, Node sin dependencias), no en Vercel; la clave se llama `SUPABASE_SECRET_KEY`. Además de las tres funciones hay `/retell/cambiar` (atómico) y `/retell/recado`.*
+- [x] **Paso 4:** en `vercel.json`, hacer que la regla que manda todo a `index.html` no capture `/api/*`. — *Hecho 7-dic: **no aplica:** al ir en Railway, la web de Vercel no se toca.*
+- [x] **Paso 5:** ejecutar las pruebas y ver que pasan. — *Hecho 7-dic: 25 ficheros de pruebas en verde.*
+- [x] **Paso 6:** prueba real de «dos a la vez»: contra la base, lanzar dos `tobook_reservar` simultáneos de 4 comensales con 38 ocupados sobre 40; esperado: una `ok:true` y otra `sin_aforo`. Borrar después las filas de prueba. — *Hecho 7-dic: **cambio:** con 36 ocupados, no 38 (con 38 ninguna de 4 cabe y la prueba no demuestra nada). Lanzadas a la vez desde la base con pg_cron (salieron con 1 ms de diferencia): una `ok:true`, la otra esperó al bloqueo y dio `sin_aforo`; ocupación final 40/40. Filas de prueba borradas y pg_cron quitado.*
 - [ ] **Paso 7:** commit, subir rama, abrir PR y comprobar en la vista previa de Vercel que `POST /api/retell/disponibilidad` sin firma devuelve 401.
 
 ### Tarea 4: Aviso al restaurante
@@ -139,12 +139,12 @@ Texto exacto del SMS (máximo 160 caracteres):
 - cancelada: `tobook · CANCELADA sáb 12-dic 14:00 · 4 pers · Marta López · 600112233`
 - sin_confirmar: `tobook · LLAMAR A CLIENTE (sin confirmar) · Marta López · 600112233 · Pide: sáb 14:00, 4 pers`
 
-- [ ] **Paso 1: pruebas que fallan:** los tres textos exactos de arriba; notas largas recortadas para no pasar de 160; si el SMS falla, el correo sale igual y la función devuelve `{sms:false, correo:true}`; local sin `telefono_aviso` → solo correo.
-- [ ] **Paso 2:** ejecutar `npx vitest run tests/aviso.test.js` y ver que falla.
-- [ ] **Paso 3:** escribir `avisar`. SMS por Twilio con remitente `tobook`; correo por Resend desde `reservas@tobook.ai`. Variables: `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET`, `RESEND_API_KEY`. Comprobar antes en la documentación de Twilio si España admite remitente con nombre sin registro; si no, usar el número de demo como remitente.
-- [ ] **Paso 4:** ejecutar y ver que pasa.
+- [x] **Paso 1: pruebas que fallan:** los tres textos exactos de arriba; notas largas recortadas para no pasar de 160; si el SMS falla, el correo sale igual y la función devuelve `{sms:false, correo:true}`; local sin `telefono_aviso` → solo correo.
+- [x] **Paso 2:** ejecutar `npx vitest run tests/aviso.test.js` y ver que falla.
+- [x] **Paso 3:** escribir `avisar`. SMS por Twilio con remitente `tobook`; correo por Resend desde `reservas@tobook.ai`. Variables: `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET`, `RESEND_API_KEY`. Comprobar antes en la documentación de Twilio si España admite remitente con nombre sin registro; si no, usar el número de demo como remitente. — *Hecho 7-dic: el SMS con remitente «tobook» exige registro en España (hasta 4 semanas) y los fijos 9xx no envían SMS: **el correo es el canal que funciona ya**; SMS cuando se apruebe el remitente.*
+- [x] **Paso 4:** ejecutar y ver que pasa.
 - [ ] **Paso 5:** prueba real: una reserva de prueba al móvil y al correo de Vicente; confirmar con él que llegan los dos.
-- [ ] **Paso 6:** commit.
+- [x] **Paso 6:** commit. — *Hecho 7-dic: commit 99c6b95.*
 - [ ] **En paralelo, sin bloquear:** pedir el alta de remitente de WhatsApp Business para tobook. Tarda por Meta; cuando llegue, sustituye al SMS.
 
 ### Tarea 5: El agente y el número de demo
@@ -154,7 +154,7 @@ Texto exacto del SMS (máximo 160 caracteres):
 **Usa:** las tres funciones de la tarea 3, ya desplegadas.
 
 - [ ] **Paso 1:** en la cuenta de Retell de Vibato (no la de kliniKOS), crear el agente «tobook · La Demo» a partir de la configuración de voz de LuzIA v2 (misma voz, idioma y ajustes de turno de palabra). Confirmar antes con Vicente cuál de los dos accesos a Retell es el de Vibato.
-- [ ] **Paso 2:** escribir el guion en `agente/guion-restaurante.md`, con huecos `{nombre_local}`, `{direccion}`, `{horario_hablado}`, `{extras}` (terraza, tronas, alérgenos, aparcamiento). Reglas fijas del guion:
+- [x] **Paso 2:** escribir el guion en `agente/guion-restaurante.md`, con huecos `{nombre_local}`, `{direccion}`, `{horario_hablado}`, `{extras}` (terraza, tronas, alérgenos, aparcamiento). Reglas fijas del guion: — *Hecho 7-dic: con 5 funciones (disponibilidad, reservar, cambiar, cancelar, recado).*
   - saluda con el nombre del local y avisa de que la llamada puede grabarse;
   - pide día, hora, número de personas, nombre y teléfono, de uno en uno;
   - llama a `disponibilidad` antes de prometer nada y repite la fecha completa («sábado 12 de diciembre a las dos») antes de `reservar`;
@@ -166,7 +166,7 @@ Texto exacto del SMS (máximo 160 caracteres):
 - [ ] **Paso 4: número.** Pedir a Twilio dos números 960 por el formulario «Exclusive Numbers» (uno para la demo, uno para el primer cliente): los +34 no se compran, se piden y tardan. Crear el trunk «tobook» apuntando a `sip.retellai.com`. Mientras llegan, la demo usa el número de demo que ya existe en la cuenta (trunk «34960326401»), si Vicente confirma que está libre. Vicente conecta el número en Retell.
 - [ ] **Paso 5: 12 llamadas de prueba,** apuntando el resultado de cada una en `agente/pruebas-demo.md`: reserva normal; «para el sábado» y «para mañana»; turno lleno (llenarlo antes a mano); lunes cerrado; grupo de 14; hora fuera de horario; cancelar una reserva hecha; cliente que cambia de idea a mitad; cliente que pregunta por alérgenos; ruido de fondo y habla rápida; un recado de proveedor; y una con la función apagada a propósito (debe salir aviso «sin confirmar», nunca una confirmación falsa).
 - [ ] **Paso 6:** corregir el guion con lo que falle y repetir solo las llamadas falladas hasta que las 12 salgan bien.
-- [ ] **Paso 7:** escribir `agente/alta-local.md`: las 10 preguntas que se hacen al dueño (horario por turno, aforo por turno, grupo máximo, días cerrados, antelación mínima, terraza, alérgenos, móvil y correo de aviso, qué programa de reservas usa hoy, cómo activar el desvío condicional con su operador) y los pasos del alta en orden. Meta: menos de 3 horas de Vicente por local.
+- [x] **Paso 7:** escribir `agente/alta-local.md`: las 10 preguntas que se hacen al dueño (horario por turno, aforo por turno, grupo máximo, días cerrados, antelación mínima, terraza, alérgenos, móvil y correo de aviso, qué programa de reservas usa hoy, cómo activar el desvío condicional con su operador) y los pasos del alta en orden. Meta: menos de 3 horas de Vicente por local.
 - [ ] **Paso 8:** commit.
 
 ### Tarea 6: Cobro
@@ -194,8 +194,8 @@ Texto exacto del SMS (máximo 160 caracteres):
 
 - [ ] **Paso 1:** Vicente dicta la lista: el dueño del piloto y 10-15 restaurantes de su entorno, con nombre del local, persona, cómo le conoce y por dónde le escribe.
 - [ ] **Paso 2:** redactar el mensaje al del piloto (retoma lo de 2025, dice que ahora está listo, propone 15 minutos) y el mensaje al entorno, cada uno en menos de 80 palabras y con el número de demo.
-- [ ] **Paso 3:** redactar el guion de la demo de 15 minutos: 2 de preguntas (cuántas llamadas pierden, quién coge el teléfono en servicio), 5 de llamada en directo al agente con el nombre de su restaurante, 3 enseñando el aviso que le llega, 5 de oferta y cierre.
-- [ ] **Paso 4:** redactar la oferta de una página: qué hace, qué no hace, precio, condición de fundador, sin permanencia, alta en una semana.
+- [x] **Paso 3:** redactar el guion de la demo de 15 minutos: 2 de preguntas (cuántas llamadas pierden, quién coge el teléfono en servicio), 5 de llamada en directo al agente con el nombre de su restaurante, 3 enseñando el aviso que le llega, 5 de oferta y cierre. — *Hecho 7-dic: `venta/guion-demo-15min.md`.*
+- [x] **Paso 4:** redactar la oferta de una página: qué hace, qué no hace, precio, condición de fundador, sin permanencia, alta en una semana. — *Hecho 7-dic: `venta/oferta.md`.*
 - [ ] **Paso 5:** crear la hoja de seguimiento con columnas: local, persona, fecha de contacto, respondió, demo hecha, **programa de reservas que usa**, objeción principal, resultado, siguiente paso.
 - [ ] **Paso 6:** Vicente revisa los textos y envía. Los mensajes salen de su mano, no automáticos.
 - [ ] **Paso 7:** para cada demo, preparar antes el agente con el nombre y horario de ese restaurante (20 minutos por local, con `agente/alta-local.md`).
