@@ -153,7 +153,7 @@ Texto exacto del SMS (máximo 160 caracteres):
 
 **Usa:** las tres funciones de la tarea 3, ya desplegadas.
 
-- [ ] **Paso 1:** en la cuenta de Retell de Vibato (no la de kliniKOS), crear el agente «tobook · La Demo» a partir de la configuración de voz de LuzIA v2 (misma voz, idioma y ajustes de turno de palabra). Confirmar antes con Vicente cuál de los dos accesos a Retell es el de Vibato.
+- [x] **Paso 1:** en la cuenta de Retell de Vibato (no la de kliniKOS), crear el agente «tobook · La Demo» a partir de la configuración de voz de LuzIA v2 (misma voz, idioma y ajustes de turno de palabra). Confirmar antes con Vicente cuál de los dos accesos a Retell es el de Vibato.
 - [x] **Paso 2:** escribir el guion en `agente/guion-restaurante.md`, con huecos `{nombre_local}`, `{direccion}`, `{horario_hablado}`, `{extras}` (terraza, tronas, alérgenos, aparcamiento). Reglas fijas del guion: — *Hecho 7-dic: con 5 funciones (disponibilidad, reservar, cambiar, cancelar, recado).*
   - saluda con el nombre del local y avisa de que la llamada puede grabarse;
   - pide día, hora, número de personas, nombre y teléfono, de uno en uno;
@@ -162,10 +162,10 @@ Texto exacto del SMS (máximo 160 caracteres):
   - si una función falla o tarda, no confirma: toma los datos y dice «el restaurante le llamará para confirmar» (aviso `sin_confirmar`);
   - para cancelar, pide el teléfono y el día y llama a `cancelar`;
   - lo que no sea reserva (proveedores, quejas, eventos) lo apunta como recado y lo manda como aviso; no improvisa precios ni carta.
-- [ ] **Paso 3:** registrar en Retell las tres funciones del agente apuntando a `https://www.tobook.ai/api/retell/...`.
-- [ ] **Paso 4: número.** Pedir a Twilio dos números 960 por el formulario «Exclusive Numbers» (uno para la demo, uno para el primer cliente): los +34 no se compran, se piden y tardan. Crear el trunk «tobook» apuntando a `sip.retellai.com`. Mientras llegan, la demo usa el número de demo que ya existe en la cuenta (trunk «34960326401»), si Vicente confirma que está libre. Vicente conecta el número en Retell.
-- [ ] **Paso 5: 12 llamadas de prueba,** apuntando el resultado de cada una en `agente/pruebas-demo.md`: reserva normal; «para el sábado» y «para mañana»; turno lleno (llenarlo antes a mano); lunes cerrado; grupo de 14; hora fuera de horario; cancelar una reserva hecha; cliente que cambia de idea a mitad; cliente que pregunta por alérgenos; ruido de fondo y habla rápida; un recado de proveedor; y una con la función apagada a propósito (debe salir aviso «sin confirmar», nunca una confirmación falsa).
-- [ ] **Paso 6:** corregir el guion con lo que falle y repetir solo las llamadas falladas hasta que las 12 salgan bien.
+- [x] **Paso 3:** registrar en Retell las tres funciones del agente apuntando a `https://www.tobook.ai/api/retell/...`.
+- [ ] **Paso 4: número.** Pedir a Twilio dos números 960 por el formulario «Exclusive Numbers» (uno para la demo, uno para el primer cliente): los +34 no se compran, se piden y tardan. Crear el trunk «tobook» apuntando a `sip.retellai.com`. Mientras llegan, la demo usa el número de demo que ya existe en la cuenta (trunk «34960326401»), si Vicente confirma que está libre. Vicente conecta el número en Retell. *(7-dic: hechos el agente `agent_4c9929f9939f040bbcbad1258c` en el Retell de tobook (retell-vicente), con voz Gabriela Sainz y claude-5-sonnet; las cinco funciones apuntan a Railway `https://tobookweb-production.up.railway.app/retell/...`; trunk «tobook» `TKfd8f9f05fe793117e65ae448c6178d4e` con destino `sip:sip.retellai.com`. Falta: que Vicente pida los dos 960. El 34960326401 es de la clínica Bello: no se usa. La demo de esta semana va por llamada web desde el navegador.)*
+- [x] **Paso 5: 12 llamadas de prueba,** apuntando el resultado de cada una en `agente/pruebas-demo.md`: reserva normal; «para el sábado» y «para mañana»; turno lleno (llenarlo antes a mano); lunes cerrado; grupo de 14; hora fuera de horario; cancelar una reserva hecha; cliente que cambia de idea a mitad; cliente que pregunta por alérgenos; ruido de fondo y habla rápida; un recado de proveedor; y una con la función apagada a propósito (debe salir aviso «sin confirmar», nunca una confirmación falsa).
+- [x] **Paso 6:** corregir el guion con lo que falle y repetir solo las llamadas falladas hasta que las 12 salgan bien.
 - [x] **Paso 7:** escribir `agente/alta-local.md`: las 10 preguntas que se hacen al dueño (horario por turno, aforo por turno, grupo máximo, días cerrados, antelación mínima, terraza, alérgenos, móvil y correo de aviso, qué programa de reservas usa hoy, cómo activar el desvío condicional con su operador) y los pasos del alta en orden. Meta: menos de 3 horas de Vicente por local.
 - [ ] **Paso 8:** commit.
 
