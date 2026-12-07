@@ -600,6 +600,83 @@ export function avisarEnSegundoPlano({ deps, local, reserva, tipo, ruta, call_id
   )
 }
 
+// ─── lo que queda apuntado de cada llamada (pieza 1, tarea 5) ────────────────────────
+//
+// tobook_llamadas.acciones (qué se hizo en la llamada) y tobook_pendientes (recados y «sin
+// confirmar» para el panel). Va SIEMPRE en segundo plano, después de contestar, y NUNCA cambia lo
+// que se contesta a Retell: si falla, se registra y se sigue. Una db sin estas funciones (pruebas antiguas) no hace
+// nada. Las simulaciones de Retell (call_id 'playground') no dejan rastro.
+
+const NO_SE_GUARDA = new Set(['playground'])
+
+// Empieza en la vuelta siguiente del bucle de eventos, cuando la ruta ya ha devuelto su respuesta:
+// estas escrituras no le quitan sitio a la de la reserva (ni conexión ni tiempo) y nunca van antes
+// que ella. Quedan apuntadas en pendientes.js desde el primer momento (un apagado las espera).
+const despuesDeContestar = () => new Promise((r) => setImmediate(r))
+
+/** ¿Se guarda algo de esta llamada? No: sin call_id o simulación de Retell ('playground'). */
+export const seGuardaLlamada = (call_id) => typeof call_id === 'string' && call_id.trim() !== '' && !NO_SE_GUARDA.has(call_id.trim())
+
+/** Apunta `accion` en la llamada (db.apuntarAccion), en segundo plano. */
+export function apuntarAccionEnSegundoPlano({ deps, ruta, call_id, local, accion }) {
+  const db = deps?.db
+  if (!db || typeof db.apuntarAccion !== 'function' || !seGuardaLlamada(call_id)) return
+  const local_id = typeof local?.id === 'string' ? local.id : null
+  enSegundoPlano(
+    (async () => {
+      await despuesDeContestar()
+      try {
+        await db.apuntarAccion(call_id, local_id, accion)
+      } catch (e) {
+        registrarFallo(ruta, call_id, `apuntar_${accion}`, e)
+      }
+    })()
+  )
+}
+
+// Pendientes ya guardados (o guardándose) por clave de aviso: un recado repetido por Retell, el
+// mismo recado a la vez dos veces, o el «sin confirmar» que ya mandó reservar y el agente repite
+// por recado, dejan UNA fila.
+const pendientesGuardados = crearMemoria(12 * HORAS)
+
+/**
+ * Guarda un pendiente del local (db.guardarPendiente), en segundo plano. Solo con un local de
+ * verdad (con id): el «local» de respaldo de LOCALES_RESPALDO no tiene id y su aviso ya salió.
+ * clave: la del aviso (claveSinConfirmar, claveRecado…) para no repetirlo; null = sin deduplicar.
+ */
+export function guardarPendienteEnSegundoPlano({ deps, ruta, call_id, local, tipo, nombre = null, telefono = null, texto, clave = null }) {
+  const db = deps?.db
+  if (!db || typeof db.guardarPendiente !== 'function') return
+  if (typeof call_id === 'string' && !seGuardaLlamada(call_id)) return
+  if (typeof local?.id !== 'string' || local.id === '') return
+  const marca = clave ? `pendiente:${clave}` : null
+  if (marca) {
+    if (pendientesGuardados.has(marca)) return
+    pendientesGuardados.set(marca, true)
+  }
+  enSegundoPlano(
+    (async () => {
+      await despuesDeContestar()
+      try {
+        await db.guardarPendiente({ local_id: local.id, tipo, nombre, telefono, texto, call_id: call_id ?? null })
+      } catch (e) {
+        if (marca) pendientesGuardados.delete(marca) // que un reintento pueda guardarlo
+        registrarFallo(ruta, call_id, `pendiente_${tipo}`, e)
+      }
+    })()
+  )
+}
+
+/** Texto del pendiente de una reserva sin confirmar (lo que el restaurante tiene que llamar a confirmar). */
+export function textoSinConfirmar(d) {
+  const partes = [
+    `Reserva SIN CONFIRMAR: ${d?.fecha ?? 'día sin entender'}${d?.hora ? ` a las ${d.hora}` : ''}${d?.comensales ? `, ${d.comensales} personas` : ''}.`,
+    d?.dudosa ? 'Puede haber quedado guardada: compruébelo antes de llamar.' : null,
+    d?.notas ? String(d.notas) : null,
+  ]
+  return partes.filter(Boolean).join(' ')
+}
+
 // ─── mensajes para el agente ─────────────────────────────────────────────────────────
 
 /**

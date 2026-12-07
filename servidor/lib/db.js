@@ -1,7 +1,8 @@
 // Acceso a Supabase por PostgREST, con fetch nativo (sin SDK).
 //
 //   crearDb({ url, clave, fetch?, timeoutMs? })
-//     -> { obtenerLocalPorNumero, obtenerLocalPorId, ocupacion, reservar, reservaDeLlamada, cancelar, cambiar }
+//     -> { obtenerLocalPorNumero, obtenerLocalPorId, ocupacion, reservar, reservaDeLlamada, cancelar, cambiar,
+//          guardarLlamada, apuntarAccion, guardarPendiente }
 //
 // - Clave secreta nueva (sb_secret_...) en la cabecera `apikey` (doc de Supabase: las claves
 //   nuevas van en `apikey`, no en Authorization). Entra como service_role.
@@ -33,6 +34,15 @@ const COLUMNAS_LOCAL = [
 // aquí se acepta cualquier E.164 y la base dirá que no existe). Lo demás no llega a la base.
 const E164 = /^\+[1-9][0-9]{6,14}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+// Columnas de tobook_llamadas que escribe guardarLlamada (call_id aparte; `acciones` es de
+// apuntarAccion y `creado_en` de la base).
+const COLUMNAS_LLAMADA = [
+  'local_id', 'tipo', 'desde', 'a', 'inicio', 'fin', 'duracion_s', 'resumen', 'sentimiento', 'transcripcion', 'audio_url', 'motivo_fin',
+]
+// Las mismas listas que los check de supabase/tobook_pieza1.sql.
+export const ACCIONES = ['reserva', 'cambio', 'cancelacion', 'recado', 'sin_confirmar']
+const TIPOS_PENDIENTE = ['recado', 'sin_confirmar', 'whatsapp']
+const textoValido = (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null)
 const esLocal = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeoutMs = 4000 } = {}) {
@@ -52,16 +62,27 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
       let res
       try {
         res = await fetchFn(`${base}/rest/v1/${ruta}`, {
-          ...init,
+          method: init.method,
+          ...(init.body !== undefined ? { body: init.body } : {}),
           headers: {
             apikey: clave,
             Accept: 'application/json',
             ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+            ...(init.prefer ? { Prefer: init.prefer } : {}),
           },
           signal: ctrl.signal,
         })
       } catch (e) {
         throw new ErrorBase(e?.name === 'AbortError' || ctrl.signal.aborted ? 'timeout' : 'red')
+      }
+      // return=minimal: PostgREST contesta 201/204 sin cuerpo. Se lee (y se tira) igualmente.
+      if (init.sinCuerpo && res.ok) {
+        try {
+          await res.text()
+        } catch (e) {
+          if (ctrl.signal.aborted || e?.name === 'AbortError') throw new ErrorBase('timeout')
+        }
+        return null
       }
       let cuerpo
       try {
@@ -202,6 +223,100 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
         // cambiar): la base solo actúa si la reserva ya es así. Si no, el parámetro no viaja y
         // vale su defecto (false).
         ...(p.solo_sin_cambios === true ? { p_solo_sin_cambios: true } : {}),
+      })
+    },
+
+    // ─── llamadas y pendientes (pieza 1, tarea 5; tablas en supabase/tobook_pieza1.sql) ───────
+    //
+    // Doc de PostgREST v14 «Tables and Views → Upsert / On Conflict / Specifying Columns» y
+    // «Preferences → return», comprobada con Context7 el 7-dic-2026:
+    //   POST /tabla?on_conflict=<col> + Prefer: resolution=merge-duplicates  -> insert o update;
+    //   Prefer: resolution=ignore-duplicates                                 -> si ya existe, nada;
+    //   ?columns=a,b  -> solo esas claves del cuerpo se insertan (y por tanto se actualizan);
+    //   Prefer: return=minimal -> sin cuerpo; return=representation -> las filas afectadas.
+
+    /**
+     * Inserta o actualiza la llamada por call_id con SOLO los campos que traen valor (null,
+     * undefined y '' no viajan): un call_ended que llega después del call_analyzed no borra el
+     * resumen, y nada de aquí toca `acciones` (eso es de apuntarAccion).
+     */
+    async guardarLlamada(datos = {}) {
+      const call_id = textoValido(datos?.call_id)
+      if (!call_id) throw new ErrorBase('sin_call_id')
+      const fila = { call_id }
+      for (const col of COLUMNAS_LLAMADA) {
+        const v = datos[col]
+        if (v === null || v === undefined || v === '') continue
+        fila[col] = v
+      }
+      await pedir(`tobook_llamadas?on_conflict=call_id&columns=${Object.keys(fila).join(',')}`, {
+        method: 'POST',
+        body: JSON.stringify(fila),
+        prefer: 'resolution=merge-duplicates,return=minimal',
+        sinCuerpo: true,
+      })
+    },
+
+    /**
+     * Añade `accion` a las acciones de la llamada, sin repetirla; crea la fila si no existe.
+     * PostgREST no sabe «añadir a un array», así que:
+     *   1. inserta {call_id, local_id, acciones:[accion]} ignorando duplicados: si entra, hecho;
+     *   2. si ya existía, lee sus acciones; si ya está, hecho;
+     *   3. si no, PATCH condicionado a que las acciones sigan siendo las leídas (acciones=eq.{…}):
+     *      si otra acción entró entre medias, el PATCH no toca ninguna fila y se vuelve a leer
+     *      (hasta 3 veces). Así dos acciones a la vez no se pisan, sin función nueva en la base.
+     * El local solo se rellena si la fila aún no lo tiene.
+     */
+    async apuntarAccion(call_id, local_id, accion) {
+      const id = textoValido(call_id)
+      if (!id) throw new ErrorBase('sin_call_id')
+      if (!ACCIONES.includes(accion)) throw new ErrorBase('accion_no_valida')
+      const local = typeof local_id === 'string' && UUID.test(local_id.trim()) ? local_id.trim() : null
+      const filtro = `call_id=eq.${encodeURIComponent(id)}`
+
+      const insertadas = await pedir('tobook_llamadas?on_conflict=call_id&select=call_id', {
+        method: 'POST',
+        body: JSON.stringify({ call_id: id, local_id: local, acciones: [accion] }),
+        prefer: 'resolution=ignore-duplicates,return=representation',
+      })
+      if (!Array.isArray(insertadas)) throw new ErrorBase('respuesta_rara')
+      if (insertadas.length > 0) return
+
+      for (let intento = 0; intento < 3; intento++) {
+        const filas = await pedir(`tobook_llamadas?select=acciones,local_id&${filtro}&limit=1`, { method: 'GET' })
+        if (!Array.isArray(filas) || !esLocal(filas[0]) || !Array.isArray(filas[0].acciones)) throw new ErrorBase('respuesta_rara')
+        const antes = filas[0].acciones
+        if (antes.includes(accion)) return
+        const cambio = { acciones: [...antes, accion], ...(filas[0].local_id == null && local ? { local_id: local } : {}) }
+        const tocadas = await pedir(
+          `tobook_llamadas?${filtro}&acciones=eq.${encodeURIComponent(`{${antes.join(',')}}`)}&select=call_id`,
+          { method: 'PATCH', body: JSON.stringify(cambio), prefer: 'return=representation' }
+        )
+        if (!Array.isArray(tocadas)) throw new ErrorBase('respuesta_rara')
+        if (tocadas.length > 0) return
+      }
+      throw new ErrorBase('acciones_en_conflicto')
+    },
+
+    /** Un pendiente (recado o «sin confirmar») para el panel del local. */
+    async guardarPendiente(p = {}) {
+      const local = typeof p?.local_id === 'string' ? p.local_id.trim() : ''
+      if (!UUID.test(local)) throw new ErrorBase('sin_local')
+      if (!TIPOS_PENDIENTE.includes(p.tipo)) throw new ErrorBase('tipo_no_valido')
+      const texto = textoValido(p.texto)
+      if (!texto) throw new ErrorBase('sin_texto')
+      await pedir('tobook_pendientes', {
+        method: 'POST',
+        body: JSON.stringify({
+          local_id: local,
+          tipo: p.tipo,
+          nombre: textoValido(p.nombre),
+          telefono: textoValido(p.telefono),
+          texto,
+          call_id: textoValido(p.call_id),
+        }),
+        prefer: 'return=minimal',
+        sinCuerpo: true,
       })
     },
   }

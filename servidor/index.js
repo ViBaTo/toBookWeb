@@ -2,6 +2,7 @@
 //
 //   POST /retell/disponibilidad | /retell/reservar | /retell/cancelar | /retell/cambiar | /retell/recado
 //   POST /retell/entrante  -> aviso de llamada entrante: la ficha del local del número marcado
+//   POST /retell/eventos   -> fin de llamada y análisis: guarda la llamada (tobook_llamadas); 204
 //   GET  /salud  -> 200 {ok:true} (sin tocar la base; lo usa el healthcheck de Railway)
 //
 // crearServidor(deps) devuelve un http.Server SIN escuchar (para las pruebas). Solo al
@@ -16,6 +17,7 @@ import { cancelar } from './rutas/cancelar.js'
 import { cambiar } from './rutas/cambiar.js'
 import { recado } from './rutas/recado.js'
 import { entrante } from './rutas/entrante.js'
+import { eventos } from './rutas/eventos.js'
 import { crearDb } from './lib/db.js'
 import { avisar as avisarReal } from './lib/aviso.js'
 import { apurar, esperarPendientes, cuantosPendientes } from './lib/pendientes.js'
@@ -49,10 +51,16 @@ const RUTAS = {
   '/retell/cambiar': cambiar,
   '/retell/recado': recado,
   '/retell/entrante': entrante,
+  '/retell/eventos': eventos,
 }
 
 function enviar(res, status, body, extra = {}) {
   if (res.headersSent) return
+  // 204: sin cuerpo ni Content-Length (HTTP no admite cuerpo en un 204).
+  if (status === 204) {
+    res.writeHead(204, { 'Cache-Control': 'no-store', ...extra })
+    return res.end()
+  }
   const texto = JSON.stringify(body)
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',

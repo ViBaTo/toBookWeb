@@ -21,7 +21,7 @@ import { resolverFecha } from '../lib/fechas.js'
 import { leerTelefono, telefonoParaAviso } from '../lib/telefono.js'
 import {
   abrir, respuesta, evaluar, alternativasTrasLleno, avisosEnviados, avisarUnaVez, enviarConGuardia, avisarEnSegundoPlano, registrarFallo,
-  claveSinConfirmar, claveHuboSinConfirmar,
+  claveSinConfirmar, claveHuboSinConfirmar, apuntarAccionEnSegundoPlano, guardarPendienteEnSegundoPlano, textoSinConfirmar,
   fechaHablada, horaPedida, comensalesPedidos, textoPlano, mensajeNoCabe, horaHablada, aLaHora, diaRelativo, diaParaDecir,
   MENSAJE_ERROR_RESERVA, MENSAJE_ERROR_SIN_AVISO, MENSAJE_SOLO_RECADOS,
 } from '../lib/comun.js'
@@ -74,6 +74,15 @@ export async function reservar({ rawBody, headers, deps }) {
       })
       avisado = salio && tel.valido
       if (salio && call_id) avisosEnviados.set(claveHuboSinConfirmar(call_id), true)
+      // El restaurante tiene que llamarle: queda en la llamada y en sus pendientes (en segundo
+      // plano; misma clave que el aviso, así el recado sin_confirmar del agente no lo repite).
+      if (avisado) {
+        apuntarAccionEnSegundoPlano({ deps, ruta: RUTA, call_id, local, accion: 'sin_confirmar' })
+        guardarPendienteEnSegundoPlano({
+          deps, ruta: RUTA, call_id, local, tipo: 'sin_confirmar', nombre: pedido.nombre, telefono: tel.telefono,
+          texto: textoSinConfirmar(datos), clave: claveSinConfirmar(call_id, pedido),
+        })
+      }
     }
     return respuesta(
       200,
@@ -186,6 +195,8 @@ export async function reservar({ rawBody, headers, deps }) {
         // No retrasa la respuesta, pero si no sale se reintenta y acaba en la guardia (comun.js).
         avisarEnSegundoPlano({ deps, local, reserva: { ...pedido, fecha, telefono }, tipo: 'nueva', ruta: RUTA, call_id, numero: numeroDeLlamada(llamada) })
       }
+      // Queda en la llamada (tobook_llamadas.acciones). Repetirlo no duplica nada.
+      apuntarAccionEnSegundoPlano({ deps, ruta: RUTA, call_id, local, accion: 'reserva' })
       const fh = fechaHablada(fecha, ahora)
       return respuesta(
         200,
