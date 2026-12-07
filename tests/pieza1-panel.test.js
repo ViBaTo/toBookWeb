@@ -743,3 +743,57 @@ describe('SQL: supabase/tobook_pieza1_funciones.sql (parámetros nuevos con valo
     expect(reservar).toMatch(/not coalesce\(p_forzar, false\)/)
   })
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Revisión adversaria (tarea 6): cancelar una reserva que ya se CAMBIÓ (el agente o el personal la
+// pasaron a otra hora: la vieja queda 'cancelada' y la nueva lleva sustituye_a = la vieja). El panel
+// con la lista sin refrescar, o a la vez que el agente, pulsa «cancelar» sobre la vieja: no se puede
+// contestar ok:true («ya estaba cancelada») porque la reserva sigue VIVA con otro id.
+describe('cancelar una reserva que ya se cambió por otra', () => {
+  const VIEJA = '90000001-0000-4000-8000-000000000000'
+  const NUEVA = '90000002-0000-4000-8000-000000000000'
+  function fetchFalso(responder) {
+    const peticiones = []
+    const fn = vi.fn(async (url, init) => {
+      const p = { url: String(url), method: init.method, body: init.body === undefined ? undefined : JSON.parse(init.body) }
+      peticiones.push(p)
+      const { status = 200, cuerpo } = responder(p) ?? {}
+      return new Response(cuerpo === undefined ? null : JSON.stringify(cuerpo), { status, headers: { 'content-type': 'application/json' } })
+    })
+    fn.peticiones = peticiones
+    return fn
+  }
+  const dbCon = (fetch) => crearDb({ url: 'https://x.supabase.co', clave: 'sb_secret_x', fetch })
+
+  it('db.cancelarPorId: la vieja está cancelada porque se cambió -> ok:false cambiada (nunca ok:true)', async () => {
+    const f = fetchFalso((p) => {
+      if (p.method === 'PATCH') return { cuerpo: [] }
+      if (p.url.includes('sustituye_a=eq.')) return { cuerpo: [{ id: NUEVA }] }
+      return { cuerpo: [{ estado: 'cancelada' }] }
+    })
+    const r = await dbCon(f).cancelarPorId(L1.id, VIEJA)
+    expect(r).toMatchObject({ ok: false, motivo: 'cambiada' })
+    // La búsqueda de la nueva va filtrada por el mismo local.
+    const busca = f.peticiones.find((p) => p.url.includes('sustituye_a=eq.'))
+    expect(busca.method).toBe('GET')
+    expect(busca.url).toContain(`sustituye_a=eq.${VIEJA}`)
+    expect(busca.url).toContain(`local_id=eq.${L1.id}`)
+  })
+
+  it('db.cancelarPorId: cancelada de verdad (sin otra que la sustituya) -> ok:true ya_estaba', async () => {
+    const f = fetchFalso((p) => {
+      if (p.method === 'PATCH') return { cuerpo: [] }
+      if (p.url.includes('sustituye_a=eq.')) return { cuerpo: [] }
+      return { cuerpo: [{ estado: 'cancelada' }] }
+    })
+    expect(await dbCon(f).cancelarPorId(L1.id, VIEJA)).toEqual({ ok: true, ya_estaba: true })
+  })
+
+  it('/panel/cancelar: si la base dice «cambiada», el panel lo dice (ok:false cambiada)', async () => {
+    const db = crearDbFalsa()
+    db.cancelarPorId.mockResolvedValueOnce({ ok: false, motivo: 'cambiada' })
+    const r = await pedir(panelCancelar, { local_id: L1.id, reserva_id: VIEJA }, conToken(TOKEN_A), crearDeps(db))
+    expect(r.status).toBe(200)
+    expect(r.body).toEqual({ ok: false, motivo: 'cambiada' })
+  })
+})

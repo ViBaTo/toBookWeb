@@ -9,7 +9,7 @@
 //        -> { ok, reserva_id?, motivo?, alternativas? }   (origen 'personal', creada_por = el usuario)
 //   POST /panel/cambiar         { local_id, reserva_id, fecha, hora, comensales, nombre?, telefono?, notas?, forzar? }
 //        -> { ok, reserva_id?, motivo? }
-//   POST /panel/cancelar        { local_id, reserva_id } -> { ok, motivo? }
+//   POST /panel/cancelar        { local_id, reserva_id } -> { ok, motivo? }   (motivo: no_encontrada | cambiada | error)
 //   POST /panel/no-presentado   { local_id, reserva_id, valor } -> { ok, motivo? }
 //
 // Contrato de cada ruta: fn({ rawBody, headers, deps }) -> Promise<{ status, body }>, como las del agente.
@@ -303,7 +303,9 @@ async function porReserva(RUTA, { rawBody, headers, deps }, hacer) {
   }
   if (r?.fin) return r.fin
   if (r?.ok === true) return respuesta(200, { ok: true, ...(r.ya_estaba === true ? { ya_estaba: true } : {}) })
-  return respuesta(200, { ok: false, motivo: r?.motivo === 'no_encontrada' ? 'no_encontrada' : 'error' })
+  // 'cambiada': la reserva se pasó a otra (sigue viva con otro id); el panel refresca la lista.
+  const conocido = r?.motivo === 'no_encontrada' || r?.motivo === 'cambiada'
+  return respuesta(200, { ok: false, motivo: conocido ? r.motivo : 'error' })
 }
 
 export function panelCancelar(peticion) {

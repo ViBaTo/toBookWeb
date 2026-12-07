@@ -392,6 +392,7 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
      * Cancela UNA reserva confirmada por su id, SOLO si es de ese local (el filtro local_id va en la
      * misma escritura: una reserva de otro local no se toca nunca). Un solo UPDATE en la base.
      * -> { ok:true } | { ok:true, ya_estaba:true } (ya estaba cancelada) | { ok:false, motivo:'no_encontrada' }
+     *    | { ok:false, motivo:'cambiada' } (se cambió por otra reserva, que sigue confirmada)
      * Doc de PostgREST v14 «Tables and Views → Update» y «Preferences → return=representation»
      * (Context7, 7-dic-2026): PATCH /tabla?filtros con el cuerpo de columnas; con
      * return=representation devuelve las filas tocadas (lista vacía si ninguna cumple los filtros).
@@ -411,7 +412,16 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
       // ¿Ya estaba cancelada (doble pulsación)? Solo lectura, del mismo local.
       const filas = await pedir(`tobook_reservas?${filtro}&select=estado&limit=1`, { method: 'GET' })
       if (!Array.isArray(filas)) throw new ErrorBase('respuesta_rara')
-      return filas[0]?.estado === 'cancelada' ? { ok: true, ya_estaba: true } : { ok: false, motivo: 'no_encontrada' }
+      if (filas[0]?.estado !== 'cancelada') return { ok: false, motivo: 'no_encontrada' }
+      // Cancelada porque se CAMBIÓ (tobook_cambiar anula la vieja y crea otra con sustituye_a = la
+      // vieja): la reserva sigue viva con otro id. Decir «ya estaba cancelada» sería confirmar una
+      // cancelación que no ha ocurrido (panel sin refrescar, o el agente cambiándola a la vez).
+      const nuevas = await pedir(
+        `tobook_reservas?sustituye_a=eq.${encodeURIComponent(id)}&local_id=eq.${encodeURIComponent(local)}&select=id&limit=1`,
+        { method: 'GET' }
+      )
+      if (!Array.isArray(nuevas)) throw new ErrorBase('respuesta_rara')
+      return nuevas.length > 0 ? { ok: false, motivo: 'cambiada' } : { ok: true, ya_estaba: true }
     },
 
     /** Marca (o desmarca) «no se presentó» en una reserva confirmada de ESE local. -> { ok } */
