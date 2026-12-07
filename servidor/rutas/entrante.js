@@ -11,26 +11,30 @@
 // Qué hace: busca el local por el número marcado (to_number) y devuelve su ficha (fichaDeLocal) como
 // variables del guion, y { local_id } como metadata (las funciones la ven en call.metadata).
 // No guarda nada ni avisa a nadie: repetirlo (reintentos de Retell) da la misma respuesta.
-// NUNCA un error con firma válida: si la base falla, tarda o el número no es de ningún local, 200 con
-// la ficha sin local (modo 'sin_local', nombre «el restaurante»): la llamada tiene que entrar, y las
-// funciones vuelven a buscar el local por el número (no dependen de esta respuesta).
+// NUNCA un error con firma válida: la llamada tiene que entrar.
+//   - El número no es de ningún local (la base lo dice): ficha sin local (modo 'sin_local', nombre
+//     «el restaurante»): el agente se disculpa y cuelga (diseño 4.11.3).
+//   - La base falla o tarda: NO se sabe de qué local es, que no es lo mismo. Ficha sin datos
+//     (fichaSinDatos: modo 'normal', «el restaurante», sin horario): el agente atiende y las
+//     funciones vuelven a buscar el local por el número (no dependen de esta respuesta); si tampoco
+//     pueden, nunca confirman. Con 'sin_local' se colgaría a un cliente de un restaurante que existe.
 // Sin firma válida: 401.
 
 import { verificarRetell } from '../lib/retell.js'
 import { respuesta, registrarFallo } from '../lib/comun.js'
-import { fichaDeLocal } from '../lib/ficha.js'
+import { fichaDeLocal, fichaSinDatos } from '../lib/ficha.js'
 
 const RUTA = '/retell/entrante'
 
 const esObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const texto = (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null)
 
-const contestar = (local, call_id) =>
+const contestar = (local, call_id, { sinDatos = false } = {}) =>
   respuesta(
     200,
     {
       call_inbound: {
-        dynamic_variables: fichaDeLocal(local),
+        dynamic_variables: sinDatos ? fichaSinDatos() : fichaDeLocal(local),
         metadata: local?.id ? { local_id: String(local.id) } : {},
       },
     },
@@ -59,7 +63,7 @@ export async function entrante({ rawBody, headers, deps }) {
     return contestar(local, call_id)
   } catch (e) {
     registrarFallo(RUTA, call_id, 'buscar_local', e)
-    return contestar(null, call_id)
+    return contestar(null, call_id, { sinDatos: true })
   }
 }
 

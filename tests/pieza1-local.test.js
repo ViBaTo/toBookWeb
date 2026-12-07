@@ -10,7 +10,8 @@
 //   - Las rutas del agente usan ese local; un local en impago (o de baja, o desactivado) no reserva:
 //     solo recados.
 //   - POST /retell/entrante: firma válida -> { call_inbound: { dynamic_variables: fichaDeLocal(local),
-//     metadata: { local_id } } }. Base caída o número sin local -> 200 con fichaDeLocal(null). Sin firma -> 401.
+//     metadata: { local_id } } }. Número sin local -> 200 con fichaDeLocal(null) (modo sin_local);
+//     base caída o lenta -> 200 con fichaSinDatos() (modo normal: no se cuelga). Sin firma -> 401.
 
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 import { createHmac } from 'node:crypto'
@@ -18,7 +19,7 @@ import { createHmac } from 'node:crypto'
 import { extraerLlamada } from '../servidor/lib/retell.js'
 import { localDeLlamada } from '../servidor/lib/local.js'
 import { crearDb } from '../servidor/lib/db.js'
-import { fichaDeLocal } from '../servidor/lib/ficha.js'
+import { fichaDeLocal, fichaSinDatos } from '../servidor/lib/ficha.js'
 import { reservar } from '../servidor/rutas/reservar.js'
 import { disponibilidad } from '../servidor/rutas/disponibilidad.js'
 import { recado } from '../servidor/rutas/recado.js'
@@ -287,15 +288,51 @@ describe('POST /retell/entrante: la ficha del local al entrar la llamada', () =>
     expect(r.body.call_inbound.dynamic_variables.nombre_hablado).toBe('el Pato Mareao')
   })
 
-  it('base caída -> 200 con la ficha sin local (modo sin_local): la llamada entra igual', async () => {
+  // Revisión adversaria: con la base caída NO se sabe si el número es de un local. 'sin_local' haría
+  // que el agente dijera «este número no está en servicio» y colgara a un cliente de un restaurante
+  // que sí existe, por un tropiezo de 4 s. La llamada entra en modo normal sin datos del local
+  // («el restaurante», sin horario) y las funciones buscan el local por el número (nunca a ciegas).
+  it('base caída -> 200 con la ficha sin datos (modo normal, no sin_local): la llamada entra y el agente no cuelga', async () => {
     const db = crearDbFalsa()
     db.obtenerLocalPorNumero.mockRejectedValue(new Error('base caída'))
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const r = await entrante({ ...avisoEntrante(), deps: crearDeps(db) })
     expect(r.status).toBe(200)
-    expect(r.body.call_inbound.dynamic_variables).toEqual(fichaDeLocal(null))
-    expect(r.body.call_inbound.dynamic_variables.modo).toBe('sin_local')
+    expect(r.body.call_inbound.dynamic_variables).toEqual(fichaSinDatos())
+    expect(r.body.call_inbound.dynamic_variables.modo).toBe('normal')
+    expect(r.body.call_inbound.dynamic_variables.nombre_hablado).toBe('el restaurante')
+    expect(r.body.call_inbound.dynamic_variables.horario_hablado).toBe('')
+    for (const v of Object.values(r.body.call_inbound.dynamic_variables)) {
+      expect(typeof v).toBe('string')
+      expect(v).not.toMatch(/[{}]/)
+    }
     expect(r.body.call_inbound.metadata ?? {}).not.toHaveProperty('local_id')
+    vi.restoreAllMocks()
+  })
+
+  it('base caída en el aviso y luego vuelve: reservar halla el local por el número (sin metadata)', async () => {
+    const db = crearDbFalsa()
+    db.obtenerLocalPorNumero.mockRejectedValueOnce(new Error('base caída'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const aviso = await entrante({ ...avisoEntrante(), deps: crearDeps(db) })
+    expect(aviso.body.call_inbound.dynamic_variables.modo).not.toBe('sin_local')
+    vi.restoreAllMocks()
+    const deps = crearDeps(db)
+    const r = await reservar({ ...peticion(PIDE_OK), deps })
+    expect(r.body.ok).toBe(true)
+    expect(deps.db.reservar.mock.calls[0][0].local_id).toBe(L1.id)
+  })
+
+  it('base que tarda (timeout) en el aviso -> modo normal, no sin_local', async () => {
+    const db = crearDbFalsa()
+    const e = new Error('base: timeout')
+    e.name = 'ErrorBase'
+    e.codigo = 'timeout'
+    db.obtenerLocalPorNumero.mockRejectedValue(e)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const r = await entrante({ ...avisoEntrante(), deps: crearDeps(db) })
+    expect(r.status).toBe(200)
+    expect(r.body.call_inbound.dynamic_variables.modo).toBe('normal')
     vi.restoreAllMocks()
   })
 

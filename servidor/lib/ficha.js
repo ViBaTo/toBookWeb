@@ -173,6 +173,23 @@ export function fichaDeLocal(local) {
   if (local == null) {
     return { local_id: '', nombre_local: '', nombre_hablado: 'el restaurante', direccion: '', horario_hablado: '', extras: '', modo: 'sin_local' }
   }
+  return fichaConLocal(local)
+}
+
+/**
+ * Ficha cuando NO SE SABE de qué local es la llamada (la base falló o tardó en el aviso de llamada
+ * entrante), que no es lo mismo que «el número no es de ningún local» (fichaDeLocal(null)). Modo
+ * 'normal' y sin datos («el restaurante», sin horario ni extras): el agente atiende y las funciones
+ * vuelven a buscar el local por el número marcado (localDeLlamada); si tampoco pueden, nunca
+ * confirman. Con 'sin_local' el agente diría «este número no está en servicio» y colgaría a un
+ * cliente de un restaurante que sí existe. Sirve también de valores por defecto del LLM en Retell
+ * (cuando el aviso de llamada entrante ni siquiera contesta y Retell conecta la llamada igual).
+ */
+export function fichaSinDatos() {
+  return { ...fichaDeLocal(null), modo: 'normal' }
+}
+
+function fichaConLocal(local) {
   const nombre_local = limpio(local.nombre, 200)
   return {
     local_id: limpio(local.id, 100),
