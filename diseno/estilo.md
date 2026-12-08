@@ -147,4 +147,4 @@ Frases cortas, de tú al personal del restaurante, verbos claros, sin tecnicismo
 
 ---
 
-**Aprobación: pendiente**
+**Aprobación: aprobado por Vicente el 8 de diciembre de 2026**, con la versión de la ronda 2 (letra más pequeña, sin tarjetas, esquinas cortas; ver el apunte del principio). El botón principal sigue en azul.
