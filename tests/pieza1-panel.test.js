@@ -500,6 +500,7 @@ describe('/interno/llamada-web', () => {
     expect(p.method).toBe('POST')
     expect(p.headers.Authorization).toBe(`Bearer ${CLAVE}`)
     expect(p.body).toEqual({ agent_id: AGENTE, metadata: { local_id: L1.id }, retell_llm_dynamic_variables: fichaDeLocal(L1) })
+    expect(p.body.retell_llm_dynamic_variables.saludo).toMatch(/^Buenas, le atiende el asistente virtual de/)
   })
 
   it('pruebas:true (solo interno) -> el agente de pruebas', async () => {

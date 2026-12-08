@@ -6,12 +6,27 @@
 // - Los extras salen de una lista cerrada más un «cómo llegar» corto: nada de carta, precios ni alérgenos.
 // - Todo lo que sale son cadenas sin llaves: una «{» o «}» en un hueco se leería en voz alta.
 // - Un local en impago, de baja o desactivado no reserva: solo recados. Sin local: «el restaurante».
+// - El saludo va entero en `saludo`, con «de el» ya contraído en «del» (Retell no lo pasa por el modelo).
 
 import { horaHablada } from './comun.js'
 import { PASO_MINUTOS } from './aforo.js'
 import { esHoraValida, normalizarHora, horaAMinutos, minutosAHora } from './fechas.js'
 
-export const SALUDO = 'Buenas, le atiende el asistente virtual de {{nombre_hablado}}. La llamada se graba. ¿En qué le ayudo?'
+// El `begin_message` del LLM. Retell lo dice tal cual, sin pasar por el modelo, así que el texto
+// llega entero y ya contraído en la variable `saludo` de la ficha (ver saludoPara).
+export const SALUDO = '{{saludo}}'
+
+/**
+ * Saludo único (diseño 4.8): dice que es un asistente virtual (Reglamento europeo de IA, art. 50.1) y
+ * que la llamada se graba. «de» + artículo «el» se contrae: «de el Pato Mareao» -> «del Pato Mareao»,
+ * «de El Pato» -> «del Pato», «de el restaurante» -> «del restaurante». Sin llaves.
+ */
+export function saludoPara(nombreHablado) {
+  const nombre = limpio(nombreHablado, 200) || 'el restaurante'
+  const m = /^el\s+(\S.*)$/i.exec(nombre)
+  const tras = m ? `del ${m[1]}` : `de ${nombre}`
+  return `Buenas, le atiende el asistente virtual ${tras}. La llamada se graba. ¿En qué le ayudo?`
+}
 
 const DIAS = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
 const DIAS_PLURAL = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos']
@@ -171,7 +186,16 @@ export function modoDe(local) {
  */
 export function fichaDeLocal(local) {
   if (local == null) {
-    return { local_id: '', nombre_local: '', nombre_hablado: 'el restaurante', direccion: '', horario_hablado: '', extras: '', modo: 'sin_local' }
+    return {
+      local_id: '',
+      nombre_local: '',
+      nombre_hablado: 'el restaurante',
+      direccion: '',
+      horario_hablado: '',
+      extras: '',
+      modo: 'sin_local',
+      saludo: saludoPara('el restaurante'),
+    }
   }
   return fichaConLocal(local)
 }
@@ -191,13 +215,15 @@ export function fichaSinDatos() {
 
 function fichaConLocal(local) {
   const nombre_local = limpio(local.nombre, 200)
+  const nombre_hablado = limpio(local.nombre_hablado, 200) || nombre_local || 'el restaurante'
   return {
     local_id: limpio(local.id, 100),
     nombre_local,
-    nombre_hablado: limpio(local.nombre_hablado, 200) || nombre_local || 'el restaurante',
+    nombre_hablado,
     direccion: limpio(local.direccion, 300),
     horario_hablado: horarioHablado(local.turnos),
     extras: extrasHablados(local.extras_lista, local.como_llegar),
     modo: modoDe(local),
+    saludo: saludoPara(nombre_hablado),
   }
 }

@@ -286,6 +286,9 @@ describe('POST /retell/entrante: la ficha del local al entrar la llamada', () =>
     const r = await entrante({ ...avisoEntrante({ to_number: NUM_L2 }), deps: crearDeps() })
     for (const v of Object.values(r.body.call_inbound.dynamic_variables)) expect(typeof v).toBe('string')
     expect(r.body.call_inbound.dynamic_variables.nombre_hablado).toBe('el Pato Mareao')
+    expect(r.body.call_inbound.dynamic_variables.saludo).toBe(
+      'Buenas, le atiende el asistente virtual del Pato Mareao. La llamada se graba. ¿En qué le ayudo?',
+    )
   })
 
   // Revisión adversaria: con la base caída NO se sabe si el número es de un local. 'sin_local' haría
@@ -302,6 +305,7 @@ describe('POST /retell/entrante: la ficha del local al entrar la llamada', () =>
     expect(r.body.call_inbound.dynamic_variables.modo).toBe('normal')
     expect(r.body.call_inbound.dynamic_variables.nombre_hablado).toBe('el restaurante')
     expect(r.body.call_inbound.dynamic_variables.horario_hablado).toBe('')
+    expect(r.body.call_inbound.dynamic_variables.saludo).toContain('asistente virtual del restaurante.')
     for (const v of Object.values(r.body.call_inbound.dynamic_variables)) {
       expect(typeof v).toBe('string')
       expect(v).not.toMatch(/[{}]/)

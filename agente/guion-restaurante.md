@@ -163,14 +163,14 @@ Primero, el «mensaje_para_agente» (regla 2). Además:
 ### Saludo (`begin_message`)
 
 ```text
-Buenas, le atiende el asistente virtual de {{nombre_hablado}}. La llamada se graba. ¿En qué le ayudo?
+{{saludo}}
 ```
 
 `start_speaker`: `agent`.
 
-Es el `SALUDO` de `servidor/lib/ficha.js`, tal cual (diseño 4.8, decisión del 7-dic por la tarde): dice que es un asistente virtual (Reglamento europeo de IA, art. 50.1) y que la llamada se graba. El agente nunca niega que lo es.
+Es el `SALUDO` de `servidor/lib/ficha.js`. El texto entero lo pone el servidor en la variable `saludo` de la ficha (`saludoPara`): «Buenas, le atiende el asistente virtual de {nombre}. La llamada se graba. ¿En qué le ayudo?» (diseño 4.8, decisión del 7-dic por la tarde): dice que es un asistente virtual (Reglamento europeo de IA, art. 50.1) y que la llamada se graba. El agente nunca niega que lo es.
 
-**«de el Pato Mareao».** Retell dice el saludo tal cual, sin pasar por el modelo: con `nombre_hablado` = «el Pato Mareao» suena «de el Pato Mareao» (y sin local, «de el restaurante»). El prompt no puede arreglarlo; solo arregla lo que dice el modelo después (pide «del Pato Mareao»). Arreglarlo en el saludo es cosa del código (`ficha.js`), no del guion.
+**Por qué el saludo entero es una variable.** Retell dice el `begin_message` tal cual, sin pasar por el modelo: con `nombre_hablado` = «el Pato Mareao» sonaba «de el Pato Mareao» (y sin local, «de el restaurante»). El servidor ya manda la contracción hecha: «del Pato Mareao», «del restaurante», «de La Demo». Sin aviso de entrada, el valor por defecto del LLM es el de `fichaSinDatos()` («…del restaurante…»).
 
 ---
 
@@ -439,7 +439,7 @@ Sacadas del código de `servidor/rutas/*.js` (argumentos que leen y lo que devue
     "temperature": 0
   },
   "start_speaker": "agent",
-  "begin_message": "Buenas, le atiende el asistente virtual de {{nombre_hablado}}. La llamada se graba. ¿En qué le ayudo?",
+  "begin_message": "{{saludo}}",
   "general_prompt": "<el prompt de la parte A, tal cual>",
   "general_tools": "<el JSON de la parte B, tal cual>",
   "kb_config": { "filter_score": 0.6, "top_k": 3 },
@@ -450,7 +450,8 @@ Sacadas del código de `servidor/rutas/*.js` (argumentos que leen y lo que devue
     "direccion": "",
     "horario_hablado": "",
     "extras": "",
-    "modo": "normal"
+    "modo": "normal",
+    "saludo": "Buenas, le atiende el asistente virtual del restaurante. La llamada se graba. ¿En qué le ayudo?"
   }
 }
 ```

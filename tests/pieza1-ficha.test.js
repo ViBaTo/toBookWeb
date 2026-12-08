@@ -1,6 +1,6 @@
 // Pieza 1, tarea 3: la ficha que oye el agente (horario hablado, extras, modo y huecos del guion).
 import { describe, it, expect } from 'vitest'
-import { horarioHablado, extrasHablados, modoDe, fichaDeLocal, SALUDO } from '../servidor/lib/ficha.js'
+import { horarioHablado, extrasHablados, modoDe, fichaDeLocal, fichaSinDatos, saludoPara, SALUDO } from '../servidor/lib/ficha.js'
 
 const demo = [
   { dias: [2, 3, 4, 5, 6, 7], desde: '13:00', hasta: '16:00', aforo: 40 },
@@ -105,6 +105,7 @@ describe('fichaDeLocal', () => {
       horario_hablado: '',
       extras: '',
       modo: 'sin_local',
+      saludo: 'Buenas, le atiende el asistente virtual del restaurante. La llamada se graba. ¿En qué le ayudo?',
     })
   })
 
@@ -132,6 +133,7 @@ describe('fichaDeLocal', () => {
       horario_hablado: horarioHablado(demo),
       extras: 'Tenemos terraza, pero no se puede garantizar mesa fuera.',
       modo: 'normal',
+      saludo: 'Buenas, le atiende el asistente virtual de La Demo. La llamada se graba. ¿En qué le ayudo?',
     })
     for (const v of Object.values(f)) expect(typeof v).toBe('string')
   })
@@ -166,8 +168,46 @@ describe('fichaDeLocal', () => {
   })
 })
 
-describe('SALUDO', () => {
-  it('es el saludo único del diseño 4.8, con el hueco {{nombre_hablado}}', () => {
-    expect(SALUDO).toBe('Buenas, le atiende el asistente virtual de {{nombre_hablado}}. La llamada se graba. ¿En qué le ayudo?')
+describe('SALUDO y saludo de la ficha', () => {
+  // Retell dice el begin_message tal cual, sin pasar por el modelo: la contracción «de el» -> «del»
+  // tiene que llegar hecha en la variable {{saludo}}.
+  it('el begin_message es solo la variable {{saludo}}', () => {
+    expect(SALUDO).toBe('{{saludo}}')
+  })
+
+  it('La Demo -> «…asistente virtual de La Demo…»', () => {
+    expect(fichaDeLocal({ id: 'a', nombre: 'La Demo', nombre_hablado: 'La Demo' }).saludo).toBe(
+      'Buenas, le atiende el asistente virtual de La Demo. La llamada se graba. ¿En qué le ayudo?',
+    )
+  })
+
+  it('Pato con nombre_hablado «el Pato Mareao» -> «…del Pato Mareao…»', () => {
+    expect(fichaDeLocal({ id: 'p', nombre: 'El Pato Mareao', nombre_hablado: 'el Pato Mareao' }).saludo).toBe(
+      'Buenas, le atiende el asistente virtual del Pato Mareao. La llamada se graba. ¿En qué le ayudo?',
+    )
+  })
+
+  it('nombre que empieza por «El » también se contrae: «de El Pato» -> «del Pato»', () => {
+    expect(fichaDeLocal({ id: 'p', nombre: 'El Pato Mareao', nombre_hablado: null }).saludo).toBe(
+      'Buenas, le atiende el asistente virtual del Pato Mareao. La llamada se graba. ¿En qué le ayudo?',
+    )
+  })
+
+  it('sin datos y sin local -> «…del restaurante…»', () => {
+    const t = 'Buenas, le atiende el asistente virtual del restaurante. La llamada se graba. ¿En qué le ayudo?'
+    expect(fichaSinDatos().saludo).toBe(t)
+    expect(fichaDeLocal(null).saludo).toBe(t)
+  })
+
+  it('solo se contrae el artículo «el» como palabra suelta', () => {
+    expect(saludoPara('Elena')).toContain('asistente virtual de Elena.')
+    expect(saludoPara('El')).toContain('asistente virtual de El.')
+    expect(saludoPara('la Tasca')).toContain('asistente virtual de la Tasca.')
+    expect(saludoPara('EL  Rincón')).toContain('asistente virtual del Rincón.')
+  })
+
+  it('el saludo nunca lleva llaves', () => {
+    expect(fichaDeLocal({ id: 'z', nombre: 'Casa {{x}} Pepe' }).saludo).not.toMatch(/[{}]/)
+    expect(fichaSinDatos().saludo).not.toMatch(/[{}]/)
   })
 })
