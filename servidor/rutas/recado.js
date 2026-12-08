@@ -19,8 +19,9 @@ import { resolverFecha } from '../lib/fechas.js'
 import { telefonoParaAviso } from '../lib/telefono.js'
 import {
   abrir, respuesta, avisosEnviados, avisarUnaVez, enviarConGuardia, horaPedida, comensalesPedidos, textoPlano,
-  claveSinConfirmar, claveHuboSinConfirmar,
+  claveSinConfirmar, claveHuboSinConfirmar, apuntarAccionEnSegundoPlano, guardarPendienteEnSegundoPlano, textoSinConfirmar,
 } from '../lib/comun.js'
+import { numeroDeLlamada } from '../lib/local.js'
 
 const RUTA = '/retell/recado'
 
@@ -85,8 +86,23 @@ export async function recado({ rawBody, headers, deps }) {
     tipo === 'sin_confirmar'
       ? 'Aviso enviado al restaurante. NO confirmes la reserva; di al cliente que el restaurante le llamará para confirmarla.'
       : 'Recado enviado al restaurante. Di al cliente que se lo has pasado y que, si hace falta, le llamarán.'
+  // Recado que llegó al restaurante: queda en la llamada (acciones) y en los pendientes del local,
+  // en segundo plano y sin cambiar la respuesta. Misma clave que el aviso: una repetición (o el
+  // «sin confirmar» que ya mandó reservar) no deja otra fila.
+  const dejarConstancia = () => {
+    apuntarAccionEnSegundoPlano({ deps, ruta: RUTA, call_id, local, accion: tipo })
+    guardarPendienteEnSegundoPlano({
+      deps, ruta: RUTA, call_id, local, tipo, nombre: aviso.nombre, telefono,
+      texto: tipo === 'sin_confirmar' ? textoSinConfirmar(aviso) : aviso.recado ?? 'Recado sin texto: llámele.',
+      clave,
+    })
+  }
+
   // Ya salió (repetición): misma respuesta que la primera vez, sin volver a mandarlo.
-  if (clave && avisosEnviados.has(clave)) return respuesta(200, { ok: true, mensaje_para_agente: MENSAJE_OK }, call_id)
+  if (clave && avisosEnviados.has(clave)) {
+    dejarConstancia()
+    return respuesta(200, { ok: true, mensaje_para_agente: MENSAJE_OK }, call_id)
+  }
 
   // Mismo mecanismo que reservar: si ese aviso está saliendo ahora mismo, se espera su resultado.
   const salio = await avisarUnaVez({
@@ -94,12 +110,13 @@ export async function recado({ rawBody, headers, deps }) {
     // Si al local no le llega por ningún canal, a la guardia «*»: el recado es el último recurso
     // cuando todo lo demás falló, tiene que llegar a alguien.
     enviar: () =>
-      enviarConGuardia({ deps, local, datos: aviso, tipo, ruta: RUTA, call_id, fase: `aviso_${tipo}`, agent_id: llamada.agent_id }),
+      enviarConGuardia({ deps, local, datos: aviso, tipo, ruta: RUTA, call_id, fase: `aviso_${tipo}`, numero: numeroDeLlamada(llamada) }),
     ruta: RUTA,
     call_id,
     fase: `aviso_${tipo}`,
   })
   if (salio && tipo === 'sin_confirmar' && call_id) avisosEnviados.set(claveHuboSinConfirmar(call_id), true)
+  if (salio) dejarConstancia()
 
   const mensaje = salio
     ? MENSAJE_OK

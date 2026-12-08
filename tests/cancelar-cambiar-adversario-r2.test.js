@@ -15,6 +15,8 @@ import { cambiar } from '../servidor/rutas/cambiar.js'
 import { ErrorBase } from '../servidor/lib/db.js'
 
 const CLAVE = 'key_retell_adv_cc_r2'
+// Número marcado del local (tobook_numeros): de él sale el local desde la pieza 1, tarea 4.
+const NUMERO_LOCAL = '+34960000000'
 const SABADO_11H = new Date('2026-12-12T10:00:00Z') // sábado 12-dic-2026, 11:00 Madrid
 
 const DEMO = Object.freeze({
@@ -39,7 +41,7 @@ const nuevoCallId = () => `call_adv_cc_r2_${Date.now()}_${++n}`
 const firmar = (raw, ts = Date.now()) => `v=${ts},d=${createHmac('sha256', CLAVE).update(raw + ts).digest('hex')}`
 
 function peticion(args, call = {}) {
-  const base = { call_type: 'phone_call', call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, from_number: MOVIL_CLIENTE }
+  const base = { call_type: 'phone_call', call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, to_number: NUMERO_LOCAL, from_number: MOVIL_CLIENTE }
   const c = { ...base, ...call }
   for (const k of Object.keys(c)) if (c[k] === undefined) delete c[k]
   const rawBody = JSON.stringify({ name: 'f', args, call: c })
@@ -61,7 +63,8 @@ function crearBase() {
       reservas.push(fila)
       return fila
     },
-    obtenerLocalPorAgente: vi.fn(async (a) => (a === DEMO.retell_agent_id ? DEMO : null)),
+    obtenerLocalPorNumero: vi.fn(async (n) => (n === NUMERO_LOCAL ? DEMO : null)),
+    obtenerLocalPorId: vi.fn(async (id) => (id === DEMO.id ? DEMO : null)),
     ocupacion: vi.fn(async () => {
       const m = new Map()
       for (const r of confirmadas()) m.set(`${r.fecha}|${r.hora}`, (m.get(`${r.fecha}|${r.hora}`) ?? 0) + r.comensales)
@@ -197,7 +200,7 @@ describe('ADV2 · cancelar con otro número', () => {
     db.sembrar({ fecha: '2026-12-12', hora: '21:00', comensales: 4, telefono: '622334455', call_id: 'ajena' })
     const d = deps(db)
     const r = await cancelar({
-      ...peticion({ fecha_texto: 'el sábado', telefono: '622334455' }, { call_type: 'web_call', from_number: undefined }),
+      ...peticion({ fecha_texto: 'el sábado', telefono: '622334455' }, { call_type: 'web_call', from_number: undefined, to_number: undefined, metadata: { local_id: DEMO.id } }),
       deps: d,
     })
     expect(r.body).toMatchObject({ ok: true, canceladas: 0, pendiente_restaurante: true })
@@ -267,7 +270,7 @@ describe('ADV2 · cambiar con otro número o sin from_number', () => {
   it('llamada web sin teléfono: lo reservado en ESTA llamada se cambia por call_id', async () => {
     const db = crearBase()
     const d = deps(db)
-    const call = { call_id: nuevoCallId(), call_type: 'web_call', from_number: undefined }
+    const call = { call_id: nuevoCallId(), call_type: 'web_call', from_number: undefined, to_number: undefined, metadata: { local_id: DEMO.id } }
     const r0 = await reservar({ ...peticion({ fecha_texto: 'el sábado', hora: '14:00', comensales: 4, nombre: 'Ana', telefono: '633445566' }, call), deps: d })
     expect(r0.body.ok).toBe(true)
     const r = await cambiar({ ...peticion({ fecha_original_texto: 'el sábado', fecha_texto: 'el sábado', hora: '14:30', comensales: 5 }, call), deps: d })

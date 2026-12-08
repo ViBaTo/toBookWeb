@@ -7,7 +7,7 @@
 import { resolverFecha } from '../lib/fechas.js'
 import {
   abrir, respuesta, evaluar, registrarFallo, fechaHablada, horaPedida, comensalesPedidos, mensajeNoCabe,
-  horaHablada, diaRelativo, diaParaDecir, MENSAJE_ERROR_SIN_AVISO,
+  horaHablada, diaRelativo, diaParaDecir, MENSAJE_ERROR_SIN_AVISO, MENSAJE_SOLO_RECADOS,
 } from '../lib/comun.js'
 
 const RUTA = '/retell/disponibilidad'
@@ -34,6 +34,8 @@ export async function disponibilidad({ rawBody, headers, deps }) {
   const error = () =>
     salida({ cabe: false, motivo: 'error', mensaje_para_agente: `No se ha podido comprobar. NO prometas mesa. ${MENSAJE_ERROR_SIN_AVISO}` })
 
+  // Local en impago, de baja o desactivado: no se mira el hueco; el agente toma recado.
+  if (entrada.soloRecados) return salida({ cabe: false, motivo: 'error', mensaje_para_agente: MENSAJE_SOLO_RECADOS })
   if (entrada.errorBase) return error()
   const { local } = entrada
 

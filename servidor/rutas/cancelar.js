@@ -24,10 +24,11 @@
 import { resolverFecha } from '../lib/fechas.js'
 import { telefonoParaAviso } from '../lib/telefono.js'
 import {
-  abrir, respuesta, avisarUnaVez, enviarConGuardia, avisarEnSegundoPlano, registrarFallo, fechaHablada, horaPedida, textoPlano, mensajeNoCabe,
+  abrir, respuesta, avisarUnaVez, enviarConGuardia, avisarEnSegundoPlano, apuntarAccionEnSegundoPlano, registrarFallo, fechaHablada, horaPedida, textoPlano, mensajeNoCabe,
   telefonosDeLlamada, desdeDonde, reservaParaAgente, leerReservas,
   MENSAJE_CANCELAR_ERROR, MENSAJE_CANCELAR_ERROR_SIN_AVISO,
 } from '../lib/comun.js'
+import { numeroDeLlamada } from '../lib/local.js'
 
 const RUTA = '/retell/cancelar'
 
@@ -75,7 +76,7 @@ export async function cancelar({ rawBody, headers, deps }) {
             ruta: RUTA,
             call_id,
             fase: 'aviso_recado',
-            agent_id: llamada.agent_id,
+            numero: numeroDeLlamada(llamada),
           }),
         ruta: RUTA,
         call_id,
@@ -130,8 +131,9 @@ export async function cancelar({ rawBody, headers, deps }) {
 
   if (canceladas > 0) {
     for (const reserva of reservas) {
-      avisarEnSegundoPlano({ deps, local, reserva, tipo: 'cancelada', ruta: RUTA, call_id })
+      avisarEnSegundoPlano({ deps, local, reserva, tipo: 'cancelada', ruta: RUTA, call_id, numero: numeroDeLlamada(llamada) })
     }
+    apuntarAccionEnSegundoPlano({ deps, ruta: RUTA, call_id, local, accion: 'cancelacion' })
     if (clave) {
       canceladoEnLlamada.set(clave, { canceladas, reservas, ts: Date.now() })
       if (canceladoEnLlamada.size > 2000) canceladoEnLlamada.delete(canceladoEnLlamada.keys().next().value)
@@ -154,7 +156,7 @@ export async function cancelar({ rawBody, headers, deps }) {
       enviar: () =>
         enviarConGuardia({
           deps, local, datos: { nombre, telefono: tels.dictado, recado: texto }, tipo: 'recado',
-          ruta: RUTA, call_id, fase: 'aviso_cancelar_otro_numero', agent_id: llamada.agent_id,
+          ruta: RUTA, call_id, fase: 'aviso_cancelar_otro_numero', numero: numeroDeLlamada(llamada),
         }),
       ruta: RUTA,
       call_id,

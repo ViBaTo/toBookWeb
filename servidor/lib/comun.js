@@ -2,8 +2,10 @@
 //
 // Contrato de cada ruta: fn({ rawBody, headers, deps }) -> Promise<{ status, body, call_id? }>
 //   deps = { db, avisar, env: { RETELL_API_KEY }, ahora?: () => Date }
-// Orden: firma (401) -> JSON (400) -> local por call.agent_id. Agente sin local activo o local sin
-// destino de aviso = fallo del sistema (errorBase): nunca reserva y avisa al respaldo/guardia.
+// Orden: firma (401) -> JSON (400) -> local de la llamada (localDeLlamada en local.js: por el número
+// marcado; en llamadas web, por la metadata). Llamada sin local o local sin destino de aviso = fallo
+// del sistema (errorBase): nunca reserva y avisa al respaldo/guardia. Local en impago, de baja o
+// desactivado (modoDe = 'solo_recados'): tampoco reserva (soloRecados) y el agente toma recado.
 // Los resultados de negocio (también los fallos) salen con 200 y un `mensaje_para_agente`.
 
 import { verificarRetell, extraerLlamada } from './retell.js'
@@ -12,6 +14,8 @@ import { diaSemanaDe, esFechaValida, esHoraValida, normalizarHora, sumarDias, ah
 import { tieneDestinoAviso } from './aviso.js'
 import { enSegundoPlano, dormir } from './pendientes.js'
 import { leerTelefono, esNumeroOculto } from './telefono.js'
+import { localDeLlamada, numeroDeLlamada } from './local.js'
+import { modoDe } from './ficha.js'
 
 export const respuesta = (status, body, call_id = null) => ({ status, body, call_id })
 
@@ -48,8 +52,9 @@ function crearMemoria(ttlMs) {
   }
 }
 
-// Último local activo visto por agent_id: SOLO para el camino de emergencia (recado y aviso
-// sin_confirmar) cuando la base no contesta. Nunca se usa para reservar ni para cancelar.
+// Último local activo visto por número marcado (+34…): SOLO para el camino de emergencia (recado y
+// aviso sin_confirmar) cuando la base no contesta. Nunca se usa para reservar ni para cancelar.
+// Las llamadas web no tienen número: con la base caída van a la guardia «*».
 const localesConocidos = crearMemoria(24 * HORAS)
 // Avisos ya mandados (para no repetirlos si el agente o Retell reintentan). Claves:
 //   nueva:<call_id>:<reserva_id>              una reserva confirmada se avisa una vez
@@ -101,10 +106,12 @@ export async function avisarUnaVez({ clave, enviar, ruta, call_id, fase }) {
 //
 // Si la base no contesta y el local no está en la memoria (proceso recién arrancado o
 // redeploy), hay que saber igualmente a quién mandar el «sin_confirmar» o el recado. Sale de la
-// variable de entorno LOCALES_RESPALDO (JSON), que no depende de la base:
-//   {"agent_xxx": {"nombre":"La Demo","telefono_aviso":"+34600…","email_aviso":"dueno@…"},
-//    "*":         {"nombre":"tobook","telefono_aviso":"+34…","email_aviso":"…"}}
-// "*" es el contacto de guardia para agentes que no estén en la lista (el aviso lleva el agent_id).
+// variable de entorno LOCALES_RESPALDO (JSON), que no depende de la base. Va por NÚMERO MARCADO
+// (el mismo e164 que en tobook_numeros), porque hay un solo agente para todos los locales:
+//   {"+34960000001": {"nombre":"La Demo","telefono_aviso":"+34600…","email_aviso":"dueno@…"},
+//    "*":            {"nombre":"tobook","telefono_aviso":"+34…","email_aviso":"…"}}
+// "*" es el contacto de guardia para números que no estén en la lista y para llamadas sin número
+// (llamada web); el aviso lleva el número para saber de qué local es.
 // Este «local» solo sirve para AVISAR: no tiene id ni turnos y nunca se usa para reservar.
 
 let respaldoCache = { texto: undefined, mapa: {} }
@@ -128,43 +135,48 @@ function mapaRespaldo(env) {
 const textoDe = (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null)
 
 /**
- * Datos de aviso para un agent_id sin tocar la base: memoria -> LOCALES_RESPALDO -> "*" -> vacío.
+ * Datos de aviso para un número marcado sin tocar la base: memoria -> LOCALES_RESPALDO -> "*" -> vacío.
+ * numero null (llamada web, sin número): directamente la guardia «*».
  * sinMemoria: no usar el último local visto (p. ej. si ese local no tiene destino de aviso).
  */
-export function localDeRespaldo(agent_id, env, opciones) {
+export function localDeRespaldo(numero, env, opciones) {
   const { sinMemoria = false } = opciones ?? {}
-  const conocido = sinMemoria ? undefined : localesConocidos.get(agent_id)
+  const clave = textoDe(numero)
+  const conocido = sinMemoria || !clave ? undefined : localesConocidos.get(clave)
   if (conocido) return conocido
   const mapa = mapaRespaldo(env)
-  const propio = Object.hasOwn(mapa, agent_id) ? mapa[agent_id] : null
+  const propio = clave && clave !== '*' && Object.hasOwn(mapa, clave) ? mapa[clave] : null
   const guardia = Object.hasOwn(mapa, '*') ? mapa['*'] : null
   const cfg = propio && typeof propio === 'object' ? propio : guardia && typeof guardia === 'object' ? guardia : null
   if (!cfg) {
     // Sin respaldo configurado: el aviso se intenta igual (aviso.js dirá que no hay destino) y
     // queda escrito en el registro para que se vea.
-    console.error(JSON.stringify({ nivel: 'error', fase: 'respaldo', error: 'sin_respaldo_para_agente' }))
+    console.error(JSON.stringify({ nivel: 'error', fase: 'respaldo', error: 'sin_respaldo_para_numero' }))
   }
   const nombre = textoDe(cfg?.nombre)
   return {
     id: null,
     respaldo: true,
-    retell_agent_id: agent_id,
-    nombre: cfg && cfg === propio ? nombre ?? `agente ${agent_id}` : `${nombre ?? 'tobook'} (agente ${agent_id})`,
+    numero: clave,
+    nombre: cfg && cfg === propio ? nombre ?? `número ${clave}` : `${nombre ?? 'tobook'} (${queNumero(clave)})`,
     telefono_aviso: textoDe(cfg?.telefono_aviso),
     email_aviso: textoDe(cfg?.email_aviso),
   }
 }
 
+const queNumero = (numero) => (numero ? `número ${numero}` : 'sin número marcado')
+
 /** El contacto de guardia («*» de LOCALES_RESPALDO), o null si no hay. Solo para AVISAR. */
-export function localDeGuardia(agent_id, env) {
+export function localDeGuardia(numero, env) {
   const mapa = mapaRespaldo(env)
   const g = Object.hasOwn(mapa, '*') ? mapa['*'] : null
   if (!g || typeof g !== 'object') return null
+  const clave = textoDe(numero)
   return {
     id: null,
     respaldo: true,
-    retell_agent_id: agent_id ?? null,
-    nombre: `${textoDe(g.nombre) ?? 'tobook'} (agente ${agent_id ?? 'sin agent_id'})`,
+    numero: clave,
+    nombre: `${textoDe(g.nombre) ?? 'tobook'} (${queNumero(clave)})`,
     telefono_aviso: textoDe(g.telefono_aviso),
     email_aviso: textoDe(g.email_aviso),
   }
@@ -182,7 +194,7 @@ const mismoDestino = (a, b) =>
  * Si el local ya ES la guardia (respaldo «*»), no se repite el mismo envío.
  * -> el resultado de avisar ({sms, correo}) del destino por el que salió (o del último intento).
  */
-export async function enviarConGuardia({ deps, local, datos, tipo, ruta, call_id, fase, agent_id = null }) {
+export async function enviarConGuardia({ deps, local, datos, tipo, ruta, call_id, fase, numero = null }) {
   let r = null
   try {
     r = await deps.avisar(local, datos, tipo)
@@ -190,7 +202,7 @@ export async function enviarConGuardia({ deps, local, datos, tipo, ruta, call_id
     registrarFallo(ruta, call_id, fase, e)
   }
   if (r?.sms || r?.correo) return r
-  const guardia = localDeGuardia(local?.retell_agent_id ?? agent_id, deps?.env)
+  const guardia = localDeGuardia(local?.numero ?? numero, deps?.env)
   if (!guardia || mismoDestino(guardia, local)) {
     registrarFallo(ruta, call_id, `${fase}_PERDIDO`, { name: 'aviso_no_salio' })
     return r ?? { sms: false, correo: false }
@@ -245,33 +257,42 @@ export async function abrir(ruta, { rawBody, headers, deps }) {
   // mismo día (el que se le repitió al cliente). La validez (pasado, antelación) usa `ahora`.
   const referencia = referenciaDeLlamada(llamada, payload.call, ahora)
 
-  // Agente sin local (alta mal hecha, agente copiado, local desactivado con el número aún
-  // conectado): es un FALLO, no un «no existe». Nunca reserva, pero el pedido sale como aviso
-  // a los datos de respaldo de ese agente o a la guardia «*» (LOCALES_RESPALDO).
+  // Llamada sin local (número sin dar de alta, local borrado con el número aún conectado, llamada
+  // web sin local): es un FALLO, no un «no existe». Nunca reserva, pero el pedido sale como aviso
+  // a los datos de respaldo de ese número o a la guardia «*» (LOCALES_RESPALDO).
+  const numero = numeroDeLlamada(llamada)
   const fallo = (nombre, fase, localConocido) => {
     const e = new Error(nombre)
     e.name = nombre
     registrarFallo(ruta, llamada.call_id, fase, e)
     console.error(
-      JSON.stringify({ nivel: 'error', ruta, fase, error: nombre, agent_id: agentIdSeguro(llamada.agent_id) })
+      JSON.stringify({
+        nivel: 'error', ruta, fase, error: nombre, numero: numeroSeguro(numero), agent_id: agentIdSeguro(llamada.agent_id),
+      })
     )
     return { llamada, ahora, referencia, errorBase: e, localConocido }
   }
-  if (!llamada.agent_id) return fallo('local_desconocido', 'sin_agent_id', localDeGuardia(null, env))
   try {
-    const local = await deps.db.obtenerLocalPorAgente(llamada.agent_id)
-    if (!local || typeof local !== 'object' || local.activo !== true) {
-      localesConocidos.delete(llamada.agent_id)
-      return fallo('local_desconocido', 'buscar_local', localDeRespaldo(llamada.agent_id, env, { sinMemoria: true }))
+    const { local } = await localDeLlamada(llamada, deps)
+    if (!local || typeof local !== 'object') {
+      if (numero) localesConocidos.delete(numero)
+      return fallo('local_desconocido', 'buscar_local', localDeRespaldo(numero, env, { sinMemoria: true }))
+    }
+    // Impago, baja o desactivado: no se reserva; el agente toma recado (diseño 4.11.3). El recado
+    // va al propio restaurante si tiene a dónde (sigue siendo su cliente); si no, al respaldo.
+    if (modoDe(local) === 'solo_recados') {
+      if (numero) localesConocidos.delete(numero)
+      const aviso = tieneDestinoAviso(local) ? local : localDeRespaldo(numero, env, { sinMemoria: true })
+      return { ...fallo('local_solo_recados', 'modo_local', aviso), soloRecados: true }
     }
     // Sin ningún destino de aviso (móvil o correo válido) el restaurante no se enteraría de las
-    // reservas (en la fase 0 no hay panel): no se reserva y el pedido va al respaldo/guardia.
+    // reservas: no se reserva y el pedido va al respaldo/guardia.
     if (!tieneDestinoAviso(local)) {
-      localesConocidos.delete(llamada.agent_id)
-      const r = localDeRespaldo(llamada.agent_id, env, { sinMemoria: true })
+      if (numero) localesConocidos.delete(numero)
+      const r = localDeRespaldo(numero, env, { sinMemoria: true })
       return fallo('local_sin_destino_aviso', 'destino_local', r)
     }
-    localesConocidos.set(llamada.agent_id, local)
+    if (numero) localesConocidos.set(numero, local)
     // Reglas del local ilegibles (la base lo impide con tobook_turnos_validos, pero si llegara):
     // es un fallo del sistema como cualquier otro. Sus datos de contacto sí sirven para AVISAR.
     if (!reglasLegibles(local)) {
@@ -283,11 +304,12 @@ export async function abrir(ruta, { rawBody, headers, deps }) {
     return { llamada, local, ahora, referencia }
   } catch (e) {
     registrarFallo(ruta, llamada.call_id, 'buscar_local', e)
-    return { llamada, ahora, referencia, errorBase: e, localConocido: localDeRespaldo(llamada.agent_id, env) }
+    return { llamada, ahora, referencia, errorBase: e, localConocido: localDeRespaldo(numero, env) }
   }
 }
 
 const agentIdSeguro = (v) => (typeof v === 'string' ? v.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80) : null)
+const numeroSeguro = (v) => (typeof v === 'string' ? v.replace(/[^0-9+]/g, '').slice(0, 20) : null)
 
 // Primera vez que se vio cada call_id (si Retell no manda start_timestamp utilizable).
 const inicioDeLlamadas = crearMemoria(6 * HORAS)
@@ -553,7 +575,7 @@ export function alternativasTrasLleno(local, filas, pedido, turno, ahora) {
 
 export const REINTENTOS_MS = [10_000, 30_000]
 
-export function avisarEnSegundoPlano({ deps, local, reserva, tipo, ruta, call_id }) {
+export function avisarEnSegundoPlano({ deps, local, reserva, tipo, ruta, call_id, numero = null }) {
   return enSegundoPlano(
     (async () => {
       const intento = async (destino) => {
@@ -571,11 +593,88 @@ export function avisarEnSegundoPlano({ deps, local, reserva, tipo, ruta, call_id
         await dormir(espera)
         if (await intento(local)) return
       }
-      const guardia = localDeGuardia(local?.retell_agent_id, deps?.env)
+      const guardia = localDeGuardia(local?.numero ?? numero, deps?.env)
       const aGuardia = guardia ? await intento({ ...guardia, nombre: `${guardia.nombre} · ${local?.nombre ?? ''}` }) : false
       registrarFallo(ruta, call_id, aGuardia ? `aviso_${tipo}_a_guardia` : `aviso_${tipo}_PERDIDO`, { name: 'aviso_no_salio' })
     })()
   )
+}
+
+// ─── lo que queda apuntado de cada llamada (pieza 1, tarea 5) ────────────────────────
+//
+// tobook_llamadas.acciones (qué se hizo en la llamada) y tobook_pendientes (recados y «sin
+// confirmar» para el panel). Va SIEMPRE en segundo plano, después de contestar, y NUNCA cambia lo
+// que se contesta a Retell: si falla, se registra y se sigue. Una db sin estas funciones (pruebas antiguas) no hace
+// nada. Las simulaciones de Retell (call_id 'playground') no dejan rastro.
+
+const NO_SE_GUARDA = new Set(['playground'])
+
+// Empieza en la vuelta siguiente del bucle de eventos, cuando la ruta ya ha devuelto su respuesta:
+// estas escrituras no le quitan sitio a la de la reserva (ni conexión ni tiempo) y nunca van antes
+// que ella. Quedan apuntadas en pendientes.js desde el primer momento (un apagado las espera).
+const despuesDeContestar = () => new Promise((r) => setImmediate(r))
+
+/** ¿Se guarda algo de esta llamada? No: sin call_id o simulación de Retell ('playground'). */
+export const seGuardaLlamada = (call_id) => typeof call_id === 'string' && call_id.trim() !== '' && !NO_SE_GUARDA.has(call_id.trim())
+
+/** Apunta `accion` en la llamada (db.apuntarAccion), en segundo plano. */
+export function apuntarAccionEnSegundoPlano({ deps, ruta, call_id, local, accion }) {
+  const db = deps?.db
+  if (!db || typeof db.apuntarAccion !== 'function' || !seGuardaLlamada(call_id)) return
+  const local_id = typeof local?.id === 'string' ? local.id : null
+  enSegundoPlano(
+    (async () => {
+      await despuesDeContestar()
+      try {
+        await db.apuntarAccion(call_id, local_id, accion)
+      } catch (e) {
+        registrarFallo(ruta, call_id, `apuntar_${accion}`, e)
+      }
+    })()
+  )
+}
+
+// Pendientes ya guardados (o guardándose) por clave de aviso: un recado repetido por Retell, el
+// mismo recado a la vez dos veces, o el «sin confirmar» que ya mandó reservar y el agente repite
+// por recado, dejan UNA fila.
+const pendientesGuardados = crearMemoria(12 * HORAS)
+
+/**
+ * Guarda un pendiente del local (db.guardarPendiente), en segundo plano. Solo con un local de
+ * verdad (con id): el «local» de respaldo de LOCALES_RESPALDO no tiene id y su aviso ya salió.
+ * clave: la del aviso (claveSinConfirmar, claveRecado…) para no repetirlo; null = sin deduplicar.
+ */
+export function guardarPendienteEnSegundoPlano({ deps, ruta, call_id, local, tipo, nombre = null, telefono = null, texto, clave = null }) {
+  const db = deps?.db
+  if (!db || typeof db.guardarPendiente !== 'function') return
+  if (typeof call_id === 'string' && !seGuardaLlamada(call_id)) return
+  if (typeof local?.id !== 'string' || local.id === '') return
+  const marca = clave ? `pendiente:${clave}` : null
+  if (marca) {
+    if (pendientesGuardados.has(marca)) return
+    pendientesGuardados.set(marca, true)
+  }
+  enSegundoPlano(
+    (async () => {
+      await despuesDeContestar()
+      try {
+        await db.guardarPendiente({ local_id: local.id, tipo, nombre, telefono, texto, call_id: call_id ?? null })
+      } catch (e) {
+        if (marca) pendientesGuardados.delete(marca) // que un reintento pueda guardarlo
+        registrarFallo(ruta, call_id, `pendiente_${tipo}`, e)
+      }
+    })()
+  )
+}
+
+/** Texto del pendiente de una reserva sin confirmar (lo que el restaurante tiene que llamar a confirmar). */
+export function textoSinConfirmar(d) {
+  const partes = [
+    `Reserva SIN CONFIRMAR: ${d?.fecha ?? 'día sin entender'}${d?.hora ? ` a las ${d.hora}` : ''}${d?.comensales ? `, ${d.comensales} personas` : ''}.`,
+    d?.dudosa ? 'Puede haber quedado guardada: compruébelo antes de llamar.' : null,
+    d?.notas ? String(d.notas) : null,
+  ]
+  return partes.filter(Boolean).join(' ')
 }
 
 // ─── mensajes para el agente ─────────────────────────────────────────────────────────
@@ -635,5 +734,10 @@ export const MENSAJE_CANCELAR_ERROR_SIN_AVISO =
 
 // Se usa cuando el aviso al restaurante NO ha salido (reservar sin aviso, disponibilidad con error):
 // la llamada del restaurante solo se promete si recado responde ok:true (regla que no se negocia).
+// Local en impago, de baja o desactivado (modo 'solo_recados'): no se reserva; el agente lo dice y
+// toma recado (diseño 4.11.3). No sale ningún aviso «sin_confirmar»: el pedido llega por el recado.
+export const MENSAJE_SOLO_RECADOS =
+  'Ahora mismo este restaurante no acepta reservas por teléfono. NO confirmes nada y NO llames a disponibilidad ni a reservar. Di al cliente: «Ahora mismo no puedo apuntarle la reserva; le paso el recado al restaurante». Usa recado (tipo recado) con su nombre, teléfono y lo que pide. SOLO si recado responde ok:true, di que se lo has pasado; si no, pide disculpas y que vuelva a llamar más tarde.'
+
 export const MENSAJE_ERROR_SIN_AVISO =
   'Ha fallado el sistema y el restaurante NO ha recibido ningún aviso. NO confirmes la reserva. Usa recado con tipo sin_confirmar (nombre, teléfono, día, hora y personas). SOLO si recado responde ok:true, di al cliente que el restaurante le llamará para confirmarla; si no, NO lo prometas: pide disculpas y que vuelva a llamar más tarde.'

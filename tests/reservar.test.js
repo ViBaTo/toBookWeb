@@ -8,15 +8,15 @@
 // recado):
 //   fn({ rawBody: string, headers: {minúsculas}, deps }) -> Promise<{ status, body }>
 //   deps = {
-//     db:     { obtenerLocalPorAgente, ocupacion, reservar, cancelar }   (servidor/lib/db.js)
+//     db:     { obtenerLocalPorNumero, ocupacion, reservar, cancelar }   (servidor/lib/db.js)
 //     avisar: (local, reserva, tipo) -> Promise<{sms, correo}>          (servidor/lib/aviso.js)
 //     env:    { RETELL_API_KEY }
 //     ahora:  () => Date      (SOLO para la lógica de negocio: la firma usa el reloj real)
 //   }
 //   body es un objeto plano (index.js lo serializa a JSON).
 //
-// Orden de comprobaciones: firma (401) -> JSON (400) -> local por call.agent_id.
-// agent_id sin local activo (o local sin destino de aviso) = FALLO del sistema: 200 ok:false
+// Orden de comprobaciones: firma (401) -> JSON (400) -> local por el número marcado (call.to_number;
+// pieza 1, tarea 4: antes era call.agent_id). Número sin local activo (o local sin destino de aviso) = FALLO del sistema: 200 ok:false
 // motivo 'error' y el pedido sale como aviso a LOCALES_RESPALDO / guardia «*» (nunca reserva).
 // Los resultados de negocio (también ok:false y motivo 'error') salen con status 200,
 // para que el agente lea `mensaje_para_agente` en vez de un error HTTP genérico.
@@ -24,7 +24,7 @@
 // Regla que no se negocia: si algo falla o tarda (base, red, respuesta rara), NUNCA ok:true.
 // Sale ok:false, motivo:'error' y un aviso 'sin_confirmar' al restaurante (una vez por call_id).
 //
-// db.js exporta crearDb({ url, clave, fetch, timeoutMs }) -> { obtenerLocalPorAgente,
+// db.js exporta crearDb({ url, clave, fetch, timeoutMs }) -> { obtenerLocalPorNumero,
 //   ocupacion, reservar, cancelar }. Cabecera `apikey: <clave>` (claves nuevas sb_secret_…).
 //   reservar(params): params = { local_id, fecha, hora, comensales, nombre, telefono,
 //     notas, call_id, aforo, desde, hasta } -> rpc tobook_reservar con p_local, p_fecha, …
@@ -34,7 +34,7 @@
 //   Cualquier fallo (red, HTTP no 2xx, timeout) -> la promesa se rechaza.
 //
 // retell.js exporta verificarRetell(rawBody, headers, apiKey) -> boolean (o Promise<boolean>)
-//   y extraerLlamada(payload) -> { agent_id, call_id, from_number, args }.
+//   y extraerLlamada(payload) -> { agent_id, call_id, call_type, from_number, to_number, metadata, variables, args }.
 // ─────────────────────────────────────────────────────────────────────────────────
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -74,6 +74,9 @@ const DEMO = Object.freeze({
   activo: true,
 })
 
+// Número marcado de La Demo (tobook_numeros): de él sale el local desde la pieza 1.
+const NUMERO_LOCAL = '+34960000000'
+
 let contador = 0
 const nuevoCallId = () => `call_${Date.now()}_${++contador}`
 
@@ -91,7 +94,7 @@ function cuerpo(args, call = {}) {
       call_id: nuevoCallId(),
       agent_id: 'agent_demo',
       from_number: '+34611223344',
-      to_number: '+34960000000',
+      to_number: NUMERO_LOCAL,
       ...call,
     },
   })
@@ -110,7 +113,7 @@ function crearDbFalsa({ local = DEMO, ocupacion = [] } = {}) {
   const reservas = []
   const db = {
     reservas,
-    obtenerLocalPorAgente: vi.fn(async (agentId) => (agentId === local.retell_agent_id ? local : null)),
+    obtenerLocalPorNumero: vi.fn(async (numero) => (numero === NUMERO_LOCAL ? local : null)),
     ocupacion: vi.fn(async () => ocupacion),
     reservar: vi.fn(async (p) => {
       const previa = reservas.find((r) => r.call_id === p.call_id && r.estado === 'confirmada')
@@ -313,8 +316,8 @@ describe('reservar', () => {
     expect(deps.avisar).not.toHaveBeenCalled()
   })
 
-  it('agent_id desconocido -> ok:false error, no se guarda nada; sin respaldo no hay a quién avisar', async () => {
-    const r = await reservar({ ...peticion(PIDE_OK, { agent_id: 'agent_que_no_existe' }), deps })
+  it('número sin local -> ok:false error, no se guarda nada; sin respaldo no hay a quién avisar', async () => {
+    const r = await reservar({ ...peticion(PIDE_OK, { to_number: '+34960000091' }), deps })
     expect(r.status).toBe(200)
     expect(r.body.ok).toBe(false)
     expect(r.body.motivo).toBe('error')
@@ -323,9 +326,9 @@ describe('reservar', () => {
     expect(deps.avisar.mock.calls.every((c) => !c[0].telefono_aviso && !c[0].email_aviso)).toBe(true)
   })
 
-  it('agent_id desconocido con guardia «*» -> aviso sin_confirmar a la guardia', async () => {
+  it('número sin local con guardia «*» -> aviso sin_confirmar a la guardia', async () => {
     deps.env = { ...deps.env, LOCALES_RESPALDO: JSON.stringify({ '*': { nombre: 'guardia', telefono_aviso: '+34600000001' } }) }
-    const r = await reservar({ ...peticion(PIDE_OK, { agent_id: 'agent_que_no_existe' }), deps })
+    const r = await reservar({ ...peticion(PIDE_OK, { to_number: '+34960000091' }), deps })
     expect(r.body.ok).toBe(false)
     expect(deps.db.reservar).not.toHaveBeenCalled()
     expect(tiposAviso(deps)).toEqual(['sin_confirmar'])
@@ -348,13 +351,13 @@ describe('reservar', () => {
     expect(deps.db.reservar).not.toHaveBeenCalled()
   })
 
-  it('el local sale del agent_id de la llamada, no de un agent_id metido en los args', async () => {
+  it('el local sale del número marcado de la llamada, no de un número o local metido en los args', async () => {
     const r = await reservar({
-      ...peticion({ ...PIDE_OK, agent_id: 'agent_demo' }, { agent_id: 'agent_otro' }),
+      ...peticion({ ...PIDE_OK, agent_id: 'agent_demo', to_number: NUMERO_LOCAL, local_id: 'local-demo' }, { to_number: '+34960000090' }),
       deps,
     })
     expect(r.body.ok).toBe(false)
-    expect(deps.db.obtenerLocalPorAgente).toHaveBeenCalledWith('agent_otro')
+    expect(deps.db.obtenerLocalPorNumero).toHaveBeenCalledWith('+34960000090')
     expect(deps.db.reservar).not.toHaveBeenCalled()
   })
 
@@ -362,7 +365,7 @@ describe('reservar', () => {
     const p = peticion(PIDE_OK)
     const r = await reservar({ rawBody: p.rawBody, headers: { 'x-retell-signature': firmar(p.rawBody, 'otra') }, deps })
     expect(r.status).toBe(401)
-    expect(deps.db.obtenerLocalPorAgente).not.toHaveBeenCalled()
+    expect(deps.db.obtenerLocalPorNumero).not.toHaveBeenCalled()
     expect(deps.db.reservar).not.toHaveBeenCalled()
   })
 
@@ -503,7 +506,7 @@ describe('reservar — si algo falla, nunca se confirma', () => {
   })
 
   it('error al buscar el local -> nunca ok:true', async () => {
-    deps.db.obtenerLocalPorAgente.mockRejectedValueOnce(new Error('base caída'))
+    deps.db.obtenerLocalPorNumero.mockRejectedValueOnce(new Error('base caída'))
     const r = await reservar({ ...peticion(PIDE_OK), deps })
     expect(r.body?.ok).not.toBe(true)
     expect(deps.db.reservar).not.toHaveBeenCalled()
@@ -592,11 +595,11 @@ describe('disponibilidad', () => {
     expect(deps.avisar).not.toHaveBeenCalled()
   })
 
-  it('firma inválida -> 401; agent_id desconocido -> cabe:false motivo error', async () => {
+  it('firma inválida -> 401; número sin local -> cabe:false motivo error', async () => {
     const p = peticion(PIDE)
     const sinFirma = await disponibilidad({ rawBody: p.rawBody, headers: {}, deps })
     expect(sinFirma.status).toBe(401)
-    const otro = await disponibilidad({ ...peticion(PIDE, { agent_id: 'agent_nadie' }), deps })
+    const otro = await disponibilidad({ ...peticion(PIDE, { to_number: '+34960000092' }), deps })
     expect(otro.status).toBe(200)
     expect(otro.body.cabe).toBe(false)
     expect(otro.body.motivo).toBe('error')
@@ -676,10 +679,10 @@ describe('cancelar', () => {
     expect(tiposAviso(deps)).not.toContain('cancelada')
   })
 
-  it('firma inválida -> 401; agent_id desconocido -> ok:false error', async () => {
+  it('firma inválida -> 401; número sin local -> ok:false error', async () => {
     const p = peticion({ telefono: '600112233', fecha_texto: 'el sábado' })
     expect((await cancelar({ rawBody: p.rawBody, headers: {}, deps })).status).toBe(401)
-    const otro = await cancelar({ ...peticion({ telefono: '600112233', fecha_texto: 'el sábado' }, { agent_id: 'x' }), deps })
+    const otro = await cancelar({ ...peticion({ telefono: '600112233', fecha_texto: 'el sábado' }, { to_number: '+34960000093' }), deps })
     expect(otro.status).toBe(200)
     expect(otro.body.ok).toBe(false)
     expect(otro.body.motivo).toBe('error')
@@ -768,7 +771,7 @@ describe('recado', () => {
   it('con la base caída sigue saliendo si el local ya se conoció antes en este proceso', async () => {
     // Es el camino de emergencia: se usa precisamente cuando la base falla.
     await recado({ ...peticion({ nombre: 'Ana', texto: 'primera' }), deps })
-    deps.db.obtenerLocalPorAgente.mockRejectedValue(new Error('base caída'))
+    deps.db.obtenerLocalPorNumero.mockRejectedValue(new Error('base caída'))
     const r = await recado({ ...peticion({ nombre: 'Ana', texto: 'segunda' }), deps })
     expect(r.body.ok).toBe(true)
     expect(deps.avisar).toHaveBeenCalledTimes(2)
@@ -781,16 +784,16 @@ describe('recado', () => {
     expect(deps.avisar).not.toHaveBeenCalled()
   })
 
-  it('agent_id desconocido y sin guardia -> 200 ok:false (no hay a quién avisar)', async () => {
+  it('número sin local y sin guardia -> 200 ok:false (no hay a quién avisar)', async () => {
     deps.avisar.mockImplementation(async (l) => ({ sms: Boolean(l.telefono_aviso), correo: Boolean(l.email_aviso) }))
-    const r = await recado({ ...peticion({ nombre: 'Ana', texto: 'hola' }, { agent_id: 'agent_nadie' }), deps })
+    const r = await recado({ ...peticion({ nombre: 'Ana', texto: 'hola' }, { to_number: '+34960000092' }), deps })
     expect(r.status).toBe(200)
     expect(r.body.ok).toBe(false)
   })
 
-  it('agent_id desconocido con guardia «*» -> el recado llega a la guardia', async () => {
+  it('número sin local con guardia «*» -> el recado llega a la guardia', async () => {
     deps.env = { ...deps.env, LOCALES_RESPALDO: JSON.stringify({ '*': { nombre: 'guardia', email_aviso: 'g@tobook.ai' } }) }
-    const r = await recado({ ...peticion({ nombre: 'Ana', texto: 'hola' }, { agent_id: 'agent_nadie' }), deps })
+    const r = await recado({ ...peticion({ nombre: 'Ana', texto: 'hola' }, { to_number: '+34960000092' }), deps })
     expect(r.body.ok).toBe(true)
     expect(deps.avisar.mock.calls[0][0].email_aviso).toBe('g@tobook.ai')
   })
@@ -824,26 +827,25 @@ describe('db.js (PostgREST con fetch)', () => {
     return k ? h[k] : undefined
   }
 
-  it('obtenerLocalPorAgente: GET a tobook_locales filtrando por retell_agent_id, con apikey', async () => {
-    const f = vi.fn(async () => respuesta([DEMO]))
-    const local = await crear(f).obtenerLocalPorAgente('agent_demo')
+  it('obtenerLocalPorNumero: GET a tobook_numeros filtrando por e164 (con el local incrustado), con apikey', async () => {
+    const f = vi.fn(async () => respuesta([{ local: DEMO }]))
+    const local = await crear(f).obtenerLocalPorNumero(NUMERO_LOCAL)
     expect(local).toMatchObject({ id: 'local-demo' })
     const [url, init] = f.mock.calls[0]
-    expect(String(url).startsWith(`${URL_BASE}/rest/v1/tobook_locales?`)).toBe(true)
-    expect(String(url)).toContain('retell_agent_id=eq.agent_demo')
+    expect(String(url).startsWith(`${URL_BASE}/rest/v1/tobook_numeros?`)).toBe(true)
+    expect(String(url)).toContain('e164=eq.%2B34960000000')
     expect(cabecera(init, 'apikey')).toBe(CLAVE_DB)
   })
 
-  it('obtenerLocalPorAgente: sin filas -> null', async () => {
+  it('obtenerLocalPorNumero: sin filas -> null', async () => {
     const f = vi.fn(async () => respuesta([]))
-    expect(await crear(f).obtenerLocalPorAgente('agent_x')).toBe(null)
+    expect(await crear(f).obtenerLocalPorNumero('+34960000099')).toBe(null)
   })
 
-  it('obtenerLocalPorAgente: el agent_id va codificado en la URL (no se puede inyectar un filtro)', async () => {
+  it('obtenerLocalPorNumero: no se puede inyectar un filtro (lo que no es un número no llega a la base)', async () => {
     const f = vi.fn(async () => respuesta([]))
-    await crear(f).obtenerLocalPorAgente('a&activo=eq.false')
-    const url = String(f.mock.calls[0][0])
-    expect(url).not.toContain('&activo=eq.false')
+    expect(await crear(f).obtenerLocalPorNumero('+34960000000&activo=eq.false')).toBe(null)
+    expect(f).not.toHaveBeenCalled()
   })
 
   it('reservar: POST rpc/tobook_reservar con los parámetros p_* exactos del SQL', async () => {
@@ -892,7 +894,7 @@ describe('db.js (PostgREST con fetch)', () => {
     const f400 = vi.fn(async () => respuesta({ code: '22023', message: 'datos' }, 400))
     await expect(crear(f400).cancelar('l', '2026-12-12', '600112233')).rejects.toThrow()
     const f401 = vi.fn(async () => respuesta({ message: 'Invalid API key' }, 401))
-    await expect(crear(f401).obtenerLocalPorAgente('agent_demo')).rejects.toThrow()
+    await expect(crear(f401).obtenerLocalPorNumero(NUMERO_LOCAL)).rejects.toThrow()
   })
 
   it('fallo de red -> la promesa se rechaza', async () => {
@@ -927,20 +929,20 @@ describe('db.js (PostgREST con fetch)', () => {
 
 describe('base caída y proceso recién arrancado: el aviso sale por LOCALES_RESPALDO', () => {
   const RESPALDO = JSON.stringify({
-    agent_resp_propio: { nombre: 'Casa Pepe', telefono_aviso: '+34600111222', email_aviso: 'pepe@casa.es' },
+    '+34960000094': { nombre: 'Casa Pepe', telefono_aviso: '+34600111222', email_aviso: 'pepe@casa.es' },
     '*': { nombre: 'tobook guardia', telefono_aviso: '+34600333444', email_aviso: 'guardia@tobook.ai' },
   })
 
   function depsBaseCaida() {
     const deps = crearDeps()
-    deps.db.obtenerLocalPorAgente.mockRejectedValue(new Error('base caída'))
+    deps.db.obtenerLocalPorNumero.mockRejectedValue(new Error('base caída'))
     deps.env = { ...deps.env, LOCALES_RESPALDO: RESPALDO }
     return deps
   }
 
   it('reservar: el sin_confirmar va al contacto del agente en LOCALES_RESPALDO, sin tocar reservas', async () => {
     const deps = depsBaseCaida()
-    const r = await reservar({ ...peticion(PIDE_OK, { agent_id: 'agent_resp_propio' }), deps })
+    const r = await reservar({ ...peticion(PIDE_OK, { to_number: '+34960000094' }), deps })
     expect(r.body.ok).toBe(false)
     expect(r.body.motivo).toBe('error')
     expect(tiposAviso(deps)).toEqual(['sin_confirmar'])
@@ -950,20 +952,20 @@ describe('base caída y proceso recién arrancado: el aviso sale por LOCALES_RES
     expect(deps.db.reservar).not.toHaveBeenCalled()
   })
 
-  it('recado: agente que no está en la lista -> contacto de guardia "*", con el agent_id en el nombre', async () => {
+  it('recado: número que no está en la lista -> contacto de guardia "*", con el número en el nombre', async () => {
     const deps = depsBaseCaida()
-    const r = await recado({ ...peticion({ nombre: 'Ana', texto: 'llamadme' }, { agent_id: 'agent_resp_otro' }), deps })
+    const r = await recado({ ...peticion({ nombre: 'Ana', texto: 'llamadme' }, { to_number: '+34960000095' }), deps })
     expect(r.body.ok).toBe(true)
     const [local] = deps.avisar.mock.calls[0]
     expect(local.telefono_aviso).toBe('+34600333444')
-    expect(local.nombre).toContain('agent_resp_otro')
+    expect(local.nombre).toContain('+34960000095')
   })
 
   it('LOCALES_RESPALDO mal escrito no rompe nada: nunca ok:true en reservar', async () => {
     const deps = crearDeps()
-    deps.db.obtenerLocalPorAgente.mockRejectedValue(new Error('base caída'))
+    deps.db.obtenerLocalPorNumero.mockRejectedValue(new Error('base caída'))
     deps.env = { ...deps.env, LOCALES_RESPALDO: '{esto no es json' }
-    const r = await reservar({ ...peticion(PIDE_OK, { agent_id: 'agent_resp_roto' }), deps })
+    const r = await reservar({ ...peticion(PIDE_OK, { to_number: '+34960000096' }), deps })
     expect(r.body.ok).toBe(false)
     expect(r.body.motivo).toBe('error')
   })

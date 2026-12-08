@@ -12,6 +12,8 @@ import { cambiar } from '../servidor/rutas/cambiar.js'
 import { recado } from '../servidor/rutas/recado.js'
 
 const CLAVE = 'key_arreglos_final2'
+// Número marcado del local (tobook_numeros): de él sale el local desde la pieza 1, tarea 4.
+const NUMERO_LOCAL = '+34960000000'
 const SABADO_11H = new Date('2026-12-12T10:00:00Z')
 const LOCAL = Object.freeze({
   id: 'local-arreglos',
@@ -36,7 +38,7 @@ function peticion(args, call = {}) {
   const rawBody = JSON.stringify({
     name: 'f',
     args,
-    call: { call_id: `call_arreglos_${Date.now()}_${++n}`, agent_id: LOCAL.retell_agent_id, from_number: '+34611223344', ...call },
+    call: { call_id: `call_arreglos_${Date.now()}_${++n}`, agent_id: LOCAL.retell_agent_id, call_type: 'phone_call', to_number: NUMERO_LOCAL, from_number: '+34611223344', ...call },
   })
   return { rawBody, headers: { 'x-retell-signature': firmar(rawBody) } }
 }
@@ -52,7 +54,7 @@ const avisarSoloGuardia = () =>
 
 function deps(db, extra = {}) {
   return {
-    db: { obtenerLocalPorAgente: vi.fn(async () => LOCAL), ocupacion: vi.fn(async () => []), ...db },
+    db: { obtenerLocalPorNumero: vi.fn(async () => LOCAL), ocupacion: vi.fn(async () => []), ...db },
     avisar: vi.fn(async () => ({ sms: true, correo: true })),
     env: { RETELL_API_KEY: CLAVE, LOCALES_RESPALDO: JSON.stringify({ '*': GUARDIA }) },
     ahora: () => new Date(SABADO_11H),
@@ -162,7 +164,7 @@ describe('avisos de emergencia: si al local no le llega, a la guardia «*»', ()
 
   it('si el «local» ya es la guardia (agente sin local), no se manda dos veces al mismo destino', async () => {
     const avisar = vi.fn(async () => ({ sms: false, correo: false }))
-    const d = deps({ obtenerLocalPorAgente: vi.fn(async () => null) }, { avisar })
+    const d = deps({ obtenerLocalPorNumero: vi.fn(async () => null) }, { avisar })
     const r = await reservar({ ...peticion({ fecha_texto: 'el sábado', hora: '21:00', comensales: 2, nombre: 'Ana' }), deps: d })
     expect(r.body).toMatchObject({ ok: false, motivo: 'error' })
     expect(avisar).toHaveBeenCalledTimes(1)

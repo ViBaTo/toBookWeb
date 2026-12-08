@@ -23,6 +23,8 @@ const GUION = readFileSync(new URL('../agente/guion-restaurante.md', import.meta
 const ALTA = readFileSync(new URL('../agente/alta-local.md', import.meta.url), 'utf8')
 
 const CLAVE = 'key_retell_final3_arreglos'
+// Número marcado del local (tobook_numeros): de él sale el local desde la pieza 1, tarea 4.
+const NUMERO_LOCAL = '+34960000000'
 const DEMO = Object.freeze({
   id: 'local-f3a',
   nombre: 'La Demo',
@@ -45,14 +47,14 @@ function peticion(args, call = {}) {
   const rawBody = JSON.stringify({
     name: 'f',
     args,
-    call: { call_id: `call_f3a_${Date.now()}_${++n}`, agent_id: DEMO.retell_agent_id, from_number: '+34611223344', ...call },
+    call: { call_id: `call_f3a_${Date.now()}_${++n}`, agent_id: DEMO.retell_agent_id, call_type: 'phone_call', to_number: NUMERO_LOCAL, from_number: '+34611223344', ...call },
   })
   return { rawBody, headers: { 'x-retell-signature': firmar(rawBody) } }
 }
 const A_LAS_1315 = new Date('2026-12-12T12:15:00Z') // sábado 12-dic, 13:15 Madrid
 function deps(db, extra = {}) {
   return {
-    db: { obtenerLocalPorAgente: vi.fn(async () => DEMO), ocupacion: vi.fn(async () => []), ...db },
+    db: { obtenerLocalPorNumero: vi.fn(async () => DEMO), ocupacion: vi.fn(async () => []), ...db },
     avisar: vi.fn(async () => ({ sms: true, correo: true })),
     env: { RETELL_API_KEY: CLAVE },
     ahora: () => new Date(A_LAS_1315),

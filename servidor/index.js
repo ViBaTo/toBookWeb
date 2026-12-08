@@ -1,7 +1,15 @@
 // Servidor del agente de reservas de tobook (Railway). Node 22 (fijado en package.json: Railpack reduce «>=20» a Node 20, sin soporte), sin dependencias.
 //
 //   POST /retell/disponibilidad | /retell/reservar | /retell/cancelar | /retell/cambiar | /retell/recado
+//   POST /retell/entrante  -> aviso de llamada entrante: la ficha del local del número marcado
+//   POST /retell/eventos   -> fin de llamada y análisis: guarda la llamada (tobook_llamadas); 204
+//   POST /panel/disponibilidad | /panel/reservar | /panel/cambiar | /panel/cancelar | /panel/no-presentado
+//        -> el panel del restaurante (rutas/panel.js); sesión de Supabase Auth (Authorization: Bearer)
+//   POST /interno/llamada-web -> abre una llamada web con el agente único para un local (rutas/llamada-web.js)
 //   GET  /salud  -> 200 {ok:true} (sin tocar la base; lo usa el healthcheck de Railway)
+//
+// CORS solo en las rutas del panel y solo para los orígenes de env.PANEL_ORIGENES (lista separada
+// por comas, p. ej. «https://app.tobook.ai»). Las rutas de Retell no llevan CORS nunca.
 //
 // crearServidor(deps) devuelve un http.Server SIN escuchar (para las pruebas). Solo al
 // ejecutarlo directamente (`node index.js`) escucha en process.env.PORT y 0.0.0.0.
@@ -14,12 +22,16 @@ import { reservar } from './rutas/reservar.js'
 import { cancelar } from './rutas/cancelar.js'
 import { cambiar } from './rutas/cambiar.js'
 import { recado } from './rutas/recado.js'
+import { entrante } from './rutas/entrante.js'
+import { eventos } from './rutas/eventos.js'
+import { panelDisponibilidad, panelReservar, panelCambiar, panelCancelar, panelNoPresentado } from './rutas/panel.js'
+import { llamadaWeb } from './rutas/llamada-web.js'
 import { crearDb } from './lib/db.js'
 import { avisar as avisarReal } from './lib/aviso.js'
 import { apurar, esperarPendientes, cuantosPendientes } from './lib/pendientes.js'
 import { tieneFirmaConForma } from './lib/retell.js'
 
-// Tope del cuerpo. Con args_at_root:false (obligatorio: el local sale de call.agent_id) Retell
+// Tope del cuerpo. Con args_at_root:false (obligatorio: el local sale de call.to_number o call.metadata) Retell
 // manda el objeto `call` entero, con el transcript hasta ese momento TRES veces (transcript,
 // transcript_object y transcript_with_tool_calls, estos dos con tiempos por palabra):
 // ~110 bytes por palabra hablada, ~18 KB por minuto. 64 KB se pasaba hacia los 3,5 minutos y
@@ -46,10 +58,53 @@ const RUTAS = {
   '/retell/cancelar': cancelar,
   '/retell/cambiar': cambiar,
   '/retell/recado': recado,
+  '/retell/entrante': entrante,
+  '/retell/eventos': eventos,
 }
+
+// Rutas del panel (y la interna de llamada web): otra puerta, otra autenticación (sesión de
+// Supabase Auth o cabecera interna) y cuerpos pequeños (JSON de un formulario).
+const RUTAS_PANEL = {
+  '/panel/disponibilidad': panelDisponibilidad,
+  '/panel/reservar': panelReservar,
+  '/panel/cambiar': panelCambiar,
+  '/panel/cancelar': panelCancelar,
+  '/panel/no-presentado': panelNoPresentado,
+  '/interno/llamada-web': llamadaWeb,
+}
+export const MAX_CUERPO_PANEL = 64 * 1024
+
+/** Cabeceras CORS para `origin` si está en env.PANEL_ORIGENES; si no, ninguna. */
+export function cabecerasCors(origin, env) {
+  if (typeof origin !== 'string' || origin === '') return {}
+  const permitidos = String(env?.PANEL_ORIGENES ?? '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+  if (!permitidos.includes(origin)) return {}
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    // X-Tobook-Interno NO: es de servidor a servidor y nunca debe salir de una página.
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Max-Age': '600',
+    Vary: 'Origin',
+  }
+}
+
+// ¿Trae alguna credencial del panel? Sin ninguna, 401 al momento (sin leer el cuerpo). La de
+// verdad se comprueba en la ruta (sesion.js / esInterno).
+const traeCredencial = (headers) =>
+  (typeof headers.authorization === 'string' && /^Bearer \S+$/i.test(headers.authorization.trim())) ||
+  (typeof headers['x-tobook-interno'] === 'string' && headers['x-tobook-interno'] !== '')
 
 function enviar(res, status, body, extra = {}) {
   if (res.headersSent) return
+  // 204: sin cuerpo ni Content-Length (HTTP no admite cuerpo en un 204).
+  if (status === 204) {
+    res.writeHead(204, { 'Cache-Control': 'no-store', ...extra })
+    return res.end()
+  }
   const texto = JSON.stringify(body)
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -63,17 +118,17 @@ function enviar(res, status, body, extra = {}) {
 // call_id solo con caracteres seguros (viene de fuera): para el registro.
 const callIdSeguro = (v) => (typeof v === 'string' ? v.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80) || null : null)
 
-function leerCuerpo(req) {
+function leerCuerpo(req, max = MAX_CUERPO) {
   return new Promise((resolve) => {
     const declarado = Number(req.headers['content-length'])
-    if (Number.isFinite(declarado) && declarado > MAX_CUERPO) return resolve({ demasiado: true })
+    if (Number.isFinite(declarado) && declarado > max) return resolve({ demasiado: true })
     const trozos = []
     let total = 0
     let fin = false
     req.on('data', (t) => {
       if (fin) return
       total += t.length
-      if (total > MAX_CUERPO) {
+      if (total > max) {
         fin = true
         trozos.length = 0
         return resolve({ demasiado: true })
@@ -163,6 +218,48 @@ export function crearServidor(deps) {
         return enviar(res, 200, { ok: true })
       }
 
+      if (Object.hasOwn(RUTAS_PANEL, ruta)) {
+        const manejadorPanel = RUTAS_PANEL[ruta]
+        ruta = rutaLog
+        const cors = cabecerasCors(req.headers.origin, deps?.env)
+        if (req.method === 'OPTIONS') {
+          req.resume()
+          return enviar(res, 204, null, cors)
+        }
+        if (req.method !== 'POST') {
+          req.resume()
+          return enviar(res, 405, { ok: false, error: 'metodo_no_permitido' }, { Allow: 'POST, OPTIONS', ...cors })
+        }
+        if (!traeCredencial(req.headers)) {
+          enviar(res, 401, { ok: false, error: 'no_autorizado' }, { Connection: 'close', ...cors })
+          descartarResto(req, MAX_DESCARTE_SIN_FIRMA)
+          return
+        }
+        const declaradoPanel = Number(req.headers['content-length'])
+        const leidoPanel =
+          Number.isFinite(declaradoPanel) && declaradoPanel > MAX_CUERPO_PANEL
+            ? { demasiado: true }
+            : await leerCuerpo(req, MAX_CUERPO_PANEL)
+        if (leidoPanel.demasiado) {
+          enviar(res, 413, { ok: false, error: 'cuerpo_demasiado_grande' }, { Connection: 'close', ...cors })
+          descartarResto(req, MAX_DESCARTE_SIN_FIRMA)
+          return
+        }
+        if (leidoPanel.roto) return enviar(res, 400, { ok: false, error: 'cuerpo_no_valido' }, cors)
+        let rp
+        try {
+          rp = await manejadorPanel({ rawBody: leidoPanel.cuerpo, headers: req.headers, deps })
+        } catch (e) {
+          console.error(JSON.stringify({ nivel: 'error', ruta, fase: 'servidor', error: e?.name || 'error' }))
+          return enviar(res, 500, { ok: false, motivo: 'error' }, cors)
+        }
+        callId = callIdSeguro(rp?.call_id)
+        if (!rp || !Number.isInteger(rp.status) || rp.body === undefined) {
+          return enviar(res, 500, { ok: false, motivo: 'error' }, cors)
+        }
+        return enviar(res, rp.status, rp.body, cors)
+      }
+
       const manejador = Object.hasOwn(RUTAS, ruta) ? RUTAS[ruta] : null
       ruta = rutaLog
       if (!manejador) {
@@ -247,6 +344,11 @@ if (ejecutadoDirectamente) {
   )
   if (avisosSinConfigurar.length) {
     console.error(JSON.stringify({ nivel: 'aviso', fase: 'arranque', avisos_sin_configurar: avisosSinConfigurar }))
+  }
+  // Panel y llamada web (pieza 1, tarea 6): sin estas, esas rutas no abren nada (401/503), el agente sigue igual.
+  const panelSinConfigurar = ['RETELL_AGENTE', 'RETELL_AGENTE_PRUEBAS', 'INTERNO_TOKEN', 'PANEL_ORIGENES'].filter((k) => !env[k])
+  if (panelSinConfigurar.length) {
+    console.error(JSON.stringify({ nivel: 'aviso', fase: 'arranque', panel_sin_configurar: panelSinConfigurar }))
   }
   // Sin LOCALES_RESPALDO, con la base caída y el proceso recién arrancado no hay a quién avisar.
   if (!env.LOCALES_RESPALDO) {

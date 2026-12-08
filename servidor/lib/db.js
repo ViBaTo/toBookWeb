@@ -1,7 +1,9 @@
 // Acceso a Supabase por PostgREST, con fetch nativo (sin SDK).
 //
 //   crearDb({ url, clave, fetch?, timeoutMs? })
-//     -> { obtenerLocalPorAgente, ocupacion, reservar, reservaDeLlamada, cancelar, cambiar }
+//     -> { obtenerLocalPorNumero, obtenerLocalPorId, ocupacion, reservar, reservaDeLlamada, cancelar, cambiar,
+//          guardarLlamada, apuntarAccion, guardarPendiente,
+//          usuarioDeToken, accesosDeUsuario, cancelarPorId, marcarNoPresentado }   (las 4 últimas: panel)
 //
 // - Clave secreta nueva (sb_secret_...) en la cabecera `apikey` (doc de Supabase: las claves
 //   nuevas van en `apikey`, no en Authorization). Entra como service_role.
@@ -26,13 +28,32 @@ export class ErrorBase extends Error {
 const COLUMNAS_LOCAL = [
   'id', 'nombre', 'retell_agent_id', 'telefono_aviso', 'email_aviso', 'turnos',
   'dias_cerrados', 'grupo_max', 'antelacion_min_minutos', 'activo',
+  'cuenta_id', 'nombre_hablado', 'estado', 'extras_lista', 'como_llegar', 'direccion',
 ].join(',')
+
+// Número marcado en E.164 (tobook_numeros solo admite '+34' y 9 cifras, ver supabase/tobook_pieza1.sql;
+// aquí se acepta cualquier E.164 y la base dirá que no existe). Lo demás no llega a la base.
+const E164 = /^\+[1-9][0-9]{6,14}$/
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+// Columnas de tobook_llamadas que escribe guardarLlamada (call_id aparte; `acciones` es de
+// apuntarAccion y `creado_en` de la base).
+const COLUMNAS_LLAMADA = [
+  'local_id', 'tipo', 'desde', 'a', 'inicio', 'fin', 'duracion_s', 'resumen', 'sentimiento', 'transcripcion', 'audio_url', 'motivo_fin',
+]
+// Las mismas listas que los check de supabase/tobook_pieza1.sql.
+export const ACCIONES = ['reserva', 'cambio', 'cancelacion', 'recado', 'sin_confirmar']
+const TIPOS_PENDIENTE = ['recado', 'sin_confirmar', 'whatsapp']
+const textoValido = (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null)
+const esLocal = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeoutMs = 4000 } = {}) {
   const base = typeof url === 'string' ? url.trim().replace(/\/+$/, '') : ''
 
+  // init.api: 'rest' (PostgREST, por defecto) o 'auth' (Supabase Auth). init.token: el access token
+  // de un usuario (Authorization: Bearer), solo para Auth; PostgREST entra siempre con la clave.
   async function pedir(ruta, init = {}) {
     if (!base || !clave || typeof fetchFn !== 'function') throw new ErrorBase('sin_configuracion')
+    const prefijo = init.api === 'auth' ? 'auth/v1' : 'rest/v1'
     const ctrl = new AbortController()
     let reloj
     const corte = new Promise((_, rechazar) => {
@@ -44,17 +65,29 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
     const trabajo = (async () => {
       let res
       try {
-        res = await fetchFn(`${base}/rest/v1/${ruta}`, {
-          ...init,
+        res = await fetchFn(`${base}/${prefijo}/${ruta}`, {
+          method: init.method,
+          ...(init.body !== undefined ? { body: init.body } : {}),
           headers: {
             apikey: clave,
+            ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}),
             Accept: 'application/json',
             ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+            ...(init.prefer ? { Prefer: init.prefer } : {}),
           },
           signal: ctrl.signal,
         })
       } catch (e) {
         throw new ErrorBase(e?.name === 'AbortError' || ctrl.signal.aborted ? 'timeout' : 'red')
+      }
+      // return=minimal: PostgREST contesta 201/204 sin cuerpo. Se lee (y se tira) igualmente.
+      if (init.sinCuerpo && res.ok) {
+        try {
+          await res.text()
+        } catch (e) {
+          if (ctrl.signal.aborted || e?.name === 'AbortError') throw new ErrorBase('timeout')
+        }
+        return null
       }
       let cuerpo
       try {
@@ -81,15 +114,35 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
   const rpc = (nombre, params) => pedir(`rpc/${nombre}`, { method: 'POST', body: JSON.stringify(params) })
 
   return {
-    /** Local cuyo retell_agent_id es exactamente agentId, o null. */
-    async obtenerLocalPorAgente(agentId) {
-      if (typeof agentId !== 'string' || agentId === '') return null
+    /**
+     * Local del número marcado (tobook_numeros.e164 -> tobook_locales), o null si el número no está
+     * o no tiene local. Una sola petición: el local va incrustado por la clave ajena local_id
+     * (embedding many-to-one de PostgREST, que lo devuelve como OBJETO y con alias `local:`;
+     * doc de PostgREST v14 «Resource Embedding», comprobada con Context7 el 7-dic-2026).
+     * El «+» va codificado (%2B): sin codificar, PostgREST lo leería como un espacio.
+     */
+    async obtenerLocalPorNumero(e164) {
+      const numero = typeof e164 === 'string' ? e164.trim() : ''
+      if (!E164.test(numero)) return null
       const filas = await pedir(
-        `tobook_locales?select=${COLUMNAS_LOCAL}&retell_agent_id=eq.${encodeURIComponent(agentId)}&limit=1`,
+        `tobook_numeros?select=local:tobook_locales(${COLUMNAS_LOCAL})&e164=eq.${encodeURIComponent(numero)}&limit=1`,
         { method: 'GET' }
       )
       if (!Array.isArray(filas)) throw new ErrorBase('respuesta_rara')
-      return filas[0] ?? null
+      const local = filas[0]?.local ?? null
+      if (local !== null && !esLocal(local)) throw new ErrorBase('respuesta_rara')
+      return local
+    },
+
+    /** Local con ese id (uuid), o null. Lo que no es un uuid no llega a la base. */
+    async obtenerLocalPorId(id) {
+      const v = typeof id === 'string' ? id.trim() : ''
+      if (!UUID.test(v)) return null
+      const filas = await pedir(`tobook_locales?select=${COLUMNAS_LOCAL}&id=eq.${encodeURIComponent(v)}&limit=1`, { method: 'GET' })
+      if (!Array.isArray(filas)) throw new ErrorBase('respuesta_rara')
+      const local = filas[0] ?? null
+      if (local !== null && !esLocal(local)) throw new ErrorBase('respuesta_rara')
+      return local
     },
 
     /** [{fecha, hora, comensales}] confirmados entre dos fechas (incluidas). */
@@ -99,7 +152,13 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
       return filas
     },
 
-    /** rpc tobook_reservar: comprueba aforo y guarda en una sola operación. Devuelve su jsonb tal cual. */
+    /**
+     * rpc tobook_reservar: comprueba aforo y guarda en una sola operación. Devuelve su jsonb tal cual.
+     * Las reservas del PANEL añaden origen ('personal'), creada_por (el usuario) y, si el personal
+     * se salta el aforo (diseño 4.11.1), forzar:true. Esos parámetros solo viajan si vienen: las
+     * llamadas del agente mandan los mismos 11 de siempre y valen los defectos de la base
+     * (supabase/tobook_pieza1_funciones.sql: origen 'agente', creada_por null, forzar false).
+     */
     async reservar(p = {}) {
       return rpc('tobook_reservar', {
         p_local: p.local_id,
@@ -113,6 +172,9 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
         p_aforo: p.aforo,
         p_desde: p.desde,
         p_hasta: p.hasta,
+        ...(p.origen !== undefined ? { p_origen: p.origen } : {}),
+        ...(p.creada_por !== undefined ? { p_creada_por: p.creada_por } : {}),
+        ...(p.forzar === true ? { p_forzar: true } : {}),
       })
     },
 
@@ -160,7 +222,7 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
         p_local: p.local_id,
         p_call_id: p.call_id ?? null,
         p_telefono: p.telefono ?? null,
-        p_fecha_original: p.fecha_original,
+        p_fecha_original: p.fecha_original ?? null, // null solo desde el panel (va por p_reserva_id)
         p_hora_original: p.hora_original ?? null,
         p_fecha: p.fecha,
         p_hora: p.hora,
@@ -175,7 +237,204 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
         // cambiar): la base solo actúa si la reserva ya es así. Si no, el parámetro no viaja y
         // vale su defecto (false).
         ...(p.solo_sin_cambios === true ? { p_solo_sin_cambios: true } : {}),
+        // Panel: la reserva que se cambia va por su id (no por llamada ni teléfono) y el personal
+        // puede saltarse el aforo. Solo viajan si vienen (el agente no los manda nunca).
+        ...(p.reserva_id !== undefined ? { p_reserva_id: p.reserva_id } : {}),
+        ...(p.forzar === true ? { p_forzar: true } : {}),
       })
+    },
+
+    // ─── llamadas y pendientes (pieza 1, tarea 5; tablas en supabase/tobook_pieza1.sql) ───────
+    //
+    // Doc de PostgREST v14 «Tables and Views → Upsert / On Conflict / Specifying Columns» y
+    // «Preferences → return», comprobada con Context7 el 7-dic-2026:
+    //   POST /tabla?on_conflict=<col> + Prefer: resolution=merge-duplicates  -> insert o update;
+    //   Prefer: resolution=ignore-duplicates                                 -> si ya existe, nada;
+    //   ?columns=a,b  -> solo esas claves del cuerpo se insertan (y por tanto se actualizan);
+    //   Prefer: return=minimal -> sin cuerpo; return=representation -> las filas afectadas.
+
+    /**
+     * Inserta o actualiza la llamada por call_id con SOLO los campos que traen valor (null,
+     * undefined y '' no viajan): un call_ended que llega después del call_analyzed no borra el
+     * resumen, y nada de aquí toca `acciones` (eso es de apuntarAccion).
+     */
+    async guardarLlamada(datos = {}) {
+      const call_id = textoValido(datos?.call_id)
+      if (!call_id) throw new ErrorBase('sin_call_id')
+      const fila = { call_id }
+      for (const col of COLUMNAS_LLAMADA) {
+        const v = datos[col]
+        if (v === null || v === undefined || v === '') continue
+        fila[col] = v
+      }
+      await pedir(`tobook_llamadas?on_conflict=call_id&columns=${Object.keys(fila).join(',')}`, {
+        method: 'POST',
+        body: JSON.stringify(fila),
+        prefer: 'resolution=merge-duplicates,return=minimal',
+        sinCuerpo: true,
+      })
+    },
+
+    /**
+     * Añade `accion` a las acciones de la llamada, sin repetirla; crea la fila si no existe.
+     * PostgREST no sabe «añadir a un array», así que:
+     *   1. inserta {call_id, local_id, acciones:[accion]} ignorando duplicados: si entra, hecho;
+     *   2. si ya existía, lee sus acciones; si ya está, hecho;
+     *   3. si no, PATCH condicionado a que las acciones sigan siendo las leídas (acciones=eq.{…}):
+     *      si otra acción entró entre medias, el PATCH no toca ninguna fila y se vuelve a leer
+     *      (hasta 3 veces). Así dos acciones a la vez no se pisan, sin función nueva en la base.
+     * El local solo se rellena si la fila aún no lo tiene.
+     */
+    async apuntarAccion(call_id, local_id, accion) {
+      const id = textoValido(call_id)
+      if (!id) throw new ErrorBase('sin_call_id')
+      if (!ACCIONES.includes(accion)) throw new ErrorBase('accion_no_valida')
+      const local = typeof local_id === 'string' && UUID.test(local_id.trim()) ? local_id.trim() : null
+      const filtro = `call_id=eq.${encodeURIComponent(id)}`
+
+      const insertadas = await pedir('tobook_llamadas?on_conflict=call_id&select=call_id', {
+        method: 'POST',
+        body: JSON.stringify({ call_id: id, local_id: local, acciones: [accion] }),
+        prefer: 'resolution=ignore-duplicates,return=representation',
+      })
+      if (!Array.isArray(insertadas)) throw new ErrorBase('respuesta_rara')
+      if (insertadas.length > 0) return
+
+      for (let intento = 0; intento < 3; intento++) {
+        const filas = await pedir(`tobook_llamadas?select=acciones,local_id&${filtro}&limit=1`, { method: 'GET' })
+        if (!Array.isArray(filas) || !esLocal(filas[0]) || !Array.isArray(filas[0].acciones)) throw new ErrorBase('respuesta_rara')
+        const antes = filas[0].acciones
+        if (antes.includes(accion)) return
+        const cambio = { acciones: [...antes, accion], ...(filas[0].local_id == null && local ? { local_id: local } : {}) }
+        const tocadas = await pedir(
+          `tobook_llamadas?${filtro}&acciones=eq.${encodeURIComponent(`{${antes.join(',')}}`)}&select=call_id`,
+          { method: 'PATCH', body: JSON.stringify(cambio), prefer: 'return=representation' }
+        )
+        if (!Array.isArray(tocadas)) throw new ErrorBase('respuesta_rara')
+        if (tocadas.length > 0) return
+      }
+      throw new ErrorBase('acciones_en_conflicto')
+    },
+
+    /** Un pendiente (recado o «sin confirmar») para el panel del local. */
+    async guardarPendiente(p = {}) {
+      const local = typeof p?.local_id === 'string' ? p.local_id.trim() : ''
+      if (!UUID.test(local)) throw new ErrorBase('sin_local')
+      if (!TIPOS_PENDIENTE.includes(p.tipo)) throw new ErrorBase('tipo_no_valido')
+      const texto = textoValido(p.texto)
+      if (!texto) throw new ErrorBase('sin_texto')
+      await pedir('tobook_pendientes', {
+        method: 'POST',
+        body: JSON.stringify({
+          local_id: local,
+          tipo: p.tipo,
+          nombre: textoValido(p.nombre),
+          telefono: textoValido(p.telefono),
+          texto,
+          call_id: textoValido(p.call_id),
+        }),
+        prefer: 'return=minimal',
+        sinCuerpo: true,
+      })
+    },
+
+    // ─── panel (pieza 1, tarea 6) ─────────────────────────────────────────────────────────
+
+    /**
+     * Usuario de un access token de Supabase Auth, o null si Auth no lo reconoce.
+     * Doc de Supabase Auth (GoTrue «GET /user», y «API keys»/«Authorization headers» de Supabase,
+     * comprobadas con Context7 el 7-dic-2026): GET {url}/auth/v1/user con
+     *   apikey: <clave del proyecto>  (la pasarela de Supabase la pide; las claves nuevas van aquí)
+     *   Authorization: Bearer <access token del usuario>  (lo único que mira Auth)
+     * -> 200 { id, email, … }. Token caducado, mal firmado, de otro proyecto o de un usuario
+     * borrado/bloqueado -> 4xx: null. 429, 5xx, red o tiempo: rechaza (no es «sin sesión»).
+     */
+    async usuarioDeToken(token) {
+      if (typeof token !== 'string' || token === '') return null
+      let u
+      try {
+        u = await pedir('user', { method: 'GET', api: 'auth', token })
+      } catch (e) {
+        const m = typeof e?.codigo === 'string' ? /^http_(\d{3})/.exec(e.codigo) : null
+        const status = m ? Number(m[1]) : 0
+        if (status >= 400 && status < 500 && status !== 429) return null
+        throw e
+      }
+      const id = typeof u?.id === 'string' && UUID.test(u.id) ? u.id : null
+      if (!id) throw new ErrorBase('respuesta_rara')
+      return { id }
+    },
+
+    /**
+     * [{ local_id, papel }] de un usuario: los de sus filas de tobook_miembros. Dueño -> todos los
+     * locales de esa cuenta; encargado -> su local. Misma regla que tobook_locales_de_usuario() en
+     * supabase/tobook_pieza1.sql (aquí con la clave del servidor, que no tiene auth.uid()).
+     */
+    async accesosDeUsuario(usuario_id) {
+      const u = typeof usuario_id === 'string' ? usuario_id.trim() : ''
+      if (!UUID.test(u)) return []
+      const miembros = await pedir(`tobook_miembros?select=papel,cuenta_id,local_id&usuario_id=eq.${encodeURIComponent(u)}`, { method: 'GET' })
+      if (!Array.isArray(miembros)) throw new ErrorBase('respuesta_rara')
+      const cuentasDueno = [...new Set(miembros.filter((m) => m?.papel === 'dueno' && UUID.test(String(m.cuenta_id))).map((m) => m.cuenta_id))]
+      const accesos = []
+      if (cuentasDueno.length) {
+        const locales = await pedir(`tobook_locales?select=id&cuenta_id=in.(${cuentasDueno.map(encodeURIComponent).join(',')})`, { method: 'GET' })
+        if (!Array.isArray(locales)) throw new ErrorBase('respuesta_rara')
+        for (const l of locales) if (typeof l?.id === 'string') accesos.push({ local_id: l.id, papel: 'dueno' })
+      }
+      for (const m of miembros) {
+        if (m?.papel === 'encargado' && typeof m.local_id === 'string') accesos.push({ local_id: m.local_id, papel: 'encargado' })
+      }
+      return accesos
+    },
+
+    /**
+     * Cancela UNA reserva confirmada por su id, SOLO si es de ese local (el filtro local_id va en la
+     * misma escritura: una reserva de otro local no se toca nunca). Un solo UPDATE en la base.
+     * -> { ok:true } | { ok:true, ya_estaba:true } (ya estaba cancelada) | { ok:false, motivo:'no_encontrada' }
+     *    | { ok:false, motivo:'cambiada' } (se cambió por otra reserva, que sigue confirmada)
+     * Doc de PostgREST v14 «Tables and Views → Update» y «Preferences → return=representation»
+     * (Context7, 7-dic-2026): PATCH /tabla?filtros con el cuerpo de columnas; con
+     * return=representation devuelve las filas tocadas (lista vacía si ninguna cumple los filtros).
+     */
+    async cancelarPorId(local_id, reserva_id) {
+      const local = typeof local_id === 'string' ? local_id.trim() : ''
+      const id = typeof reserva_id === 'string' ? reserva_id.trim() : ''
+      if (!UUID.test(local) || !UUID.test(id)) return { ok: false, motivo: 'no_encontrada' }
+      const filtro = `id=eq.${encodeURIComponent(id)}&local_id=eq.${encodeURIComponent(local)}`
+      const tocadas = await pedir(`tobook_reservas?${filtro}&estado=eq.confirmada&select=id`, {
+        method: 'PATCH',
+        body: JSON.stringify({ estado: 'cancelada', cancelada_en: new Date().toISOString() }),
+        prefer: 'return=representation',
+      })
+      if (!Array.isArray(tocadas)) throw new ErrorBase('respuesta_rara')
+      if (tocadas.length > 0) return { ok: true }
+      // ¿Ya estaba cancelada (doble pulsación)? Solo lectura, del mismo local.
+      const filas = await pedir(`tobook_reservas?${filtro}&select=estado&limit=1`, { method: 'GET' })
+      if (!Array.isArray(filas)) throw new ErrorBase('respuesta_rara')
+      if (filas[0]?.estado !== 'cancelada') return { ok: false, motivo: 'no_encontrada' }
+      // Cancelada porque se CAMBIÓ (tobook_cambiar anula la vieja y crea otra con sustituye_a = la
+      // vieja): la reserva sigue viva con otro id. Decir «ya estaba cancelada» sería confirmar una
+      // cancelación que no ha ocurrido (panel sin refrescar, o el agente cambiándola a la vez).
+      const nuevas = await pedir(
+        `tobook_reservas?sustituye_a=eq.${encodeURIComponent(id)}&local_id=eq.${encodeURIComponent(local)}&select=id&limit=1`,
+        { method: 'GET' }
+      )
+      if (!Array.isArray(nuevas)) throw new ErrorBase('respuesta_rara')
+      return nuevas.length > 0 ? { ok: false, motivo: 'cambiada' } : { ok: true, ya_estaba: true }
+    },
+
+    /** Marca (o desmarca) «no se presentó» en una reserva confirmada de ESE local. -> { ok } */
+    async marcarNoPresentado(local_id, reserva_id, valor) {
+      const local = typeof local_id === 'string' ? local_id.trim() : ''
+      const id = typeof reserva_id === 'string' ? reserva_id.trim() : ''
+      if (!UUID.test(local) || !UUID.test(id) || typeof valor !== 'boolean') return { ok: false, motivo: 'no_encontrada' }
+      const tocadas = await pedir(
+        `tobook_reservas?id=eq.${encodeURIComponent(id)}&local_id=eq.${encodeURIComponent(local)}&estado=eq.confirmada&select=id`,
+        { method: 'PATCH', body: JSON.stringify({ no_presentado: valor }), prefer: 'return=representation' }
+      )
+      if (!Array.isArray(tocadas)) throw new ErrorBase('respuesta_rara')
+      return tocadas.length > 0 ? { ok: true } : { ok: false, motivo: 'no_encontrada' }
     },
   }
 }

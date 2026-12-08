@@ -21,10 +21,11 @@ import { resolverFecha } from '../lib/fechas.js'
 import { leerTelefono, telefonoParaAviso } from '../lib/telefono.js'
 import {
   abrir, respuesta, evaluar, alternativasTrasLleno, avisosEnviados, avisarUnaVez, enviarConGuardia, avisarEnSegundoPlano, registrarFallo,
-  claveSinConfirmar, claveHuboSinConfirmar,
+  claveSinConfirmar, claveHuboSinConfirmar, apuntarAccionEnSegundoPlano, guardarPendienteEnSegundoPlano, textoSinConfirmar,
   fechaHablada, horaPedida, comensalesPedidos, textoPlano, mensajeNoCabe, horaHablada, aLaHora, diaRelativo, diaParaDecir,
-  MENSAJE_ERROR_RESERVA, MENSAJE_ERROR_SIN_AVISO,
+  MENSAJE_ERROR_RESERVA, MENSAJE_ERROR_SIN_AVISO, MENSAJE_SOLO_RECADOS,
 } from '../lib/comun.js'
+import { numeroDeLlamada } from '../lib/local.js'
 
 const RUTA = '/retell/reservar'
 
@@ -66,13 +67,22 @@ export async function reservar({ rawBody, headers, deps }) {
         // Si al local no le llega por ningún canal, a la guardia «*» (la reserva puede incluso
         // haber quedado guardada: dudosa).
         enviar: () =>
-          enviarConGuardia({ deps, local, datos, tipo: 'sin_confirmar', ruta: RUTA, call_id, fase: 'aviso_sin_confirmar', agent_id: llamada.agent_id }),
+          enviarConGuardia({ deps, local, datos, tipo: 'sin_confirmar', ruta: RUTA, call_id, fase: 'aviso_sin_confirmar', numero: numeroDeLlamada(llamada) }),
         ruta: RUTA,
         call_id,
         fase: 'aviso_sin_confirmar',
       })
       avisado = salio && tel.valido
       if (salio && call_id) avisosEnviados.set(claveHuboSinConfirmar(call_id), true)
+      // El restaurante tiene que llamarle: queda en la llamada y en sus pendientes (en segundo
+      // plano; misma clave que el aviso, así el recado sin_confirmar del agente no lo repite).
+      if (avisado) {
+        apuntarAccionEnSegundoPlano({ deps, ruta: RUTA, call_id, local, accion: 'sin_confirmar' })
+        guardarPendienteEnSegundoPlano({
+          deps, ruta: RUTA, call_id, local, tipo: 'sin_confirmar', nombre: pedido.nombre, telefono: tel.telefono,
+          texto: textoSinConfirmar(datos), clave: claveSinConfirmar(call_id, pedido),
+        })
+      }
     }
     return respuesta(
       200,
@@ -85,7 +95,9 @@ export async function reservar({ rawBody, headers, deps }) {
     )
   }
 
-  // abrir() ya registró el fallo (base caída, agente sin local, local sin destino de aviso).
+  // Local en impago, de baja o desactivado: no se reserva ni se mira el aforo; el agente toma recado.
+  if (entrada.soloRecados) return respuesta(200, { ok: false, motivo: 'error', mensaje_para_agente: MENSAJE_SOLO_RECADOS }, call_id)
+  // abrir() ya registró el fallo (base caída, número sin local, local sin destino de aviso).
   if (entrada.errorBase) return falloSistema(entrada.localConocido, 'buscar_local', entrada.errorBase)
   const { local } = entrada
 
@@ -181,8 +193,10 @@ export async function reservar({ rawBody, headers, deps }) {
       if (!avisosEnviados.has(claveNueva) && (!existente || huboSinConfirmar)) {
         avisosEnviados.set(claveNueva, true)
         // No retrasa la respuesta, pero si no sale se reintenta y acaba en la guardia (comun.js).
-        avisarEnSegundoPlano({ deps, local, reserva: { ...pedido, fecha, telefono }, tipo: 'nueva', ruta: RUTA, call_id })
+        avisarEnSegundoPlano({ deps, local, reserva: { ...pedido, fecha, telefono }, tipo: 'nueva', ruta: RUTA, call_id, numero: numeroDeLlamada(llamada) })
       }
+      // Queda en la llamada (tobook_llamadas.acciones). Repetirlo no duplica nada.
+      apuntarAccionEnSegundoPlano({ deps, ruta: RUTA, call_id, local, accion: 'reserva' })
       const fh = fechaHablada(fecha, ahora)
       return respuesta(
         200,

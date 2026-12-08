@@ -45,10 +45,12 @@ import { resolverFecha, sumarDias } from '../lib/fechas.js'
 import { leerTelefono, telefonoParaAviso } from '../lib/telefono.js'
 import { comprobarHueco, calcularAlternativas } from '../lib/aforo.js'
 import {
-  abrir, respuesta, avisosEnviados, avisarUnaVez, enviarConGuardia, avisarEnSegundoPlano, registrarFallo, alternativasTrasLleno, conHablada,
+  abrir, respuesta, avisosEnviados, avisarUnaVez, enviarConGuardia, avisarEnSegundoPlano, apuntarAccionEnSegundoPlano, registrarFallo,
+  alternativasTrasLleno, conHablada,
   fechaHablada, horaPedida, comensalesPedidos, textoPlano, mensajeNoCabe, telefonosDeLlamada, desdeDonde, listaAlternativas,
   horaHablada, aLaHora, diaRelativo, diaParaDecir, reservaParaAgente, leerReservas,
 } from '../lib/comun.js'
+import { numeroDeLlamada } from '../lib/local.js'
 
 const RUTA = '/retell/cambiar'
 const DIAS_ALTERNATIVAS = 7
@@ -106,7 +108,7 @@ export async function cambiar({ rawBody, headers, deps }) {
       enviar: () =>
         enviarConGuardia({
           deps, local, datos: { nombre, telefono, recado: texto }, tipo: 'recado',
-          ruta: RUTA, call_id, fase: `aviso_recado_${motivoClave}`, agent_id: llamada.agent_id,
+          ruta: RUTA, call_id, fase: `aviso_recado_${motivoClave}`, numero: numeroDeLlamada(llamada),
         }),
       ruta: RUTA,
       call_id,
@@ -300,6 +302,8 @@ export async function cambiar({ rawBody, headers, deps }) {
       else if (telNuevo) contacto = r.contacto_ya_estaba === true ? 'ya_estaba' : 'sin_guardar'
 
       if (nota === 'apuntada' || contacto === 'guardado') {
+        // La reserva cambió (nota o contacto): queda en la llamada. Repetirlo no duplica nada.
+        apuntarAccionEnSegundoPlano({ deps, ruta: RUTA, call_id, local, accion: 'cambio' })
         const notaAviso = nota === 'apuntada' ? nuevo.notas : null
         const ca = r.contacto_anterior && typeof r.contacto_anterior === 'object' ? r.contacto_anterior : null
         const contactoAnterior =
@@ -335,7 +339,7 @@ export async function cambiar({ rawBody, headers, deps }) {
           enviar: () =>
             enviarConGuardia({
               deps, local, datos: { nombre: nombreReserva, telefono: telefonoReserva, recado: texto }, tipo: 'recado',
-              ruta: RUTA, call_id, fase: 'aviso_recado_nota', agent_id: llamada.agent_id,
+              ruta: RUTA, call_id, fase: 'aviso_recado_nota', numero: numeroDeLlamada(llamada),
             }),
           ruta: RUTA,
           call_id,
@@ -364,6 +368,8 @@ export async function cambiar({ rawBody, headers, deps }) {
       })
     }
 
+    // Cambio hecho (no «ya era así»): queda en la llamada. Repetirlo no duplica nada.
+    if (r.sin_cambios !== true) apuntarAccionEnSegundoPlano({ deps, ruta: RUTA, call_id, local, accion: 'cambio' })
     const claveCambio = `cambio:${call_id ?? ''}:${r.reserva_id}`
     if (r.sin_cambios !== true && !avisosEnviados.has(claveCambio) && (!existente || huboFallo)) {
       avisosEnviados.set(claveCambio, true)

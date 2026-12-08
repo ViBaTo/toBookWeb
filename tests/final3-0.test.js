@@ -10,6 +10,8 @@ import { disponibilidad } from '../servidor/rutas/disponibilidad.js'
 import { cambiar } from '../servidor/rutas/cambiar.js'
 
 const CLAVE = 'key_retell_final3_0'
+// Número marcado del local (tobook_numeros): de él sale el local desde la pieza 1, tarea 4.
+const NUMERO_LOCAL = '+34960000000'
 const SABADO_11H = new Date('2026-12-12T10:00:00Z') // sábado 12-dic-2026, 11:00 Madrid
 
 const DEMO = Object.freeze({
@@ -36,7 +38,7 @@ function peticion(args, call = {}) {
   const rawBody = JSON.stringify({
     name: 'f',
     args,
-    call: { call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, from_number: '+34611223344', ...call },
+    call: { call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, call_type: 'phone_call', to_number: NUMERO_LOCAL, from_number: '+34611223344', ...call },
   })
   return { rawBody, headers: { 'x-retell-signature': firmar(rawBody) } }
 }
@@ -60,7 +62,7 @@ const prometeSinCondicion = (m) => /le llamará/.test(m) && !/(SOLO|Solo|solo) s
 describe('F3-0-1 · fallo del sistema y el aviso NO sale: no se promete la llamada antes de que recado salga', () => {
   it('reservar: base caída al guardar y aviso sin canal -> el mensaje condiciona la promesa a recado ok:true', async () => {
     const db = {
-      obtenerLocalPorAgente: vi.fn(async () => DEMO),
+      obtenerLocalPorNumero: vi.fn(async () => DEMO),
       ocupacion: vi.fn(async () => []),
       reservaDeLlamada: vi.fn(async () => null),
       reservar: vi.fn(async () => {
@@ -83,7 +85,7 @@ describe('F3-0-1 · fallo del sistema y el aviso NO sale: no se promete la llama
 
   it('disponibilidad: base caída -> tampoco promete la llamada sin condición', async () => {
     const db = {
-      obtenerLocalPorAgente: vi.fn(async () => DEMO),
+      obtenerLocalPorNumero: vi.fn(async () => DEMO),
       ocupacion: vi.fn(async () => {
         throw new Error('red')
       }),
@@ -100,7 +102,7 @@ describe('F3-0-2 · añadir una nota (alergia) a una reserva de dentro de menos 
     // Reserva de HOY a las 14:00 (hecha antes). Son las 13:15 en Madrid: el cliente llama para
     // decir que uno es celíaco. Guion paso 4 «AÑADIR UNA NOTA»: cambiar con la misma hora y personas.
     const db = {
-      obtenerLocalPorAgente: vi.fn(async () => DEMO),
+      obtenerLocalPorNumero: vi.fn(async () => DEMO),
       ocupacion: vi.fn(async () => [{ fecha: '2026-12-12', hora: '14:00', comensales: 4 }]),
       cambiar: vi.fn(async () => ({
         ok: true, reserva_id: 'r1', existente: true, sin_cambios: true, notas_actualizadas: true, notas: 'celíaco',

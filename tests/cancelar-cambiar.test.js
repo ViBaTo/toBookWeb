@@ -65,6 +65,8 @@ const cambiar =
   })
 
 const CLAVE = 'key_retell_cc'
+// Número marcado del local (tobook_numeros): de él sale el local desde la pieza 1, tarea 4.
+const NUMERO_LOCAL = '+34960000000'
 const SABADO_11H = new Date('2026-12-12T10:00:00Z') // sábado 12-dic-2026, 11:00 Madrid
 
 const DEMO = Object.freeze({
@@ -95,7 +97,7 @@ function peticion(args, call = {}) {
   const rawBody = JSON.stringify({
     name: 'f',
     args,
-    call: { call_type: 'phone_call', call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, from_number: MOVIL_CLIENTE, ...call },
+    call: { call_type: 'phone_call', call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, to_number: NUMERO_LOCAL, from_number: MOVIL_CLIENTE, ...call },
   })
   return { rawBody, headers: { 'x-retell-signature': firmar(rawBody) } }
 }
@@ -117,7 +119,8 @@ function crearBase({ local = DEMO } = {}) {
       reservas.push(fila)
       return fila
     },
-    obtenerLocalPorAgente: vi.fn(async (a) => (a === local.retell_agent_id ? local : null)),
+    obtenerLocalPorNumero: vi.fn(async (n) => (n === NUMERO_LOCAL ? local : null)),
+    obtenerLocalPorId: vi.fn(async (id) => (id === local.id ? local : null)),
     ocupacion: vi.fn(async () => {
       const m = new Map()
       for (const r of confirmadas()) m.set(`${r.fecha}|${r.hora}`, (m.get(`${r.fecha}|${r.hora}`) ?? 0) + r.comensales)
@@ -353,7 +356,7 @@ describe('cancelar · llamada web (sin from_number)', () => {
     db.sembrar({ fecha: '2026-12-19', hora: '21:00', comensales: 4, telefono: '622334455', call_id: 'antigua' })
     const d = deps(db)
     const r = await cancelar({
-      ...peticion({ fecha_texto: 'el sábado 19', telefono: '622334455', nombre: 'Ana' }, { call_type: 'web_call', from_number: undefined }),
+      ...peticion({ fecha_texto: 'el sábado 19', telefono: '622334455', nombre: 'Ana' }, { call_type: 'web_call', from_number: undefined, to_number: undefined, metadata: { local_id: DEMO.id } }),
       deps: d,
     })
     expect(r.body.ok).toBe(true)
@@ -369,7 +372,7 @@ describe('cancelar · llamada web (sin from_number)', () => {
   it('lo reservado en ESTA llamada web se cancela aunque no haya from_number ni teléfono dictado', async () => {
     const db = crearBase()
     const d = deps(db)
-    const call = { call_id: nuevoCallId(), call_type: 'web_call', from_number: undefined }
+    const call = { call_id: nuevoCallId(), call_type: 'web_call', from_number: undefined, to_number: undefined, metadata: { local_id: DEMO.id } }
     const rr = await reservar({
       ...peticion({ fecha_texto: 'el sábado', hora: '14:00', comensales: 4, nombre: 'Ana', telefono: '622334455' }, call),
       deps: d,
@@ -383,11 +386,11 @@ describe('cancelar · llamada web (sin from_number)', () => {
 })
 
 describe('cancelar · entrada', () => {
-  it('agent_id desconocido -> nunca cancela ni consulta reservas (ok:false error)', async () => {
+  it('número sin local -> nunca cancela ni consulta reservas (ok:false error)', async () => {
     const db = crearBase()
     db.sembrar({ fecha: '2026-12-19', hora: '21:00', comensales: 4, telefono: '622334455', call_id: 'antigua' })
     const d = deps(db)
-    const r = await cancelar({ ...peticion({ fecha_texto: 'el sábado 19' }, { agent_id: 'agent_no_existe' }), deps: d })
+    const r = await cancelar({ ...peticion({ fecha_texto: 'el sábado 19' }, { to_number: '+34960000091' }), deps: d })
     expect(r.body.ok).toBe(false)
     expect(r.body.motivo).toBe('error')
     expect(db.cancelar).not.toHaveBeenCalled()
@@ -400,7 +403,7 @@ describe('cancelar · entrada', () => {
     const p = peticion({ fecha_texto: 'el sábado 19' })
     const r = await cancelar({ rawBody: p.rawBody, headers: { 'x-retell-signature': 'v=1,d=00' }, deps: d })
     expect(r.status).toBe(401)
-    expect(db.obtenerLocalPorAgente).not.toHaveBeenCalled()
+    expect(db.obtenerLocalPorNumero).not.toHaveBeenCalled()
     expect(db.cancelar).not.toHaveBeenCalled()
   })
 })
@@ -668,13 +671,13 @@ describe('cambiar · fallo del sistema: NUNCA confirma', () => {
 })
 
 describe('cambiar · entrada', () => {
-  it('agent_id desconocido -> nunca cambia nada (ok:false error, sin tocar reservas)', async () => {
+  it('número sin local -> nunca cambia nada (ok:false error, sin tocar reservas)', async () => {
     const db = crearBase()
     db.sembrar({ fecha: '2026-12-12', hora: '14:00', comensales: 4, telefono: '622334455', call_id: 'antigua' })
     const d = deps(db)
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const r = await cambiar({
-      ...peticion({ fecha_original_texto: 'el sábado', fecha_texto: 'el sábado', hora: '21:00', comensales: 4 }, { agent_id: 'agent_no_existe' }),
+      ...peticion({ fecha_original_texto: 'el sábado', fecha_texto: 'el sábado', hora: '21:00', comensales: 4 }, { to_number: '+34960000091' }),
       deps: d,
     })
     expect(r.body.ok).toBe(false)
@@ -689,7 +692,7 @@ describe('cambiar · entrada', () => {
     const p = peticion({ fecha_original_texto: 'el sábado', fecha_texto: 'el sábado', hora: '21:00', comensales: 4 })
     const r = await cambiar({ rawBody: p.rawBody, headers: {}, deps: d })
     expect(r.status).toBe(401)
-    expect(db.obtenerLocalPorAgente).not.toHaveBeenCalled()
+    expect(db.obtenerLocalPorNumero).not.toHaveBeenCalled()
     expect(db.cambiar).not.toHaveBeenCalled()
   })
 

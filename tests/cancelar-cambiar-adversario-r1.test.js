@@ -11,6 +11,8 @@ import { cancelar } from '../servidor/rutas/cancelar.js'
 import { cambiar } from '../servidor/rutas/cambiar.js'
 
 const CLAVE = 'key_retell_adv_cc'
+// Número marcado del local (tobook_numeros): de él sale el local desde la pieza 1, tarea 4.
+const NUMERO_LOCAL = '+34960000000'
 const SABADO_11H = new Date('2026-12-12T10:00:00Z')
 
 const DEMO = Object.freeze({
@@ -38,7 +40,7 @@ function peticion(args, call = {}) {
   const rawBody = JSON.stringify({
     name: 'f',
     args,
-    call: { call_type: 'phone_call', call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, from_number: MOVIL_CLIENTE, ...call },
+    call: { call_type: 'phone_call', call_id: nuevoCallId(), agent_id: DEMO.retell_agent_id, to_number: NUMERO_LOCAL, from_number: MOVIL_CLIENTE, ...call },
   })
   return { rawBody, headers: { 'x-retell-signature': firmar(rawBody) } }
 }
@@ -57,7 +59,7 @@ function crearBase() {
       reservas.push(f)
       return f
     },
-    obtenerLocalPorAgente: vi.fn(async (a) => (a === DEMO.retell_agent_id ? DEMO : null)),
+    obtenerLocalPorNumero: vi.fn(async (n) => (n === NUMERO_LOCAL ? DEMO : null)),
     ocupacion: vi.fn(async () => conf().map((r) => ({ fecha: r.fecha, hora: `${r.hora}:00`, comensales: r.comensales }))),
     reservaDeLlamada: vi.fn(async (p) => {
       const pr = conf().find((r) => p.call_id && r.call_id === p.call_id)
