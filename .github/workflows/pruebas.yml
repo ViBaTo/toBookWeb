@@ -1,5 +1,9 @@
-# Batería de pruebas de tobook en los corredores propios de Google (gcp-runners-2, etiqueta gcp-tobook).
+# Batería de pruebas de tobook en los corredores propios de Google: proyecto GCP «tobook-vibato», VM tobook-runners-1, etiqueta gcp-tobook.
 # No usa los corredores de kliniKOS.
+#
+# Pruebas de la base (tests/pieza1-base.test.js): sin proyecto Supabase de pruebas (decisión de
+# Vicente, 8-dic: no se paga otro proyecto). En cada ejecución se levanta un Supabase local de usar
+# y tirar en el Docker propio del corredor, se le aplica el SQL del repo en orden y se borra al acabar.
 name: pruebas
 
 on:
@@ -11,10 +15,13 @@ concurrency:
   group: pruebas-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  SUPABASE_CLI: supabase@3.5.0
+
 jobs:
   vitest:
     runs-on: [self-hosted, gcp-tobook]
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,10 +29,39 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+
+      - name: Supabase local de usar y tirar
+        run: |
+          D="$RUNNER_TEMP/sb"
+          rm -rf "$D" && mkdir -p "$D"
+          npx -y "$SUPABASE_CLI" init --workdir "$D" --yes </dev/null
+          npx -y "$SUPABASE_CLI" start --workdir "$D" \
+            -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          npx -y "$SUPABASE_CLI" status --workdir "$D" -o env > "$D/estado.env"
+          # Solo los nombres, nunca los valores, al registro.
+          cut -d= -f1 "$D/estado.env"
+
+      - name: Aplicar el SQL del repo (fase 0 → pieza 1 → funciones de la pieza 1)
+        run: |
+          set -a; . "$RUNNER_TEMP/sb/estado.env"; set +a
+          for f in supabase/tobook_fase0.sql supabase/tobook_pieza1.sql supabase/tobook_pieza1_funciones.sql; do
+            echo "== $f"
+            docker run --rm -i --network host postgres:17-alpine \
+              psql "$DB_URL" -v ON_ERROR_STOP=1 -q < "$f"
+          done
+          # Que PostgREST vea las tablas y funciones nuevas.
+          docker run --rm -i --network host postgres:17-alpine \
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -q -c "notify pgrst, 'reload schema';"
+          sleep 2
+
       - name: npx vitest run
-        run: npx vitest run
-        env:
-          # Pruebas contra la base «tobook-pruebas» (tests/pieza1-base.test.js): se saltan si faltan.
-          SUPABASE_PRUEBAS_URL: ${{ secrets.SUPABASE_PRUEBAS_URL }}
-          SUPABASE_PRUEBAS_SECRET_KEY: ${{ secrets.SUPABASE_PRUEBAS_SECRET_KEY }}
-          SUPABASE_PRUEBAS_ANON_KEY: ${{ secrets.SUPABASE_PRUEBAS_ANON_KEY }}
+        run: |
+          set -a; . "$RUNNER_TEMP/sb/estado.env"; set +a
+          export SUPABASE_PRUEBAS_URL="$API_URL"
+          export SUPABASE_PRUEBAS_SECRET_KEY="${SECRET_KEY:-$SERVICE_ROLE_KEY}"
+          export SUPABASE_PRUEBAS_ANON_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}"
+          npx vitest run
+
+      - name: Parar el Supabase local
+        if: always()
+        run: npx -y "$SUPABASE_CLI" stop --workdir "$RUNNER_TEMP/sb" --no-backup || true
