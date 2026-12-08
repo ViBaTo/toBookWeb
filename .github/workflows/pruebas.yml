@@ -60,7 +60,8 @@ jobs:
           export SUPABASE_PRUEBAS_URL="$API_URL"
           export SUPABASE_PRUEBAS_SECRET_KEY="${SECRET_KEY:-$SERVICE_ROLE_KEY}"
           export SUPABASE_PRUEBAS_ANON_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}"
-          npx vitest run
+          # La máquina de tobook es pequeña (e2-standard-4): las pruebas exhaustivas de fechas pasan de 5 s.
+          npx vitest run --testTimeout=30000
 
       - name: Parar el Supabase local
         if: always()
