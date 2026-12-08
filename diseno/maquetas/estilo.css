@@ -10,12 +10,13 @@
   color-scheme: light;
 
   /* Color */
-  --bg: #F2F2F7;          /* fondo agrupado */
+  --bg: #FFFFFF;          /* fondo: blanco liso, sin tarjetas */
+  --bg-soft: #F5F5F3;     /* relleno suave puntual (segmentos, pulsado) */
   --surface: #FFFFFF;     /* grupos, tarjetas, hojas */
   --ink: #111113;         /* texto · 18,86:1 sobre surface, 16,90:1 sobre bg */
-  --ink-2: #636366;       /* texto secundario · 5,99:1 sobre surface, 5,37:1 sobre bg */
-  --line: #E5E5EA;        /* separadores */
-  --line-strong: #D1D1D6; /* borde del botón secundario */
+  --ink-2: #636366;       /* texto secundario · 5,99:1 sobre blanco, 5,52:1 sobre bg-soft */
+  --line: #E4E4E1;        /* separadores */
+  --line-strong: #CFCFCB; /* borde del botón secundario */
   --brand: #1F5BD8;       /* azul tobook · blanco encima 5,92:1 */
   --brand-soft: #EAF0FD;  /* fondo suave de marca · brand encima 5,18:1 */
   --on-brand: #FFFFFF;
@@ -38,29 +39,29 @@
   --gutter-web: var(--sp-5);   /* margen lateral de la web en móvil */
 
   /* Radios */
-  --r-tag: 6px;
-  --r-field: 10px;
-  --r-card: 14px;
-  --r-sheet: 22px;
-  --r-pill: 999px;
+  --r-tag: 3px;
+  --r-field: 6px;
+  --r-card: 6px;
+  --r-sheet: 12px;
+  --r-pill: 8px;    /* ya no hay cápsulas: botones y segmentos con esquina corta */
 
-  /* Sombras (solo barra de pestañas, hoja y botón redondo de añadir) */
-  --shadow-float: 0 8px 24px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+  /* Sombra: solo la hoja que sube */
+  --shadow-float: 0 -1px 0 var(--line), 0 8px 24px rgba(0,0,0,.06);
 
   /* Tipografía */
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
-  --fs-large: 34px;   --lh-large: 41px;   /* título de pantalla, 700, -0.4px */
-  --fs-section: 20px; --lh-section: 25px; /* título de sección, 600 */
-  --fs-body: 17px;    --lh-body: 22px;    /* texto */
-  --fs-sub: 15px;     --lh-sub: 20px;     /* texto secundario */
-  --fs-small: 13px;   --lh-small: 18px;   /* dato pequeño: el mínimo */
-  --fs-web-title: clamp(40px, 7vw, 64px);
+  --fs-large: 26px;   --lh-large: 32px;   /* título de pantalla, 700, -0.3px */
+  --fs-section: 15px; --lh-section: 20px; /* título de sección, 600 */
+  --fs-body: 15px;    --lh-body: 20px;    /* texto */
+  --fs-sub: 13px;     --lh-sub: 18px;     /* texto secundario */
+  --fs-small: 12px;   --lh-small: 16px;   /* dato pequeño: el mínimo */
+  --fs-web-title: clamp(32px, 5vw, 52px);
   --lh-web-title: 1.05;
 
   /* Medidas */
   --col-time: 56px;
   --tap: 44px;
-  --btn-h: 50px;
+  --btn-h: 44px;
   --app-max: 460px;
   --web-max: 1120px;
 }
@@ -127,14 +128,18 @@ body {
   font-size: var(--fs-large);
   line-height: var(--lh-large);
   font-weight: 700;
-  letter-spacing: -0.4px;
+  letter-spacing: -0.3px;
   margin: var(--sp-1) 0 var(--sp-4);
 }
+/* Título de sección: etiqueta pequeña en mayúsculas y gris, como las cabeceras de lista de iOS */
 .section-title {
-  font-size: var(--fs-section);
-  line-height: var(--lh-section);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
   font-weight: 600;
-  margin: var(--sp-6) 0 var(--sp-2);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  margin: var(--sp-6) 0 var(--sp-1);
 }
 .small {
   font-size: var(--fs-small);
@@ -183,14 +188,15 @@ body {
 }
 
 /* ---------- Lista agrupada ---------- */
+/* Sin tarjetas: la lista va de borde a borde, con una raya fina arriba y abajo */
 .group {
+  margin-inline: calc(-1 * var(--gutter));
   background: var(--surface);
-  border-radius: var(--r-card);
-  overflow: hidden;
+  border-block: 0.5px solid var(--line);
 }
 .group + .group { margin-top: var(--sp-5); }
 .group__footer {
-  padding: var(--sp-2) var(--sp-4) 0;
+  padding: var(--sp-2) 0 0;
   font-size: var(--fs-small);
   line-height: var(--lh-small);
   color: var(--ink-2);
@@ -264,17 +270,17 @@ body {
 /* ---------- Etiqueta de estado ---------- */
 .tag {
   display: inline-flex; align-items: center; gap: var(--sp-1);
-  padding: 2px var(--sp-2);
-  border-radius: var(--r-tag);
+  padding: 0;
   font-size: var(--fs-small); line-height: var(--lh-small);
   font-weight: 600;
   white-space: nowrap;
 }
 .tag .icon { width: 14px; height: 14px; stroke-width: 2; }
-.tag--ok     { color: var(--ok);     background: var(--ok-bg); }
-.tag--wait   { color: var(--wait);   background: var(--wait-bg); }
-.tag--bad    { color: var(--bad);    background: var(--bad-bg); }
-.tag--noshow { color: var(--noshow); background: var(--noshow-bg); }
+/* estado = icono + palabra en su color, sin fondo de pastilla */
+.tag--ok     { color: var(--ok); }
+.tag--wait   { color: var(--wait); }
+.tag--bad    { color: var(--bad); }
+.tag--noshow { color: var(--noshow); }
 
 /* ---------- Tarjeta de pendiente ---------- */
 .card-pend {
@@ -282,16 +288,14 @@ body {
   grid-template-columns: 40px 1fr auto;
   column-gap: var(--sp-3);
   align-items: start;
-  padding: var(--sp-4);
-  background: var(--surface);
-  border-radius: var(--r-card);
+  padding: var(--sp-4) 0;
+  border-bottom: 0.5px solid var(--line);
 }
-.card-pend + .card-pend { margin-top: var(--sp-3); }
 .card-pend__icon {
   display: grid; place-items: center;
   width: 40px; height: 40px;
   border-radius: 50%;
-  background: var(--bg);
+  background: var(--bg-soft);
   color: var(--ink);
 }
 .card-pend__title { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; }
@@ -332,25 +336,24 @@ body {
 }
 .field__input::placeholder { color: var(--ink-2); }
 .field__input:focus-visible { outline: none; }
-.field:focus-within { box-shadow: inset 0 0 0 3px var(--brand); border-radius: var(--r-field); }
+.field:focus-within { box-shadow: inset 0 0 0 2px var(--brand); }
 .field--stack { flex-direction: column; align-items: stretch; padding-block: var(--sp-3); }
 .field--stack .field__input { text-align: left; }
 
 /* ---------- Barra de pestañas inferior ---------- */
 .tabbar {
   position: fixed; z-index: 20;
-  left: 12px; right: 12px;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  left: 0; right: 0; bottom: 0;
   display: grid; grid-template-columns: repeat(5, 1fr); gap: 0;
-  padding: var(--sp-1);           /* sin hueco entre pestañas: «Llamadas» no roza su cápsula */
-  background: var(--surface);
-  border-radius: var(--r-pill);
-  box-shadow: var(--shadow-float);
+  padding: 0 0 env(safe-area-inset-bottom, 0px);   /* barra fija de borde a borde, como la de iOS */
+  background: rgba(255,255,255,.94);
+  -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px);
+  border-top: 0.5px solid var(--line-strong);
 }
 @media (min-width: 600px) {
   .tabbar {
     left: 50%; right: auto;
-    width: calc(var(--app-max) - 24px);
+    width: var(--app-max);
     transform: translateX(-50%);
   }
 }
@@ -358,17 +361,15 @@ body {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   min-height: 52px;
   padding: var(--sp-1) 0;
-  border-radius: var(--r-pill);
   color: var(--ink-2);
   font-size: var(--fs-small); line-height: var(--lh-small);
   font-weight: 500;
   white-space: nowrap;
 }
-.tabbar__item .icon { width: 24px; height: 24px; }
+.tabbar__item .icon { width: 22px; height: 22px; }
 .tabbar__item[aria-current="page"],
 .tabbar__item[aria-current="true"] {
   color: var(--brand);
-  background: var(--brand-soft);
   font-weight: 600;
 }
 .tabbar__badge { font-variant-numeric: tabular-nums; }
@@ -398,9 +399,8 @@ body {
 /* ---------- Reproductor de audio ---------- */
 .player {
   display: flex; align-items: center; gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-4);
-  background: var(--surface);
-  border-radius: var(--r-card);
+  padding: var(--sp-3) 0;
+  border-block: 0.5px solid var(--line);
 }
 .player__play {
   display: grid; place-items: center; flex: none;
@@ -444,11 +444,9 @@ body {
 .sheet::before {
   content: ""; display: block;
   width: 36px; height: 5px; margin: 0 auto var(--sp-3);
-  border-radius: var(--r-pill);
+  border-radius: 3px;
   background: var(--line-strong);
 }
-.sheet .group { background: var(--bg); }
-.sheet .field { background: var(--bg); }
 .sheet__footer { position: sticky; bottom: 0; padding-top: var(--sp-3); background: var(--surface); }
 @media (min-width: 600px) {
   .sheet { left: 50%; right: auto; width: var(--app-max); transform: translateX(-50%); }

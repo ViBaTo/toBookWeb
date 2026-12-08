@@ -10,6 +10,14 @@
 
 **Dónde vive:** las variables y las piezas están en `diseno/maquetas/estilo.css`. Ese fichero manda. La app (`src/`) no lo usa todavía.
 
+> **Ronda 2 (8 de diciembre de 2026), por petición de Vicente:** «que no suene a IA, la letra más pequeña, no me gustan los bordes redondeados ni las tarjetas». Cambios aplicados (las tablas de abajo cuentan la ronda 1; donde choquen, manda esto y `estilo.css`):
+> - **Letra más pequeña:** título de pantalla 26/32, texto 15/20, secundario 13/18, dato pequeño 12/16. Los títulos de sección pasan a etiqueta gris en mayúsculas de 12 px; los turnos («Comida», «Cena») van a 15 px seminegrita.
+> - **Sin tarjetas:** fondo blanco liso. Las listas van de borde a borde, separadas por rayas finas, como Ajustes o Mail del iPhone. Nada de bloques blancos sobre fondo gris.
+> - **Esquinas cortas:** botones y selectores con radio de 6 a 8 px; sin cápsulas. La etiqueta de estado ya no lleva fondo de color: icono y palabra en su color.
+> - **Barra de pestañas:** fija abajo, de borde a borde, con una raya fina encima (como la de iOS), no flotando.
+> - **Botón «+»:** suelto, sin círculo, como en Calendario.
+> - **Aviso de aforo:** sin caja; una raya ámbar a la izquierda.
+
 ---
 
 ## Tipografía

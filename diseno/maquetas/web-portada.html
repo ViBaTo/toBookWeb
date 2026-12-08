@@ -36,7 +36,7 @@
   .hero__visual { display: flex; justify-content: center; }
   /* Pantalla de 390 px como un iPhone real (410 con el marco): las filas caben igual que en hoy.html */
   .phone { width: min(100%, 410px); border: 10px solid var(--ink); border-radius: 50px; background: var(--ink); }
-  .phone__screen { position: relative; height: 640px; overflow: hidden; border-radius: 40px; background: var(--bg); container-type: inline-size; }
+  .phone__screen { position: relative; height: 640px; overflow: hidden; border-radius: 40px; background: var(--surface); container-type: inline-size; }
   .phone__status { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 44px; padding: 0 28px; font-size: var(--fs-small); line-height: var(--lh-small); font-weight: 600; font-variant-numeric: tabular-nums; }
   .phone__island { width: 96px; height: 28px; border-radius: var(--r-pill); background: var(--ink); }
   .phone__sys { display: flex; justify-content: flex-end; align-items: center; gap: var(--sp-1); }
@@ -63,10 +63,10 @@
   .how__title { margin-top: var(--sp-3); font-size: var(--fs-section); line-height: var(--lh-section); font-weight: 600; }
   .how__text { margin-top: var(--sp-2); font-size: var(--fs-body); line-height: 24px; color: var(--ink-2); max-width: 32ch; }
 
-  .price { padding: var(--sp-8) 0; background: var(--bg); }
+  .price { padding: var(--sp-8) 0; background: var(--bg-soft); }
   /* Un solo eje: título y tarjeta a la izquierda, como «Cómo funciona» */
-  .price-card { max-width: 400px; margin-top: var(--sp-7); padding: var(--sp-7) var(--sp-5); background: var(--surface); border-radius: var(--r-card); }
-  .price-card__amount { font-size: 64px; line-height: 1; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .price-card { max-width: 400px; margin-top: var(--sp-7); padding: var(--sp-6) 0 0; border-top: 1px solid var(--ink); }
+  .price-card__amount { font-size: 52px; line-height: 1; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
   .price-card__per { margin-top: var(--sp-3); }
   /* 16 px por lado: a 390 la frase entera cabe en una línea (310 px de hueco para ~270 de texto) */
   .price-card .btn--primary { margin-top: var(--sp-6); height: auto; min-height: var(--btn-h); padding: var(--sp-3) var(--sp-4); white-space: normal; }
@@ -82,7 +82,7 @@
   .w-foot a { display: inline-flex; align-items: center; min-height: var(--tap); }
 
   /* Referencias de la maqueta (fuera de la pantalla) */
-  .mq-refs { padding: var(--sp-4) 0 var(--sp-7); background: var(--bg); }
+  .mq-refs { padding: var(--sp-4) 0 var(--sp-7); background: var(--bg-soft); }
   .mq-refs a { text-decoration: underline; text-underline-offset: 2px; }
 
   /* A 390 el titular va a 40 px: tracking más suave para que las letras no se peguen */

@@ -21,7 +21,7 @@
   .mq a:hover { color: var(--ink); }
   .mq__switch { display: inline-flex; align-items: center; gap: var(--sp-2); }
   /* fondo --bg (no --line) para que la opción no marcada, en --ink-2, quede a 5,37:1 */
-  .mq__seg { display: inline-flex; flex-wrap: wrap; padding: 2px; border-radius: var(--r-pill); background: var(--bg); border: 0.5px solid var(--line-strong); }
+  .mq__seg { display: inline-flex; flex-wrap: wrap; padding: 2px; border-radius: var(--r-pill); background: var(--bg-soft); border: 0.5px solid var(--line-strong); }
   .mq__seg button {
     min-height: var(--tap); padding: 0 var(--sp-3);
     border-radius: var(--r-pill);
@@ -36,7 +36,7 @@
   }
   .mq-refs a { text-decoration: underline; text-underline-offset: 2px; }
 
-  /* --- Pantalla del alta: blanca, con tarjetas grises (como Beside) --- */
+  /* --- Pantalla del alta: blanca y plana, listas de borde a borde --- */
   .ask {
     display: flex; flex-direction: column;
     padding-bottom: 0;
@@ -50,7 +50,6 @@
       overflow: clip;
     }
   }
-  .ask .group, .ask .field { background: var(--bg); }
 
   .ask__top {
     display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
@@ -64,8 +63,8 @@
   .ask__count { font-size: var(--fs-sub); line-height: var(--lh-sub); color: var(--ink-2); }
 
   /* barra de avance fina: relleno en negro, el azul queda solo para «Siguiente» */
-  .ask__bar { height: 4px; margin-top: var(--sp-1); border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
-  .ask__bar span { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+  .ask__bar { height: 3px; margin-top: var(--sp-1); background: var(--line); overflow: hidden; }
+  .ask__bar span { display: block; height: 100%; background: var(--ink); }
 
   .ask__q { margin-top: var(--sp-7); }
   .ask__help { margin: 0 0 var(--sp-6); font-size: var(--fs-body); line-height: var(--lh-body); color: var(--ink-2); }
@@ -78,8 +77,8 @@
     flex: none;
     min-width: 112px; min-height: var(--tap);
     padding: 0 var(--sp-4);
-    border: 0; border-radius: var(--r-pill);
-    background: var(--surface); color: var(--ink);
+    border: 0; border-radius: var(--r-field);
+    background: var(--bg-soft); color: var(--ink);
     font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600;
     font-variant-numeric: tabular-nums;
     text-align: center; text-align-last: center;
@@ -99,7 +98,7 @@
     -webkit-appearance: none; appearance: none; margin: 0; flex: none;
     position: relative;
     width: 52px; height: 32px;
-    border-radius: var(--r-pill);
+    border-radius: 16px;
     background: var(--line-strong);
     cursor: pointer;
     transition: background-color .2s ease;
@@ -108,7 +107,7 @@
     content: ""; position: absolute; top: 2px; left: 2px;
     width: 28px; height: 28px; border-radius: 50%;
     background: var(--surface);
-    box-shadow: var(--shadow-float);
+    box-shadow: 0 1px 3px rgba(0,0,0,.2);
     transition: transform .2s ease;
   }
   .switch:checked { background: var(--ink); }
@@ -119,7 +118,7 @@
   .opt + .opt { border-top: 0.5px solid var(--line); }
   .opt:has(input:focus-visible) { box-shadow: inset 0 0 0 3px var(--brand); border-radius: var(--r-card); }
 
-  .ask__note { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); padding: 0 var(--sp-4); }
+  .ask__note { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
   .ask__note .icon { margin-top: 1px; }
   .ask__err { color: var(--bad); }
 

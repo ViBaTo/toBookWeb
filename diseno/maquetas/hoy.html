@@ -21,7 +21,7 @@
   }
   .mq a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--ink); }
   .mq fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; padding: 0; border: 0; }
-  .seg { display: inline-flex; flex-wrap: wrap; padding: 2px; border-radius: var(--r-pill); background: var(--line-strong); }
+  .seg { display: inline-flex; flex-wrap: wrap; padding: 2px; border-radius: var(--r-pill); background: var(--line); }
   .seg label {
     display: inline-flex; align-items: center; min-height: var(--tap);
     padding: 0 var(--sp-3); border-radius: var(--r-pill);
@@ -41,8 +41,8 @@
   body:has(#v-vacio:checked) .tabbar__badge,
   body:has(#v-vacio:checked) .tabbar__badge-sr { display: none; }
 
-  /* Hueco abajo para la barra de pestañas flotante (12 + 64) y respiro. */
-  .hoy .screen { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
+  /* Hueco abajo para la barra de pestañas fija (52) y respiro. */
+  .hoy .screen { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
   .hoy .title-row { margin-bottom: var(--sp-2); }
 
   /* Título de sección con número */
@@ -80,8 +80,8 @@
   }
   .pend__empty {
     display: flex; align-items: center; gap: var(--sp-3);
-    min-height: var(--tap); padding: var(--sp-3) var(--sp-4);
-    background: var(--surface); border-radius: var(--r-card);
+    min-height: var(--tap); padding: var(--sp-3) 0;
+    border-block: 0.5px solid var(--line);
     color: var(--ink-2);
   }
 
@@ -90,8 +90,8 @@
      para que el botón redondo nunca quede encima de texto. */
   .next {
     position: relative; display: block;
-    padding: var(--sp-4) var(--sp-4) var(--sp-5);
-    background: var(--surface); border-radius: var(--r-card);
+    padding: var(--sp-3) 0 var(--sp-4);
+    border-block: 0.5px solid var(--line);
   }
   .next__top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
   .next__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-3); }
@@ -102,7 +102,7 @@
     margin-top: var(--sp-1);
   }
   .next__time {
-    font-size: var(--fs-large); line-height: var(--lh-large); font-weight: 700; letter-spacing: -0.4px;
+    font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.3px;
     font-variant-numeric: tabular-nums;
   }
   .next__name {
@@ -117,8 +117,8 @@
   .occ__turn + .occ__turn { border-left: 0.5px solid var(--line); }
   .occ__head { display: flex; align-items: baseline; gap: var(--sp-2); white-space: nowrap; }
   .occ__value { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; font-variant-numeric: tabular-nums; }
-  .occ__bar { height: 4px; margin: var(--sp-2) 0 var(--sp-1); border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
-  .occ__bar span { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+  .occ__bar { height: 3px; margin: var(--sp-2) 0 var(--sp-1); background: var(--line); overflow: hidden; }
+  .occ__bar span { display: block; height: 100%; background: var(--ink); }
   .occ__turn.is-full .occ__bar span { background: var(--wait); }
   .occ__state { display: flex; align-items: center; gap: var(--sp-1); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .occ__turn.is-full .occ__state { color: var(--wait); font-weight: 600; }
@@ -136,7 +136,7 @@
     display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1);
     min-height: var(--tap); padding: 0 var(--sp-2);
     white-space: nowrap;
-    border-radius: var(--r-pill); border: 1px solid var(--line-strong);
+    border-radius: var(--r-field); border: 0.5px solid var(--line-strong);
     background: var(--surface);
     font-size: var(--fs-sub); line-height: var(--lh-sub); font-weight: 600;
   }
@@ -153,6 +153,8 @@
     background: var(--bg);
   }
   .turn__head h3 { font-size: var(--fs-section); line-height: var(--lh-section); font-weight: 600; }
+  .turn__head { border-bottom: 0.5px solid var(--line); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+  .turn .group { border-top: 0; }
   .turn__head .small { font-variant-numeric: tabular-nums; text-align: right; }
 
   /* Fila de reserva: aquí la etiqueta baja a la última línea, a la derecha,
@@ -165,7 +167,7 @@
   /* Día vacío */
   .empty { padding: var(--sp-7) var(--sp-4) var(--sp-6); text-align: center; }
   .empty > .icon { width: 40px; height: 40px; margin: 0 auto var(--sp-3); color: var(--ink-2); stroke-width: 1.5; }
-  .empty .section-title { margin: 0 0 var(--sp-2); }
+  .empty .section-title { margin: 0 0 var(--sp-2); font-size: 17px; line-height: 22px; letter-spacing: -0.2px; text-transform: none; color: var(--ink); }
   .empty .sub { max-width: 300px; margin: 0 auto var(--sp-5); }
 
   /* Botón de reserva nueva: «+» redondo junto al título, como en Calendario y Recordatorios de Apple.
@@ -176,11 +178,11 @@
     flex: none;
     display: grid; place-items: center;
     width: var(--tap); height: var(--tap);
-    border-radius: 50%;
-    background: var(--brand); color: var(--on-brand);
+    margin-right: calc(-1 * var(--sp-2));
+    color: var(--brand);   /* «+» suelto, sin círculo, como en Calendario */
   }
   .fab:active { opacity: .7; }
-  .fab .icon { width: 24px; height: 24px; stroke-width: 2; }
+  .fab .icon { width: 26px; height: 26px; stroke-width: 1.75; }
 
   /* Número de pendientes en la pestaña Llamadas */
   .tabbar__item { position: relative; }
@@ -196,7 +198,7 @@
   .toast {
     position: fixed; z-index: 25;
     left: 12px; right: 12px;
-    bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
     display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
     padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4);
     border-radius: var(--r-card);

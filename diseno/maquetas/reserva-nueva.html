@@ -93,13 +93,13 @@
   .blk__label { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 400; }
   .blk__value { font-size: var(--fs-body); line-height: var(--lh-body); color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
 
-  /* Botón de opción: UNA sola forma para personas, día y hora (rectángulo radio 10, 48 px de alto) */
+  /* Botón de opción: UNA sola forma para personas, día y hora (rectángulo radio 6, 48 px de alto) */
   .chip {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     width: 100%; min-height: calc(var(--tap) + var(--sp-1));
     padding: var(--sp-1) 0;
     border-radius: var(--r-field);
-    background: var(--surface);
+    background: var(--bg-soft);
     font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -112,7 +112,7 @@
   /* 1–9 y «10+» en dos filas de cinco: cada botón mide ≥ 44 px de ancho a 390 */
   .party { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sp-2); }
   .party-more { margin-top: var(--sp-2); }
-  .party-more .field { border-radius: var(--r-field); background: var(--surface); }
+  .party-more .field { border-radius: var(--r-field); background: var(--bg-soft); }
 
   .days { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
   .days .chip { flex-direction: row; gap: var(--sp-2); }
@@ -126,8 +126,8 @@
   /* Aviso de aforo EN LÍNEA, justo debajo de las horas: no tapa nada */
   .alert {
     display: grid; grid-template-columns: auto 1fr; column-gap: var(--sp-2); align-items: start;
-    margin-top: var(--sp-3); padding: var(--sp-3) var(--sp-4) var(--sp-1);
-    border-radius: var(--r-card); background: var(--wait-bg);
+    margin-top: var(--sp-3); padding: var(--sp-1) 0 0 var(--sp-3);
+    border-left: 2px solid var(--wait);   /* aviso sin caja: una raya de color a la izquierda */
   }
   .alert .icon { width: 20px; height: 20px; margin-top: 1px; color: var(--wait); }
   .alert__body { min-width: 0; }

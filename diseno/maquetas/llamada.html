@@ -31,12 +31,12 @@
      El chevron va después del estado, pequeño, sin columna propia */
   a.row-res { color: inherit; }
   .row-res__name, .row-res__meta { display: block; }
-  a.row-res:active { background: var(--bg); }
+  a.row-res:active { background: var(--bg-soft); }
   .row-foot__end { display: inline-flex; align-items: center; gap: var(--sp-1); margin-left: auto; }
   .row-foot__end .chev { width: 16px; height: 16px; color: var(--ink-2); }
 
   /* Más aire abajo: la barra de pestañas flotante no tapa la conversación ni las acciones */
-  .screen { padding-bottom: calc(128px + env(safe-area-inset-bottom, 0px)); }
+  .screen { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 
   /* Reproductor (los colores de la onda están en estilo.css) */
   .player__time { margin: 0; }
@@ -55,7 +55,7 @@
   .player__seek:focus-visible { outline-offset: 0; border-radius: var(--r-tag); }
   .player__seek .player__wave { width: 100%; }
   /* Avance: lo escuchado en negro, lo que falta en gris claro y una raya fina donde va */
-  .player__seek .player__wave rect { fill: #C7C7CC; }
+  .player__seek .player__wave rect { fill: var(--line-strong); }
   .player__seek .player__wave rect.is-played { fill: var(--ink); }
   .player__cursor {
     position: absolute; top: 50%; left: 0;
@@ -76,7 +76,7 @@
     border-radius: var(--r-field);
     text-align: left;
   }
-  .turn:active { background: var(--bg); }
+  .turn:active { background: var(--bg-soft); }
   .turn__who { display: block; margin-bottom: 2px; }
   .turn__text { display: block; }
   /* El turno que suena: solo fondo suave y «Agente · 0:00» en azul (sin barra de acento) */
