@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>tobook · Maquetas</title>
+<meta name="claude:search" content="Índice de maquetas móviles del panel de reservas tobook: pantalla de hoy, reserva nueva, ficha de llamada, alta y portada web. Cada tarjeta abre una pantalla dibujada.">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  /* Solo lo propio del índice. Todo lo demás sale de estilo.css. */
+  .idx { padding-bottom: calc(var(--sp-8) + env(safe-area-inset-bottom, 0px)); }
+
+  .idx__head { padding-top: calc(var(--sp-8) + env(safe-area-inset-top, 0px)); margin-bottom: var(--sp-6); }
+  .idx__title { margin: 0 0 var(--sp-2); font-size: 32px; line-height: 38px; letter-spacing: -0.4px; }
+  .idx__lead { font-size: var(--fs-body); line-height: var(--lh-body); color: var(--ink-2); }
+
+  /* Fila de lista agrupada que enlaza */
+  .link-row {
+    position: relative;
+    display: flex; align-items: center; gap: var(--sp-3);
+    min-height: var(--tap);
+    padding: var(--sp-3) var(--sp-4);
+    transition: background-color .15s ease;
+  }
+  .link-row:active { background: var(--line); }
+  @media (hover: hover) { .link-row:hover { background: #FAFAFC; } }
+  .link-row:focus-visible { outline-offset: -3px; border-radius: var(--r-card); }
+  .group li + li .link-row::before {
+    content: ""; position: absolute; top: 0; right: 0; left: var(--sp-4);
+    border-top: 0.5px solid var(--line);
+  }
+  .link-row__body { flex: 1; min-width: 0; }
+  .link-row__title { font-weight: 600; }
+  .link-row__hint { margin-top: 2px; }
+  .link-row__chev { width: 16px; height: 16px; color: var(--line-strong); stroke-width: 2.25; }
+
+  /* Qué decidir */
+  .decide { padding: var(--sp-3) var(--sp-4); }
+  .decide + .decide { border-top: 0.5px solid var(--line); margin-left: var(--sp-4); padding-left: 0; }
+  .decide__q { font-weight: 600; }
+
+  .idx__foot { margin-top: var(--sp-6); text-align: center; }
+</style>
+</head>
+<body>
+<main class="screen idx">
+
+  <header class="idx__head">
+    <h1 class="large-title idx__title">tobook</h1>
+    <p class="idx__lead">Cómo se va a ver. Ábrelo en el móvil.</p>
+  </header>
+
+  <h2 class="section-title">Pantallas</h2>
+  <ul class="group">
+    <li>
+      <a class="link-row" href="hoy.html">
+        <div class="link-row__body">
+          <p class="link-row__title">Hoy</p>
+          <p class="sub link-row__hint">Día normal, vacío y lleno. Mira si de un vistazo sabes qué viene ahora.</p>
+        </div>
+        <svg class="icon link-row__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
+      </a>
+    </li>
+    <li>
+      <a class="link-row" href="reserva-nueva.html">
+        <div class="link-row__body">
+          <p class="link-row__title">Reserva nueva</p>
+          <p class="sub link-row__hint">Con el aviso de aforo. Mira si se entiende sin leer dos veces.</p>
+        </div>
+        <svg class="icon link-row__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
+      </a>
+    </li>
+    <li>
+      <a class="link-row" href="llamada.html">
+        <div class="link-row__body">
+          <p class="link-row__title">Ficha de una llamada</p>
+          <p class="sub link-row__hint">Lo que pidió el cliente y qué hizo tobook. Mira si te fías sin escuchar el audio.</p>
+        </div>
+        <svg class="icon link-row__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
+      </a>
+    </li>
+    <li>
+      <a class="link-row" href="alta-pregunta.html">
+        <div class="link-row__body">
+          <p class="link-row__title">Alta</p>
+          <p class="sub link-row__hint">Una pregunta y el final. Mira si una sola pregunta por pantalla se hace corta.</p>
+        </div>
+        <svg class="icon link-row__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
+      </a>
+    </li>
+    <li>
+      <a class="link-row" href="web-portada.html">
+        <div class="link-row__body">
+          <p class="link-row__title">Web: portada</p>
+          <p class="sub link-row__hint">Lo primero que ve el dueño. Mira si en cinco segundos sabe qué es y qué hacer.</p>
+        </div>
+        <svg class="icon link-row__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
+      </a>
+    </li>
+  </ul>
+
+  <h2 class="section-title">Qué tienes que decidir</h2>
+  <div class="group">
+    <div class="decide">
+      <p class="decide__q">¿Te vale el estilo?</p>
+      <p class="sub">Los colores, la letra y los botones. Si algo no te gusta, dilo aunque sea solo una sensación.</p>
+    </div>
+    <div class="decide">
+      <p class="decide__q">¿Qué cambiarías de cada pantalla?</p>
+      <p class="sub">Una o dos cosas por pantalla bastan: lo que sobra, lo que falta o lo que no se entiende.</p>
+    </div>
+  </div>
+
+  <p class="small idx__foot">Datos de ejemplo inventados.</p>
+
+</main>
+</body>
+</html>
