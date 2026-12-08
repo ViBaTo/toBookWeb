@@ -65,14 +65,16 @@
 
 ### Tarea 1: Dónde se ensaya (base de pruebas y CI)
 
+> Hecho 8-dic: corredores en el proyecto GCP propio «tobook-vibato» (VM `tobook-runners-1`, pagado con los créditos de kliniKOS; kit en `~/Developer/vibato/tobook-runner`). Sin proyecto Supabase de pruebas: Supabase local de usar y tirar en cada CI. SQL de la tarea 2 y de la tarea 6 aplicado en «tobook» el 8-dic con OK de Vicente; funciones idénticas al fichero comprobadas por huella.
+
 **Archivos:** crear `.github/workflows/pruebas.yml`.
 
-- [ ] **Paso 1:** crear la rama `tobook/pieza-1` desde `tobook/fase-0`.
+- [x] **Paso 1:** crear la rama `tobook/pieza-1` desde `tobook/fase-0`.
 - [x] **Paso 2 (cambiado el 8-dic por Vicente: no se paga otro proyecto):** en vez de «tobook-pruebas», cada ejecución de la CI levanta un Supabase local de usar y tirar en el Docker del corredor y le aplica `tobook_fase0.sql`, `tobook_pieza1.sql` y `tobook_pieza1_funciones.sql`. Donde este plan dice «tobook-pruebas», léase ese Supabase local. ~~Texto original:~~ averiguar el coste mensual de un proyecto Supabase nuevo en la organización de «tobook» y decírselo a Vicente en una línea. Con su OK, crear el proyecto «tobook-pruebas» en la misma región y aplicar `supabase/tobook_fase0.sql`. Comprobar: 2 tablas y 7 funciones, igual que en «tobook».
-- [ ] **Paso 3:** mirar si el repo `ViBaTo/toBookWeb` tiene runners propios (`gh api repos/ViBaTo/toBookWeb/actions/runners`). Si no, registrar uno o dos runners para ESTE repo en las VM de Google (datos en la memoria `reference_gcp_creditos_25k_runners.md`), con etiqueta `gcp-tobook`. No se tocan los runners ni la configuración de kliniKOS.
-- [ ] **Paso 4:** `pruebas.yml`: en cada PR y en cada push a `tobook/**`, `runs-on: [self-hosted, gcp-tobook]`, Node 22, `npm ci`, `npx vitest run`. Las pruebas contra base real (las de `tests/pieza1-base.test.js`, tarea 2) leen `SUPABASE_PRUEBAS_URL` y `SUPABASE_PRUEBAS_SECRET_KEY` de los secretos del repo y se saltan si no existen.
-- [ ] **Paso 5:** subir, abrir el PR en borrador contra `tobook/fase-0` y ver la batería actual (25 ficheros) en verde en CI.
-- [ ] **Paso 6:** commit.
+- [x] **Paso 3:** mirar si el repo `ViBaTo/toBookWeb` tiene runners propios (`gh api repos/ViBaTo/toBookWeb/actions/runners`). Si no, registrar uno o dos runners para ESTE repo en las VM de Google (datos en la memoria `reference_gcp_creditos_25k_runners.md`), con etiqueta `gcp-tobook`. No se tocan los runners ni la configuración de kliniKOS.
+- [x] **Paso 4:** `pruebas.yml`: en cada PR y en cada push a `tobook/**`, `runs-on: [self-hosted, gcp-tobook]`, Node 22, `npm ci`, `npx vitest run`. Las pruebas contra base real (las de `tests/pieza1-base.test.js`, tarea 2) leen `SUPABASE_PRUEBAS_URL` y `SUPABASE_PRUEBAS_SECRET_KEY` de los secretos del repo y se saltan si no existen.
+- [x] **Paso 5:** subir, abrir el PR en borrador contra `tobook/fase-0` y ver la batería actual (25 ficheros) en verde en CI.
+- [x] **Paso 6:** commit.
 
 ### Tarea 2: Tablas nuevas y seguridad por filas
 
@@ -91,17 +93,17 @@
 - Políticas: `authenticated` puede **leer** de `tobook_locales`, `tobook_reservas`, `tobook_llamadas`, `tobook_pendientes` y `tobook_numeros` solo las filas cuyo local está en `tobook_locales_de_usuario()`; de `tobook_cuentas` y `tobook_miembros`, solo las suyas. `authenticated` **no escribe** en ninguna tabla (las escrituras van por el servidor). `anon` no ve nada.
 - Datos: una cuenta «Demo tobook» con los dos locales que hay; `nombre_hablado` de La Demo = «La Demo», del Pato = «el Pato Mareao»; `extras_lista` y `como_llegar` rellenos a partir de sus `extras` actuales.
 
-- [ ] **Paso 1: pruebas que fallan** en `tests/pieza1-base.test.js`, contra «tobook-pruebas», creando por la API de administración dos usuarios (A: dueño de la cuenta 1 con locales L1 y L2; B: encargado de L3 en la cuenta 2) y borrándolos al final:
+- [x] **Paso 1: pruebas que fallan** en `tests/pieza1-base.test.js`, contra «tobook-pruebas», creando por la API de administración dos usuarios (A: dueño de la cuenta 1 con locales L1 y L2; B: encargado de L3 en la cuenta 2) y borrándolos al final:
   - A lee L1 y L2 y no L3; B lee L3 y no L1;
   - A lee las reservas, llamadas y pendientes de L1 y ninguna de L3;
   - A intenta `insert`, `update` y `delete` en `tobook_reservas` con su token → rechazado en los tres;
   - sin token (clave pública) → cero filas en todas las tablas;
   - un `encargado` de L1 no lee L2 aunque sea de la misma cuenta.
-- [ ] **Paso 2:** ejecutarlas en CI y ver que fallan porque las tablas no existen.
-- [ ] **Paso 3:** escribir el SQL y aplicarlo en «tobook-pruebas».
-- [ ] **Paso 4:** ver las pruebas en verde.
-- [ ] **Paso 5:** enseñar a Vicente en cuatro líneas qué cambia en la base de verdad (solo se añade) y, con su OK, aplicarlo en «tobook». Comprobar que el código de cada función en la base coincide con el fichero y que `anon` y `authenticated` siguen sin poder ejecutar las funciones de reserva.
-- [ ] **Paso 6:** commit.
+- [x] **Paso 2:** ejecutarlas en CI y ver que fallan porque las tablas no existen.
+- [x] **Paso 3:** escribir el SQL y aplicarlo en «tobook-pruebas».
+- [x] **Paso 4:** ver las pruebas en verde.
+- [x] **Paso 5:** enseñar a Vicente en cuatro líneas qué cambia en la base de verdad (solo se añade) y, con su OK, aplicarlo en «tobook». Comprobar que el código de cada función en la base coincide con el fichero y que `anon` y `authenticated` siguen sin poder ejecutar las funciones de reserva.
+- [x] **Paso 6:** commit.
 
 ### Tarea 3: La ficha que oye el agente
 
@@ -116,7 +118,7 @@
 - `fichaDeLocal(local) -> { local_id, nombre_local, nombre_hablado, direccion, horario_hablado, extras, modo }`, todo cadenas. Con `local` nulo: `nombre_hablado` = «el restaurante», `modo` = `sin_local` y el resto vacío.
 - `SALUDO = 'Buenas, le atiende el asistente virtual de {{nombre_hablado}}. La llamada se graba. ¿En qué le ayudo?'`
 
-- [ ] **Paso 1: pruebas que fallan:**
+- [x] **Paso 1: pruebas que fallan:**
 
 ```js
 const demo = [
@@ -148,10 +150,10 @@ expect(fichaDeLocal({ id: 'x', nombre: 'El Pato Mareao', nombre_hablado: null, t
 ```
 
   Y una más: ningún valor de `fichaDeLocal` contiene `{` ni `}` aunque `como_llegar` o `nombre` los traigan (se quitan): una llave en un hueco se leería en voz alta.
-- [ ] **Paso 2:** `npx vitest run tests/pieza1-ficha.test.js` → falla porque el módulo no existe.
-- [ ] **Paso 3:** escribir `ficha.js`. Un turno es «comer» si empieza antes de las 17:00 y «cenar» si no. Las horas salen de `horaHablada`; si la primera y la última caen en la misma franja («de la tarde»), la franja se dice solo una vez, al final. Un solo día cerrado se dice «Los lunes cerramos.»; varios, «De domingo a jueves cerramos.» (los rangos pueden dar la vuelta a la semana). Días seguidos se dicen como rango («de martes a domingo»), dos días como «viernes y sábado», los siete como «todos los días». Frase de cada extra: `terraza` → «Tenemos terraza, pero no se puede garantizar mesa fuera.»; `tronas` → «Hay tronas.»; `accesible` → «El local es accesible.»; `wifi` → «Hay wifi gratis.»; `tarjeta`/`efectivo`/`bizum` → una sola frase «Se puede pagar con …»; `aparcamiento` → «Hay aparcamiento cerca.»
-- [ ] **Paso 4:** ver las pruebas en verde.
-- [ ] **Paso 5:** commit.
+- [x] **Paso 2:** `npx vitest run tests/pieza1-ficha.test.js` → falla porque el módulo no existe.
+- [x] **Paso 3:** escribir `ficha.js`. Un turno es «comer» si empieza antes de las 17:00 y «cenar» si no. Las horas salen de `horaHablada`; si la primera y la última caen en la misma franja («de la tarde»), la franja se dice solo una vez, al final. Un solo día cerrado se dice «Los lunes cerramos.»; varios, «De domingo a jueves cerramos.» (los rangos pueden dar la vuelta a la semana). Días seguidos se dicen como rango («de martes a domingo»), dos días como «viernes y sábado», los siete como «todos los días». Frase de cada extra: `terraza` → «Tenemos terraza, pero no se puede garantizar mesa fuera.»; `tronas` → «Hay tronas.»; `accesible` → «El local es accesible.»; `wifi` → «Hay wifi gratis.»; `tarjeta`/`efectivo`/`bizum` → una sola frase «Se puede pagar con …»; `aparcamiento` → «Hay aparcamiento cerca.»
+- [x] **Paso 4:** ver las pruebas en verde.
+- [x] **Paso 5:** commit.
 
 ### Tarea 4: El local sale del número marcado
 
@@ -170,7 +172,7 @@ expect(fichaDeLocal({ id: 'x', nombre: 'El Pato Mareao', nombre_hablado: null, t
 - `abrir()` de `comun.js` usa `localDeLlamada`. Un local con `modoDe(local) === 'solo_recados'` se trata como hoy un local con `activo=false` (no reserva; todo sale como «sin confirmar» o recado). La memoria de locales conocidos y `LOCALES_RESPALDO` pasan a indexarse por número (`+34…`); la guardia «*» no cambia.
 - Ruta `POST /retell/entrante`: firma válida → busca el local por `call_inbound.to_number` → responde `{ call_inbound: { dynamic_variables: fichaDeLocal(local), metadata: { local_id } } }`. Si la base falla o no hay local: 200 con `fichaDeLocal(null)` (nunca un error: la llamada tiene que entrar). Sin firma: 401.
 
-- [ ] **Paso 1: pruebas que fallan** en `tests/pieza1-local.test.js`, con `db` simulada:
+- [x] **Paso 1: pruebas que fallan** en `tests/pieza1-local.test.js`, con `db` simulada:
   - `phone_call` con `to_number` de L1 → L1, `via:'numero'`, aunque `metadata.local_id` diga L2;
   - `web_call` con `metadata.local_id` = L2 → L2;
   - `web_call` sin metadata y con `variables.local_id` = L2: con el `agent_id` de pruebas → L2; con cualquier otro `agent_id` → `null`;
@@ -180,10 +182,10 @@ expect(fichaDeLocal({ id: 'x', nombre: 'El Pato Mareao', nombre_hablado: null, t
   - `/retell/entrante` con la base caída → 200 y `modo:'sin_local'`;
   - `/retell/entrante` sin firma → 401;
   - `/retell/entrante` dos veces con el mismo `call_id` → misma respuesta, sin efectos.
-- [ ] **Paso 2:** ejecutar y ver que fallan.
-- [ ] **Paso 3:** escribir el código. En los 25 ficheros antiguos, donde la llamada simulada solo traía `agent_id`, añadir `call_type:'phone_call'` y un `to_number` que la `db` simulada reconozca.
-- [ ] **Paso 4:** `npx vitest run tests/pieza1-local.test.js` en verde; la batería entera, en CI, en verde.
-- [ ] **Paso 5:** commit.
+- [x] **Paso 2:** ejecutar y ver que fallan.
+- [x] **Paso 3:** escribir el código. En los 25 ficheros antiguos, donde la llamada simulada solo traía `agent_id`, añadir `call_type:'phone_call'` y un `to_number` que la `db` simulada reconozca.
+- [x] **Paso 4:** `npx vitest run tests/pieza1-local.test.js` en verde; la batería entera, en CI, en verde.
+- [x] **Paso 5:** commit.
 
 ### Tarea 5: Cada llamada queda guardada
 
@@ -195,7 +197,7 @@ expect(fichaDeLocal({ id: 'x', nombre: 'El Pato Mareao', nombre_hablado: null, t
 - Ruta `POST /retell/eventos`: firma válida; `call_ended` y `call_analyzed` → `guardarLlamada` con `tipo`, `desde`, `a`, `inicio`, `fin`, `duracion_s`, `motivo_fin`, `transcripcion` (`transcript_object`), `audio_url` (`recording_url`), y, si viene, `resumen` (`call_analysis.call_summary`) y `sentimiento`. El local se resuelve con `localDeLlamada`. Cualquier otro evento: 204 sin hacer nada. Responde 204 siempre que la firma sea válida, aunque guardar falle (se registra).
 - Las llamadas con `call_id` `playground` no se guardan.
 
-- [ ] **Paso 1: pruebas que fallan:**
+- [x] **Paso 1: pruebas que fallan:**
   - `reservar` con éxito → `apuntarAccion(call_id, L1, 'reserva')` una vez; si `apuntarAccion` rechaza, la respuesta a Retell es idéntica;
   - `recado` con éxito → una fila en pendientes con tipo, nombre, teléfono y texto;
   - `call_ended` y luego `call_analyzed` → una sola llamada, con duración y con resumen;
@@ -203,10 +205,10 @@ expect(fichaDeLocal({ id: 'x', nombre: 'El Pato Mareao', nombre_hablado: null, t
   - el mismo `call_ended` dos veces → una sola llamada;
   - evento sin firma → 401; evento desconocido → 204;
   - `call_id` `playground` → no se guarda nada.
-- [ ] **Paso 2:** ejecutar y ver que fallan.
-- [ ] **Paso 3:** escribir el código.
-- [ ] **Paso 4:** ver las pruebas en verde.
-- [ ] **Paso 5:** commit.
+- [x] **Paso 2:** ejecutar y ver que fallan.
+- [x] **Paso 3:** escribir el código.
+- [x] **Paso 4:** ver las pruebas en verde.
+- [x] **Paso 5:** commit.
 
 ### Tarea 6: La puerta del panel
 
@@ -227,7 +229,7 @@ expect(fichaDeLocal({ id: 'x', nombre: 'El Pato Mareao', nombre_hablado: null, t
 - Cabeceras CORS solo para los orígenes de `env.PANEL_ORIGENES` (lista separada por comas).
 - Si para guardar con `origen` y `creada_por` hacen falta parámetros nuevos en `tobook_reservar` y `tobook_cambiar`, se añaden **con valor por defecto**, para que las llamadas del agente no cambien.
 
-- [ ] **Paso 1: pruebas que fallan:**
+- [x] **Paso 1: pruebas que fallan:**
   - sin token → 401 en las seis rutas;
   - usuario de L1 pide `local_id` L2 → 403, y no se llama a la base de reservas;
   - `/panel/reservar` con 38 de 40 ocupados y 4 comensales: sin `forzar` → `ok:false, motivo:'sin_aforo'`; con `forzar:true` → `ok:true`;
@@ -237,10 +239,10 @@ expect(fichaDeLocal({ id: 'x', nombre: 'El Pato Mareao', nombre_hablado: null, t
   - una reserva hecha por `/panel/reservar` cuenta en la `disponibilidad` del agente (misma `ocupacion`);
   - `/interno/llamada-web` con el token interno correcto → llama a Retell con `metadata.local_id`; con token interno equivocado y sin usuario → 401;
   - petición desde un origen que no está en `PANEL_ORIGENES` → sin cabeceras CORS.
-- [ ] **Paso 2:** ejecutar y ver que fallan.
-- [ ] **Paso 3:** escribir el código.
-- [ ] **Paso 4:** ver las pruebas en verde; la batería entera, en CI.
-- [ ] **Paso 5:** commit.
+- [x] **Paso 2:** ejecutar y ver que fallan.
+- [x] **Paso 3:** escribir el código.
+- [x] **Paso 4:** ver las pruebas en verde; la batería entera, en CI.
+- [x] **Paso 5:** commit.
 
 ### Tarea 7: El agente único en Retell
 
