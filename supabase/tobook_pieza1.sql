@@ -370,16 +370,13 @@ revoke execute on function public.tobook_ocupacion(uuid, date, date) from public
 --     en «tobook-pruebas», donde la fase 0 no crea locales), no se hace nada.
 --     extras_lista y como_llegar se rellenan SOLO si siguen vacíos: relanzar el
 --     fichero no pisa lo que se cambie después desde el panel.
---     Mapeo explícito desde el texto libre de `extras` (lo que el agente decía):
+--     Mapeo explícito desde el texto libre de `extras`, leído en «tobook» el 8-dic-2026:
 --       * La Demo: «Tenemos terraza, pero no se puede garantizar mesa fuera. Hay
---         tronas. Parking público en la plaza de al lado.» (agente/guion-
---         restaurante.md) → terraza, tronas + como_llegar del parking.
---       * El Pato Mareao: datos del agente antiguo (agente/pruebas-demo.md, 7-dic):
---         terraza, wifi, pago con Bizum; parking en Blasco Ibáñez y autobuses 18
---         y 29 → terraza, wifi, bizum + como_llegar. (Su dirección, calle del
---         Serpis 36, ya va en `direccion`.)
---     ANTES de aplicarlo en «tobook» hay que mirar el `extras` real de los dos
---     (select nombre, extras from public.tobook_locales) por si difiere.
+--         tronas.» → terraza, tronas; sin «cómo llegar».
+--       * El Pato Mareao: «Terraza (sin garantizar mesa fuera). Accesible, wifi
+--         gratis. Efectivo, tarjeta o Bizum. Parking público a 200 m en Av. Blasco
+--         Ibáñez; autobuses 18 y 29.» → terraza, accesible, wifi, tarjeta,
+--         efectivo, bizum + como_llegar del parking y los autobuses.
 -- -----------------------------------------------------------------------------
 insert into public.tobook_cuentas (nombre)
 select 'Demo tobook'
@@ -402,15 +399,14 @@ update public.tobook_locales
    and nombre_hablado is null;
 
 update public.tobook_locales
-   set extras_lista = array['terraza', 'tronas']::text[],
-       como_llegar  = coalesce(como_llegar, 'Parking público en la plaza de al lado.')
+   set extras_lista = array['terraza', 'tronas']::text[]
  where nombre = 'La Demo'
    and extras_lista = '{}';
 
 update public.tobook_locales
-   set extras_lista = array['terraza', 'wifi', 'bizum']::text[],
+   set extras_lista = array['terraza', 'accesible', 'wifi', 'tarjeta', 'efectivo', 'bizum']::text[],
        como_llegar  = coalesce(como_llegar,
-                               'Hay parking en la avenida Blasco Ibáñez y pasan los autobuses 18 y 29.')
+                               'Hay parking público a 200 metros, en la avenida Blasco Ibáñez, y pasan los autobuses 18 y 29.')
  where lower(btrim(nombre)) = 'el pato mareao'
    and extras_lista = '{}';
 
