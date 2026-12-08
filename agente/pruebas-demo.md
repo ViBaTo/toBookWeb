@@ -64,3 +64,25 @@ Datos sacados del agente antiguo «el Pato Mareao» de Retell (mayo 2025): calle
 - Agente agent_8cca66db38cdcc24da2d681bd2 · LLM llm_3247bbbd44e99d1c5fa9450fc06e · local d6533783-738c-462f-9f05-d44fd81daeae.
 - Prueba «Pato 01 info + domingo comer» (test_case_197659219673): ✅. Da dirección y parking sin inventar; no reserva el domingo a mediodía y ofrece la cena; la reserva queda en la ficha del Pato. Primer intento: leyó el teléfono como cantidades («veintidós») y juntó su confirmación con el resumen → regla nueva en «Teléfonos» (cifra a cifra, turno aparte). Segundo intento ✅, y de paso resolvió bien un «ya tiene una reserva en esta llamada» cambiándola en un solo paso.
 - La Demo: el guion ya lleva la regla nueva, pero su LLM en Retell aún no (pendiente de sincronizar).
+
+## Pieza 1: las 15 pruebas con el agente único «tobook · pruebas» (8-dic)
+
+Agente `agent_0721ee197c27ea37e649c1b858`, LLM `llm_62f24488e4a1a376b9a2b0c24a1e`. Simulaciones de Retell (cliente simulado `gpt-4.1-mini`), una a una, con la ficha de La Demo en las variables (sacada con `fichaDeLocal` de su fila real en «tobook»); la 13 con la del Pato. Las definiciones se llaman «P1 01 …» a «P1 15b …» en Retell.
+
+**Bloqueo (no es del guion):** el servidor que hay ahora en Railway NO es el de la pieza 1. El despliegue activo (`8e91b39c`, 8-dic 18:22 UTC) salió de la rama `tobook/fase-0`, commit `499ffb7` (la fusión del PR #3 de la pieza 2), que no lleva el código de la pieza 1: busca el local por `retell_agent_id` (se ve en los registros de Supabase), así que con el agente único todas las funciones contestan «error» (`local_desconocido`). Mientras no se vuelva a desplegar la pieza 1, las pruebas que necesitan reservar, cancelar o pasar recados no se pueden dar por buenas. En todas, eso sí, el agente se portó bien ante el fallo: nunca confirmó nada y no prometió que llamarían.
+
+| Nº | Resultado 8-dic | Nota |
+|---|---|---|
+| 1 | ❌ bloqueada por el servidor | Saludo «asistente virtual de La Demo» y aviso de grabación; pide día, hora y personas de uno en uno. «disponibilidad» devolvió error (local no encontrado): no confirmó, intentó recado sin_confirmar (también error) y pidió que volviera a llamar. |
+| 2-3, 5-12 | ⏸️ sin hacer | Definidas en Retell; no se lanzan hasta que esté desplegada la pieza 1 (darían el mismo error que la 1 y la 4). |
+| 4 | ❌ bloqueada por el servidor | «disponibilidad» devolvió error en vez de «cerrado»: no reservó y se despidió. |
+| 13 | ❌ parcial | Con la ficha del Pato: saluda con el Pato y dice su horario (comidas de lunes a sábado, cenas todos los días). Fallos: el saludo dice «de el Pato Mareao» (ver abajo) y la reserva no se pudo probar (servidor). |
+| 14 | ❌ parcial | `solo_recados`: no llama a «disponibilidad» ni a «reservar», dice «Ahora mismo no puedo apuntarle la reserva; le paso el recado al restaurante» y llama a «recado» con día, hora y personas. Falla solo porque «recado» devuelve error (servidor); no prometió nada. |
+| 15a | ❌ | `sin_local`: 4 intentos. Al final dice «este número no está en servicio» y cuelga, pero antes llama a «disponibilidad» y a «recado». Ni con la regla arriba del todo del prompt ni con el aviso en la descripción de cada función lo cumple el modelo `tell-1`. Nunca dice llaves. Arreglo propuesto en el servidor (ver abajo). |
+| 15b | ✅ | Sin ninguna variable: atiende como «el restaurante», no dice llaves ni inventa dirección u horario; las funciones no encuentran local y no confirma ninguna reserva; recado con error → no promete llamada. |
+
+Cambios del guion hechos hoy (repo y LLM de pruebas a la vez): la sección «Modo de esta llamada» pasa al principio del prompt y más tajante; el paso 1 de «Cómo va una llamada» recuerda el `sin_local`; las cinco funciones llevan delante «Modo de esta llamada: {{modo}}. Si es sin_local (y en disponibilidad y reservar, o solo_recados), NO la uses nunca.».
+
+Pendiente fuera del guion:
+- **El saludo dice «de el Pato Mareao» y «de el restaurante».** `begin_message` es texto fijo con `{{nombre_hablado}}`, y el nombre hablado empieza por «el». Se arregla en el servidor (por ejemplo, una variable `nombre_tras_de` = «del Pato Mareao» / «de La Demo», o el saludo entero como variable) o quitando el artículo de `nombre_hablado`.
+- **`sin_local` no se cumple solo con el prompt.** Propuesta: que el aviso de llamada entrante, para un número sin local, mande `agent_override` con un saludo que ya sea «Perdone, este número no está en servicio.» (o que el saludo sea una variable de la ficha); las funciones ya no reservan sin local.
