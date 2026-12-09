@@ -12,8 +12,12 @@
 // variables del guion, y { local_id } como metadata (las funciones la ven en call.metadata).
 // No guarda nada ni avisa a nadie: repetirlo (reintentos de Retell) da la misma respuesta.
 // NUNCA un error con firma válida: la llamada tiene que entrar.
-//   - El número no es de ningún local (la base lo dice): ficha sin local (modo 'sin_local', nombre
-//     «el restaurante»): el agente se disculpa y cuelga (diseño 4.11.3).
+//   - El número no es de ningún local (la base lo dice): { call_inbound: { reject: true } } y nada
+//     más. Retell cuelga antes de que hable el agente (doc «Reject an inbound call», Context7, 9-dic-2026;
+//     con más campos, si alguno no valida, Retell ignora el reject). Antes se mandaba modo 'sin_local'
+//     y el guion decía «disculpa y cuelga», pero el agente seguía preguntando (prueba 15a, 8-dic).
+//   - El aviso no trae to_number (Retell dice que siempre viene): no se sabe de qué local es → como
+//     la base caída (abajo), se atiende; nunca se rechaza sin que la base lo confirme.
 //   - La base falla o tarda: NO se sabe de qué local es, que no es lo mismo. Ficha sin datos
 //     (fichaSinDatos: modo 'normal', «el restaurante», sin horario): el agente atiende y las
 //     funciones vuelven a buscar el local por el número (no dependen de esta respuesta); si tampoco
@@ -53,12 +57,12 @@ export async function entrante({ rawBody, headers, deps }) {
     const numero = texto(entrada.to_number)
     if (!numero) {
       registrarFallo(RUTA, call_id, 'sin_numero', { name: 'sin_to_number' })
-      return contestar(null, call_id)
+      return contestar(null, call_id, { sinDatos: true })
     }
     const local = await deps.db.obtenerLocalPorNumero(numero)
     if (!local || typeof local !== 'object') {
       registrarFallo(RUTA, call_id, 'buscar_local', { name: 'numero_sin_local' })
-      return contestar(null, call_id)
+      return respuesta(200, { call_inbound: { reject: true } }, call_id)
     }
     return contestar(local, call_id)
   } catch (e) {
