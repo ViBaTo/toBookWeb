@@ -340,10 +340,22 @@ describe('POST /retell/entrante: la ficha del local al entrar la llamada', () =>
     vi.restoreAllMocks()
   })
 
-  it('número sin local -> 200 con modo sin_local', async () => {
+  // 9-dic: un número que la base CONFIRMA que no es de ningún local se rechaza (Retell cuelga antes
+  // de que hable el agente). Con el guion, el agente seguía preguntando antes de colgar (prueba 15a).
+  // Doc de Retell «Inbound Call Webhook → Reject»: solo { call_inbound: { reject: true } }, sin más campos.
+  it('número sin local -> 200 con { call_inbound: { reject: true } } y nada más', async () => {
     const r = await entrante({ ...avisoEntrante({ to_number: NUM_NADIE }), deps: crearDeps() })
     expect(r.status).toBe(200)
-    expect(r.body.call_inbound.dynamic_variables.modo).toBe('sin_local')
+    expect(r.body).toEqual({ call_inbound: { reject: true } })
+  })
+
+  it('aviso sin to_number -> no se rechaza: atiende con la ficha sin datos (modo normal)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const r = await entrante({ ...avisoEntrante({ to_number: undefined }), deps: crearDeps() })
+    expect(r.status).toBe(200)
+    expect(r.body.call_inbound.reject).toBeUndefined()
+    expect(r.body.call_inbound.dynamic_variables.modo).toBe('normal')
+    vi.restoreAllMocks()
   })
 
   it('local en impago -> modo solo_recados', async () => {

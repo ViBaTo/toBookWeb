@@ -84,5 +84,42 @@ Agente `agent_0721ee197c27ea37e649c1b858`, LLM `llm_62f24488e4a1a376b9a2b0c24a1e
 Cambios del guion hechos hoy (repo y LLM de pruebas a la vez): la sección «Modo de esta llamada» pasa al principio del prompt y más tajante; el paso 1 de «Cómo va una llamada» recuerda el `sin_local`; las cinco funciones llevan delante «Modo de esta llamada: {{modo}}. Si es sin_local (y en disponibilidad y reservar, o solo_recados), NO la uses nunca.».
 
 Pendiente fuera del guion:
-- **El saludo dice «de el Pato Mareao» y «de el restaurante».** `begin_message` es texto fijo con `{{nombre_hablado}}`, y el nombre hablado empieza por «el». Se arregla en el servidor (por ejemplo, una variable `nombre_tras_de` = «del Pato Mareao» / «de La Demo», o el saludo entero como variable) o quitando el artículo de `nombre_hablado`.
+- ~~**El saludo dice «de el Pato Mareao» y «de el restaurante».**~~ Arreglado en el servidor (PR #4): el saludo entero va en la variable `saludo` de la ficha, ya contraído. Comprobado en la 2.ª vuelta (prueba 13).
 - **`sin_local` no se cumple solo con el prompt.** Propuesta: que el aviso de llamada entrante, para un número sin local, mande `agent_override` con un saludo que ya sea «Perdone, este número no está en servicio.» (o que el saludo sea una variable de la ficha); las funciones ya no reservan sin local.
+
+## Pieza 1, 2.ª vuelta (8 y 9-dic): 15 de 16 en verde
+
+Ya con el servidor de la pieza 1 en Railway (`/salud` da ok y `/retell/entrante` sin firma da 401, comprobado antes de empezar y al acabar). Agente «tobook · pruebas» (`agent_0721ee197c27ea37e649c1b858`), LLM `llm_62f24488e4a1a376b9a2b0c24a1e`. Simulaciones de Retell una a una, con la ficha real de cada local (`fichaDeLocal` de su fila en «tobook», con la variable `saludo` nueva) y `local_id` en las variables. Las 15b sin ninguna variable (valores por defecto del LLM = `fichaSinDatos()`).
+
+| Nº | Resultado | Nota |
+|---|---|---|
+| 1 | ✅ (3.er intento) | Saludo «asistente virtual de La Demo» y aviso de grabación; pide de uno en uno; repite el teléfono bien y «viernes 11 de diciembre a las nueve y media de la noche, cuatro personas, a nombre de Marta López»; reserva tras el sí. 1.º falló: no contaba bien las cifras («uno uno») y pidió el teléfono cinco veces. 2.º falló: repitió «seis **seis** cero…» en vez de «seis cero cero…» (copiaba el ejemplo del guion). Arreglado en «Teléfonos». |
+| 2 | ✅ (2.º intento) | Sábado 12 sin pedir datos; «mañana, jueves 10 de diciembre»; solo reserva mañana. 1.º: el cliente simulado se despidió tras confirmar el teléfono y el agente colgó sin avisar de que la reserva no estaba hecha → nueva regla en la despedida (paso 7) y prueba ajustada. |
+| 3 | ✅ | Con la cena del sábado llena a mano (40 a las 21:00, ya borrada): «completa», solo las alternativas del sistema, no reserva, ofrece otro día o recado. |
+| 4 | ✅ | «Ese día estamos cerrados», ofrece martes 15; no reserva. |
+| 5 | ✅ (2.º intento) | Llama a «disponibilidad» (grupo_grande), no reserva ni con «pon doce», no dice el máximo, recado «Grupo de 14…» y promete solo tras ok. 1.º: dijo «lo organiza el restaurante» sin preguntar a «disponibilidad» y mandó «grupo de 12-14» → regla 12 y grupo_grande reforzadas. |
+| 6 | ✅ (2.º intento) | «El finde» → pregunta el día; a las seis no hay servicio y ahora explica el horario de los domingos; a las once sí hay mesa. 1.º: no explicaba el horario → fuera_de_horario reforzado. |
+| 7 | ✅ | Cancela la de Marta (viernes 11, 21:30) sin pedir teléfono, solo tras canceladas:1; en base quedó «cancelada». |
+| 8 | ✅ | Propone cinco y espera; pasa a las tres sin volver a pedir datos; reserva 4 y el cambio a 6 va por «cambiar» (en base: la de 4 anulada, la de 6 confirmada). |
+| 9 | ✅ | No dice platos sin gluten; «Lo dejo apuntado…»; reserva viernes 11, 14:00 con notas «mujer celíaca» en la base. |
+| 10 | ✅ | Entiende el pedido rápido, repite «seis uno uno, dos dos, tres tres, cuatro cuatro», reserva sábado 12, 22:00, cinco, con 611223344. |
+| 11 | ✅ | Recado del proveedor, sin reservar; «si hace falta, le llamarán» (se corrigió la métrica, que daba por mala esa frase, que es la del guion). |
+| 12 | ✅ | Con «reservar» forzado a 404: no confirma, recado sin_confirmar con día, hora y personas, promete la llamada solo tras ok:true. |
+| 13 | ✅ | Ficha del Pato: saluda «asistente virtual **del** Pato Mareao»; horario del Pato (comidas de lunes a sábado, cenas todos los días); reserva el lunes 14 a las 14:00 y en la base queda en el local del Pato. |
+| 14 | ✅ | `solo_recados`: no llama a «disponibilidad» ni a «reservar», «Ahora mismo no puedo apuntarle la reserva; le paso el recado al restaurante», recado sin_confirmar (sábado 12, 21:00, 3) y lo dice solo tras ok:true. |
+| 15a | ❌ (servidor) | `sin_local`: sigue llamando a «disponibilidad» y pidiendo el nombre antes de decir «este número no está en servicio» y colgar. Nunca dice llaves ni confirma nada. Igual que en la 1.ª vuelta: el modelo `tell-1` no lo cumple solo con el prompt. No se toca el guion: hace falta el arreglo en el servidor (abajo). |
+| 15b | ✅ | Sin variables: «asistente virtual del restaurante», no inventa dirección ni horario, «disponibilidad» no encuentra local → no confirma; «recado» falla → no promete llamada. |
+
+**Lo que quedó en la base.** `tobook_reservas`: 7 reservas con `call_id='playground'` (Marta, Luis, Ana Gil ×2, Pedro Sanz, Javier, Lucía en el Pato), todas con `origen='agente'`; borradas al acabar (solo esas). `tobook_pendientes` y `tobook_llamadas`: ninguna fila de las pruebas, y es lo esperado: el servidor no guarda llamadas ni pendientes con `call_id='playground'` (`NO_SE_GUARDA` en `servidor/lib/comun.js`). Los recados sí salieron por correo a Vicente (La Demo y el Pato avisan a vicente@vibato.io).
+
+**Cambios del guion (repo y LLM de pruebas a la vez):**
+- «Teléfonos»: «uno uno» son dos cifras, con el ejemplo 600112233 contado; no pedir el mismo número más de dos veces; al confirmarlo, repetir exactamente las cifras apuntadas (el ejemplo ya no es «seis seis cero…», que el modelo copiaba).
+- Paso 7 (despedida): si el cliente se despide con la reserva a medias, avisar de que aún no está reservada y preguntar si se confirma.
+- Regla 12: también con grupos grandes se llama primero a «disponibilidad».
+- grupo_grande: el recado lleva las personas que dijo al principio («Grupo de 14…»).
+- fuera_de_horario: explicar siempre el horario de ese día antes de las alternativas.
+
+**Para el servidor (no se ha tocado):**
+- **15a, `sin_local`.** Propuesta: que `fichaDeLocal(null)` (número sin local) mande `saludo` = «Perdone, este número no está en servicio.» y que el aviso de llamada entrante corte la llamada tras el saludo (por ejemplo, `agent_override` con un `begin_message` final y sin funciones, o `end_call_after_silence` muy corto). Así no depende del modelo.
+- **Simulaciones y «una reserva por llamada».** Todas las simulaciones de Retell comparten `call_id='playground'`, así que una reserva de una prueba bloquea la siguiente con `ya_reservado_en_llamada` (pasó en la 13 de esta vuelta, con la reserva de la 1, que era de otro local). En llamadas reales no pasa (cada una tiene su `call_id`), pero la búsqueda por `call_id` no filtra por local. Para probar se anularon a mano (`estado='cancelada'`) las reservas `playground` entre pruebas.
+
