@@ -42,6 +42,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/
 const HORA = /^\d{2}:\d{2}(:\d{2})?$/
 const COLUMNAS_MIEMBRO = 'id,usuario_id,cuenta_id,papel,local_id,email'
+// reservasDesde pide de 1000 en 1000 (el db-max-rows de Supabase) y como mucho 100 páginas.
+const PAGINA_RESERVAS = 1000
+const MAX_PAGINAS_RESERVAS = 100
 // Mismo formato que el check de tobook_reservas.telefono y tobook_contactos_notas.telefono.
 const TELEFONO_BASE = /^(\+[0-9]{6,15}|[0-9]{6,15})$/
 // Lo que /panel/reserva-datos puede sustituir de una reserva.
@@ -686,17 +689,28 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
       return tocadas.length > 0 ? { ok: true } : { ok: false, motivo: 'no_encontrada' }
     },
 
-    /** [{ fecha, hora }] de las reservas confirmadas del local desde esa fecha (incluida). */
+    /**
+     * [{ fecha, hora }] de TODAS las reservas confirmadas del local desde esa fecha (incluida).
+     * PostgREST corta en silencio en db-max-rows (1000 en Supabase): se pide por páginas, en orden
+     * fijo, hasta una página vacía (así tampoco se queda corta si el corte es menor que la página).
+     * Si una página falla, la excepción sube: nunca una lista corta (el aviso hay_afectadas se fía).
+     */
     async reservasDesde(local_id, fecha) {
       const local = typeof local_id === 'string' ? local_id.trim() : ''
       if (!UUID.test(local)) throw new ErrorBase('sin_local')
       if (!FECHA_ISO.test(String(fecha))) throw new ErrorBase('fechas_no_validas')
-      const filas = await pedir(
-        `tobook_reservas?select=fecha,hora&local_id=eq.${encodeURIComponent(local)}&estado=eq.confirmada&fecha=gte.${fecha}`,
-        { method: 'GET' }
-      )
-      if (!Array.isArray(filas) || !filas.every(esLocal)) throw new ErrorBase('respuesta_rara')
-      return filas.map((f) => ({ fecha: f.fecha, hora: f.hora }))
+      const todas = []
+      for (let pagina = 0; ; pagina++) {
+        if (pagina >= MAX_PAGINAS_RESERVAS) throw new ErrorBase('demasiadas_reservas')
+        const filas = await pedir(
+          `tobook_reservas?select=fecha,hora&local_id=eq.${encodeURIComponent(local)}&estado=eq.confirmada&fecha=gte.${fecha}` +
+            `&order=fecha.asc,hora.asc,id.asc&limit=${PAGINA_RESERVAS}&offset=${todas.length}`,
+          { method: 'GET' }
+        )
+        if (!Array.isArray(filas) || !filas.every(esLocal)) throw new ErrorBase('respuesta_rara')
+        if (filas.length === 0) return todas
+        for (const f of filas) todas.push({ fecha: f.fecha, hora: f.hora })
+      }
     },
 
     /** Filas de tobook_miembros de una cuenta: [{ id, usuario_id, cuenta_id, papel, local_id, email }]. */

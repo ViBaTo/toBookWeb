@@ -524,6 +524,38 @@ describe('db.js: métodos del dueño', () => {
     expect(f.pedidas[0].url).toContain(`tobook_reservas?select=fecha,hora&local_id=eq.${LA.id}&estado=eq.confirmada&fecha=gte.${SABADO}`)
   })
 
+  it('reservasDesde pagina: 1000 en la primera página y la afectada en la segunda -> llegan todas', async () => {
+    const mil = Array.from({ length: 1000 }, () => ({ fecha: DOMINGO, hora: '13:00:00' }))
+    const f = fetchFalso([
+      { status: 200, cuerpo: mil },
+      { status: 200, cuerpo: [{ fecha: DOMINGO, hora: '21:00:00' }] },
+      { status: 200, cuerpo: [] },
+    ])
+    const todas = await db(f).reservasDesde(LA.id, SABADO)
+    expect(todas).toHaveLength(1001)
+    expect(todas[1000]).toEqual({ fecha: DOMINGO, hora: '21:00:00' })
+    expect(f.pedidas[0].url).toContain('&order=fecha.asc,hora.asc,id.asc&limit=1000&offset=0')
+    expect(f.pedidas[1].url).toContain('&offset=1000')
+    expect(f.pedidas[2].url).toContain('&offset=1001')
+  })
+
+  it('reservasDesde: una base que recorta a menos de 1000 por página tampoco se queda corta', async () => {
+    const f = fetchFalso([
+      { status: 200, cuerpo: [{ fecha: DOMINGO, hora: '13:00:00' }, { fecha: DOMINGO, hora: '13:30:00' }] },
+      { status: 200, cuerpo: [{ fecha: DOMINGO, hora: '21:00:00' }] },
+      { status: 200, cuerpo: [] },
+    ])
+    expect(await db(f).reservasDesde(LA.id, SABADO)).toHaveLength(3)
+  })
+
+  it('reservasDesde: una página que falla a medias -> excepción, nunca una lista corta', async () => {
+    const f = fetchFalso([
+      { status: 200, cuerpo: Array.from({ length: 1000 }, () => ({ fecha: DOMINGO, hora: '13:00:00' })) },
+      { status: 503, cuerpo: { message: 'caida' } },
+    ])
+    await expect(db(f).reservasDesde(LA.id, SABADO)).rejects.toMatchObject({ name: 'ErrorBase' })
+  })
+
   it('miembrosDeCuenta y miembroPorId', async () => {
     const fila = { id: M_ENC, usuario_id: ENCARGADO, cuenta_id: CUENTA, papel: 'encargado', local_id: LA.id, email: 'sala@casalola.example' }
     const f = fetchFalso([{ status: 200, cuerpo: [fila] }, { status: 200, cuerpo: [fila] }, { status: 200, cuerpo: [] }])
