@@ -513,6 +513,23 @@ export async function leerBloqueos(db, localId, desde, hasta) {
 }
 
 /**
+ * Cambiar una reserva a un turno BLOQUEADO. Bloquear es que no entre más gente (diseño, decisión
+ * 4): lo que ya está dentro se puede corregir (nombre, nota, otra hora del mismo turno) o bajar de
+ * personas, pero no subir ni meter otra desde fuera. El servidor no sabe dónde está la reserva
+ * vieja (la busca tobook_cambiar), así que le pasa como aforo lo que YA hay en el turno, nunca más
+ * que el aforo real. La base cuenta el turno SIN la vieja en la misma transacción: si la vieja
+ * estaba dentro, cabe con sus personas o menos; si venía de fuera, no cabe nadie. Un cambio que
+ * no mueve nada (sin_cambios) la base lo resuelve antes de mirar el aforo.
+ * -> aforo para tobook_cambiar (0 = el turno está vacío: la vieja no está dentro y no cabe nadie).
+ * Si no se puede leer la ocupación, rechaza: quien llama responde 'error' (nunca «cabe» sin saber).
+ */
+export async function aforoDeTurnoBloqueado(db, local, fecha, turno) {
+  const filas = await db.ocupacion(local.id, fecha, fecha)
+  if (!Array.isArray(filas)) throw new Error('ocupacion_ilegible')
+  return Math.min(turno.aforo, ocupadosEnTurno(filas, fecha, turno))
+}
+
+/**
  * Evalúa el pedido con la ocupación real y los turnos bloqueados (leídos a la vez y para el mismo
  * rango de días). Nunca dice «cabe» sin haber leído las dos cosas.
  * @returns {Promise<

@@ -32,7 +32,7 @@ import { leerTelefono } from '../lib/telefono.js'
 import { usuarioDe } from '../lib/sesion.js'
 import {
   respuesta, evaluar, alternativasTrasLleno, conHablada, registrarFallo, reglasLegibles, horaPedida, comensalesPedidos, textoPlano,
-  leerBloqueos,
+  leerBloqueos, aforoDeTurnoBloqueado,
 } from '../lib/comun.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -258,8 +258,10 @@ export async function panelCambiar({ rawBody, headers, deps }) {
   if (!reglasLegibles(local)) return no('error')
 
   // Reglas del local para la nueva, sin aforo: el aforo lo cuenta la base SIN la reserva vieja
-  // (tobook_cambiar), en la misma transacción que el cambio. Con forzar, ni eso. Sin forzar, el
-  // turno bloqueado cuenta como sin_aforo (con forzar se salta, así que ni se leen los bloqueos).
+  // (tobook_cambiar), en la misma transacción que el cambio. Con forzar, ni eso. Sin forzar, en un
+  // turno bloqueado no puede entrar más gente: la base recibe como aforo lo que ya hay dentro
+  // (aforoDeTurnoBloqueado), así una reserva de ese turno se corrige o baja de personas sin forzar.
+  // Con forzar se salta, así que ni se leen los bloqueos.
   let bloqueos = []
   if (!forzar) {
     try {
@@ -271,11 +273,23 @@ export async function panelCambiar({ rawBody, headers, deps }) {
   }
   const regla = comprobarHueco(local, 0, pedido, ahora, bloqueos)
   if (regla.motivo === 'error') return no('error')
-  if (!regla.cabe && !(forzar && SE_PUEDE_FORZAR.has(regla.motivo))) {
-    return no(regla.motivo, regla.bloqueado === true ? { bloqueado: true } : {})
+  const bloqueado = regla.bloqueado === true
+  let aforo = regla.turno?.aforo
+  if (bloqueado && !forzar) {
+    if (!regla.turno || !esEnteroPositivo(regla.turno.aforo)) return no('error')
+    try {
+      aforo = await aforoDeTurnoBloqueado(deps.db, local, pedido.fecha, regla.turno)
+    } catch (e) {
+      registrarFallo(RUTA, null, 'ocupacion', e)
+      return no('error')
+    }
+    // Turno vacío: la reserva no está dentro y entrar sería sumar gente.
+    if (aforo === 0) return no('sin_aforo', { bloqueado: true })
+  } else if (!regla.cabe && !(forzar && SE_PUEDE_FORZAR.has(regla.motivo))) {
+    return no(regla.motivo)
   }
   const turno = regla.turno
-  if (!turno || !esEnteroPositivo(turno.aforo)) return no('error')
+  if (!turno || !esEnteroPositivo(turno.aforo) || !esEnteroPositivo(aforo)) return no('error')
 
   let r
   try {
@@ -292,7 +306,7 @@ export async function panelCambiar({ rawBody, headers, deps }) {
       nombre: textoPlano(cuerpo.nombre, 120),
       telefono_nuevo: tel.telefono,
       notas: textoPlano(cuerpo.notas),
-      aforo: turno.aforo,
+      aforo,
       desde: turno.desde,
       hasta: turno.hasta,
       ...(forzar ? { forzar: true } : {}),
@@ -305,7 +319,7 @@ export async function panelCambiar({ rawBody, headers, deps }) {
   if (r && r.ok === true && typeof r.reserva_id === 'string' && r.reserva_id !== '') {
     return respuesta(200, { ok: true, reserva_id: r.reserva_id })
   }
-  if (r && r.ok === false && r.motivo === 'sin_aforo') return no('sin_aforo')
+  if (r && r.ok === false && r.motivo === 'sin_aforo') return no('sin_aforo', bloqueado ? { bloqueado: true } : {})
   // Con reserva_id no hay «varias»: si sale, es que la reserva no es de este local o ya no está.
   if (r && r.ok === false && (r.motivo === 'no_encontrada' || r.motivo === 'varias')) return no('no_encontrada')
   if (r && r.ok === false && r.motivo === 'local_desconocido') return no('local_no_activo')

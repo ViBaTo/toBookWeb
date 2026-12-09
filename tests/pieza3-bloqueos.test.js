@@ -342,7 +342,12 @@ describe('/retell/cambiar lee los bloqueos', () => {
     })
     expect(r.body.ok).toBe(true)
     expect(db.cambiar).toHaveBeenCalledTimes(1)
-    expect(db.cambiar.mock.calls[0][0].solo_sin_cambios).toBe(true)
+    // La reserva ya está en la cena: la base recibe como aforo lo que hay dentro (sus 2) y, como
+    // es la misma, la deja donde está y apunta la nota (sin_cambios).
+    expect(db.cambiar.mock.calls[0][0].aforo).toBe(2)
+    expect(r.body.nota_apuntada).toBe(true)
+    expect(db.filas.filter((f) => f.estado === 'confirmada')).toHaveLength(1)
+    expect(db.filas[0]).toMatchObject({ estado: 'confirmada', hora: '21:00', comensales: 2 })
     expect(db.filas[0].notas).toBe('Trona para un bebé')
   })
 
@@ -449,6 +454,116 @@ describe('el panel: avisa del bloqueo y deja saltarlo con forzar', () => {
       throw new Error('base caída')
     })
     const r = await panelCambiar({ ...panel({ reserva_id: db.filas[0].id, fecha: SABADO, hora: '14:30', comensales: 2 }), deps: deps(db) })
+    expect(r.body).toMatchObject({ ok: false, motivo: 'error' })
+    expect(db.cambiar).not.toHaveBeenCalled()
+  })
+})
+
+// ═════════════════════════════════════════════════════════════════════════════════
+// Revisión de la tarea 2: bloquear un turno es que no ENTRE más gente. Una reserva que ya está
+// dentro se puede corregir (nombre, nota) o bajar de personas sin forzar; subirla o meter otra
+// desde fuera, no. El servidor no sabe dónde está la vieja: a tobook_cambiar le pasa como aforo
+// lo que ya hay en el turno (como mucho el aforo real), y la base, que cuenta el turno SIN la
+// vieja en la misma transacción, solo deja pasar el cambio si no suma a nadie.
+describe('turno bloqueado: lo que ya está dentro se puede corregir sin forzar', () => {
+  const OTRA_CENA = { fecha: SABADO, hora: '21:30', comensales: 6, nombre: 'Pepa Gil', telefono: '600000012' }
+  const enLaCena = (extra = {}) => ({ fecha: SABADO, hora: '21:00', comensales: 4, nombre: 'Lola Ruiz', telefono: '600000011', ...extra })
+  const pideAgente = (extra) =>
+    agente({ fecha_original_texto: '2026-12-12', hora_original: '21:00', fecha_texto: '2026-12-12', hora: '21:00', comensales: 4, ...extra })
+  const viva = (db) => db.filas.filter((r) => r.estado === 'confirmada' && r.telefono === '600000011')
+
+  it('agente: bajar de 4 a 3 en la cena bloqueada (mismo día y hora, sin nota) → ok:true', async () => {
+    const db = crearBase({ bloqueos: [CENA_SABADO_BLOQUEADA], reservas: [enLaCena(), OTRA_CENA] })
+    const r = await cambiar({ ...pideAgente({ comensales: 3 }), deps: deps(db) })
+    expect(r.body.ok).toBe(true)
+    expect(viva(db)).toHaveLength(1)
+    expect(viva(db)[0].comensales).toBe(3)
+    // Aforo que recibe la base: lo que ya hay en la cena (4 + 6), nunca el aforo entero.
+    expect(db.cambiar.mock.calls[0][0].aforo).toBe(10)
+  })
+
+  it('agente: pasar de 21:00 a 22:00 dentro de la cena bloqueada → ok:true', async () => {
+    const db = crearBase({ bloqueos: [CENA_SABADO_BLOQUEADA], reservas: [enLaCena()] })
+    const r = await cambiar({ ...pideAgente({ hora: '22:00' }), deps: deps(db) })
+    expect(r.body.ok).toBe(true)
+    expect(viva(db)[0].hora).toBe('22:00')
+  })
+
+  it('agente: subir de 4 a 5 en la cena bloqueada → sin_aforo y la reserva sigue con 4', async () => {
+    const db = crearBase({ bloqueos: [CENA_SABADO_BLOQUEADA], reservas: [enLaCena(), OTRA_CENA] })
+    const r = await cambiar({ ...pideAgente({ comensales: 5 }), deps: deps(db) })
+    expect(r.body).toMatchObject({ ok: false, motivo: 'sin_aforo' })
+    expect(r.body.alternativas.some((a) => enCena(a, SABADO))).toBe(false)
+    expect(viva(db)).toHaveLength(1)
+    expect(viva(db)[0].comensales).toBe(4)
+  })
+
+  it('agente: de la comida a la cena bloqueada con gente dentro → sin_aforo y la vieja sigue en la comida', async () => {
+    const db = crearBase({ bloqueos: [CENA_SABADO_BLOQUEADA], reservas: [enLaCena({ hora: '14:00', comensales: 2 }), OTRA_CENA] })
+    const r = await cambiar({ ...pideAgente({ hora_original: '14:00', hora: '21:00', comensales: 2 }), deps: deps(db) })
+    expect(r.body).toMatchObject({ ok: false, motivo: 'sin_aforo' })
+    expect(r.body.alternativas.some((a) => enCena(a, SABADO))).toBe(false)
+    expect(viva(db)).toHaveLength(1)
+    expect(viva(db)[0].hora).toBe('14:00')
+  })
+
+  it('agente: no se puede leer lo que hay en la cena bloqueada → error y no se toca nada', async () => {
+    const db = crearBase({ bloqueos: [CENA_SABADO_BLOQUEADA], reservas: [enLaCena()] })
+    db.ocupacion = vi.fn(async () => {
+      throw new Error('base caída')
+    })
+    const r = await cambiar({ ...pideAgente({ comensales: 3 }), deps: deps(db) })
+    expect(r.body).toMatchObject({ ok: false, motivo: 'error' })
+    expect(db.cambiar).not.toHaveBeenCalled()
+    expect(viva(db)[0].comensales).toBe(4)
+  })
+
+  it('panel: bajar de 4 a 3 una reserva de la cena bloqueada sin forzar → ok:true', async () => {
+    const db = crearBase({ bloqueos: [CENA_SABADO_BLOQUEADA], reservas: [enLaCena(), OTRA_CENA] })
+    const r = await panelCambiar({ ...panel({ reserva_id: db.filas[0].id, fecha: SABADO, hora: '21:00', comensales: 3 }), deps: deps(db) })
+    expect(r.body.ok).toBe(true)
+    expect(viva(db)[0].comensales).toBe(3)
+    expect(db.cambiar.mock.calls[0][0].aforo).toBe(10)
+    expect(db.cambiar.mock.calls[0][0].forzar).toBeUndefined()
+  })
+
+  it('panel: corregir el nombre o la nota sin moverla, en la cena bloqueada → ok:true', async () => {
+    const db = crearBase({ bloqueos: [CENA_SABADO_BLOQUEADA], reservas: [enLaCena()] })
+    const r = await panelCambiar({
+      ...panel({ reserva_id: db.filas[0].id, fecha: SABADO, hora: '21:00', comensales: 4, nombre: 'Lola Ruiz Gil', notas: 'Trona' }),
+      deps: deps(db),
+    })
+    expect(r.body.ok).toBe(true)
+    expect(db.cambiar).toHaveBeenCalledTimes(1)
+  })
+
+  it('panel: subir de 4 a 6 en la cena bloqueada sin forzar → sin_aforo con bloqueado:true y la reserva sigue igual', async () => {
+    const db = crearBase({ bloqueos: [CENA_SABADO_BLOQUEADA], reservas: [enLaCena(), OTRA_CENA] })
+    const r = await panelCambiar({ ...panel({ reserva_id: db.filas[0].id, fecha: SABADO, hora: '21:00', comensales: 6 }), deps: deps(db) })
+    expect(r.body).toMatchObject({ ok: false, motivo: 'sin_aforo', bloqueado: true })
+    expect(viva(db)[0].comensales).toBe(4)
+  })
+
+  it('panel: de la comida a la cena bloqueada con gente dentro → sin_aforo con bloqueado:true', async () => {
+    const db = crearBase({ bloqueos: [CENA_SABADO_BLOQUEADA], reservas: [enLaCena({ hora: '14:00', comensales: 2 }), OTRA_CENA] })
+    const r = await panelCambiar({ ...panel({ reserva_id: db.filas[0].id, fecha: SABADO, hora: '21:00', comensales: 2 }), deps: deps(db) })
+    expect(r.body).toMatchObject({ ok: false, motivo: 'sin_aforo', bloqueado: true })
+    expect(viva(db)[0].hora).toBe('14:00')
+  })
+
+  it('panel: el aforo que recibe la base nunca pasa del aforo del turno', async () => {
+    // Cena con 44 (alguien forzó): bloquear no da más sitio que sin bloquear.
+    const db = crearBase({ bloqueos: [CENA_SABADO_BLOQUEADA], reservas: [enLaCena(), { ...OTRA_CENA, comensales: 40 }] })
+    await panelCambiar({ ...panel({ reserva_id: db.filas[0].id, fecha: SABADO, hora: '21:00', comensales: 3 }), deps: deps(db) })
+    expect(db.cambiar.mock.calls[0][0].aforo).toBe(40)
+  })
+
+  it('panel: no se puede leer lo que hay en la cena bloqueada → error y no se toca nada', async () => {
+    const db = crearBase({ bloqueos: [CENA_SABADO_BLOQUEADA], reservas: [enLaCena()] })
+    db.ocupacion = vi.fn(async () => {
+      throw new Error('base caída')
+    })
+    const r = await panelCambiar({ ...panel({ reserva_id: db.filas[0].id, fecha: SABADO, hora: '21:00', comensales: 3 }), deps: deps(db) })
     expect(r.body).toMatchObject({ ok: false, motivo: 'error' })
     expect(db.cambiar).not.toHaveBeenCalled()
   })
