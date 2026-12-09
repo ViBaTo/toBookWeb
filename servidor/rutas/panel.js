@@ -217,10 +217,28 @@ export async function panelReservar({ rawBody, headers, deps }) {
   let turno
   let filas = null
   let bloqueos = []
+  // Un «no» con clave: antes de decirlo, ¿esta misma petición ya se guardó? (doble toque, o un
+  // reintento tras un corte de red que llega lleno, pasada la antelación o pasada la hora). Lo dice
+  // la base (solo lectura). -> la respuesta de la reserva ya guardada | null (no estaba) |
+  // no('error') si la base no contesta: nunca un «no» que puede ser mentira (la reserva puede estar dentro).
+  const comprobarClavePrevia = async () => {
+    if (!call_id || typeof deps.db.reservaDeLlamada !== 'function') return null
+    let previa
+    try {
+      previa = await deps.db.reservaDeLlamada({
+        local_id: local.id, call_id, fecha: pedido.fecha, hora: pedido.hora, comensales: pedido.comensales,
+      })
+    } catch (e) {
+      registrarFallo(RUTA, null, 'reserva_de_llamada', e)
+      return no('error')
+    }
+    return deClave(previa)
+  }
+
   if (forzar) {
     const regla = comprobarHueco(local, 0, pedido, ahora)
     if (regla.motivo === 'error') return no('error')
-    if (!regla.cabe && !SE_PUEDE_FORZAR.has(regla.motivo)) return no(regla.motivo)
+    if (!regla.cabe && !SE_PUEDE_FORZAR.has(regla.motivo)) return (await comprobarClavePrevia()) ?? no(regla.motivo)
     turno = regla.turno
   } else {
     const ev = await evaluar(deps.db, local, pedido, ahora)
@@ -229,22 +247,8 @@ export async function panelReservar({ rawBody, headers, deps }) {
       return no('error')
     }
     if (ev.estado === 'no_cabe') {
-      // «Lleno» con clave: antes de decirlo, ¿esta misma petición ya se guardó (y es ella la que
-      // llenó el turno)? Lo dice la base (solo lectura). Si no contesta: error, nunca un sin_aforo
-      // que puede ser mentira (la reserva puede estar dentro).
-      if (ev.motivo === 'sin_aforo' && call_id && typeof deps.db.reservaDeLlamada === 'function') {
-        let previa
-        try {
-          previa = await deps.db.reservaDeLlamada({
-            local_id: local.id, call_id, fecha: pedido.fecha, hora: pedido.hora, comensales: pedido.comensales,
-          })
-        } catch (e) {
-          registrarFallo(RUTA, null, 'reserva_de_llamada', e)
-          return no('error')
-        }
-        const yaEsta = deClave(previa)
-        if (yaEsta) return yaEsta
-      }
+      const yaEsta = await comprobarClavePrevia()
+      if (yaEsta) return yaEsta
       return no(ev.motivo, { ...(ev.bloqueado === true ? { bloqueado: true } : {}), alternativas: ev.alternativas ?? [] })
     }
     turno = ev.turno

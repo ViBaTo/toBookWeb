@@ -713,3 +713,49 @@ describe('por HTTP: las rutas nuevas están en RUTAS_PANEL', () => {
     })
   }
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Revisión adversaria 3a: un reintento con la misma clave que llega justo después del borde
+// (antelación mínima o la hora misma) no puede contestar un «no» si la reserva ya entró.
+describe('/panel/reservar: reintento con la misma clave pasado el borde', () => {
+  const COMIDA = { local_id: LA.id, fecha: SABADO, hora: '13:00', comensales: 2, nombre: 'Lucía Martín', telefono: '600000021', clave: CLAVE_1 }
+  const conLocal = (db, cambios) => {
+    db.obtenerLocalPorId.mockImplementation(async (id) => (id === LA.id ? { ...LA, ...cambios } : null))
+    return db
+  }
+  const a = (iso) => ({ ...deps(), ahora: () => new Date(iso) })
+
+  it('antelación de 60 min: guardada a las 11:59:58 y reintento a las 12:00:03 -> ok:true existente:true', async () => {
+    const db = conLocal(crearBase(), { antelacion_min_minutos: 60 })
+    const p = await pedir(panelReservar, COMIDA, { ...a('2026-12-12T10:59:58Z'), db })
+    expect(p.body).toMatchObject({ ok: true })
+    const r = await pedir(panelReservar, COMIDA, { ...a('2026-12-12T11:00:03Z'), db })
+    expect(r.body).toEqual({ ok: true, reserva_id: p.body.reserva_id, existente: true })
+    expect(db.filas.filter((x) => x.estado === 'confirmada')).toHaveLength(1)
+  })
+
+  it('la hora ya pasó en el reintento -> ok:true existente:true, también con forzar', async () => {
+    const db = crearBase()
+    const p = await pedir(panelReservar, COMIDA, { ...a('2026-12-12T11:59:30Z'), db })
+    expect(p.body).toMatchObject({ ok: true })
+    const r = await pedir(panelReservar, COMIDA, { ...a('2026-12-12T12:01:00Z'), db })
+    expect(r.body).toEqual({ ok: true, reserva_id: p.body.reserva_id, existente: true })
+    const f = await pedir(panelReservar, { ...COMIDA, forzar: true }, { ...a('2026-12-12T12:01:00Z'), db })
+    expect(f.body).toEqual({ ok: true, reserva_id: p.body.reserva_id, existente: true })
+  })
+
+  it('la hora ya pasó y la clave es nueva -> pasado, como siempre', async () => {
+    const db = crearBase()
+    const r = await pedir(panelReservar, COMIDA, { ...a('2026-12-12T12:01:00Z'), db })
+    expect(r.body).toMatchObject({ ok: false, motivo: 'pasado' })
+    const f = await pedir(panelReservar, { ...COMIDA, forzar: true }, { ...a('2026-12-12T12:01:00Z'), db })
+    expect(f.body).toMatchObject({ ok: false, motivo: 'pasado' })
+  })
+
+  it('la hora ya pasó y la consulta de la clave falla -> error, nunca un «pasado» que puede ser mentira', async () => {
+    const db = crearBase()
+    db.reservaDeLlamada.mockRejectedValue(new Error('caida'))
+    const r = await pedir(panelReservar, COMIDA, { ...a('2026-12-12T12:01:00Z'), db })
+    expect(r.body).toMatchObject({ ok: false, motivo: 'error' })
+  })
+})
