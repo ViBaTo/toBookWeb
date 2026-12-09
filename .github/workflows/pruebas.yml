@@ -63,6 +63,10 @@ jobs:
             docker run --rm -i --network host postgres:17-alpine \
               psql "$DB_URL" -v ON_ERROR_STOP=1 -q < "$f"
           done
+          # tobook_pieza3.sql es idempotente: una segunda vez no puede fallar.
+          echo "== supabase/tobook_pieza3.sql (otra vez)"
+          docker run --rm -i --network host postgres:17-alpine \
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -q < supabase/tobook_pieza3.sql
           # Que PostgREST vea las tablas y funciones nuevas.
           docker run --rm -i --network host postgres:17-alpine \
             psql "$DB_URL" -v ON_ERROR_STOP=1 -q -c "notify pgrst, 'reload schema';"
