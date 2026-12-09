@@ -5,8 +5,12 @@
 //
 //   POST /panel/disponibilidad  { local_id, fecha, hora, comensales }
 //        -> { cabe, motivo?, bloqueado?, ocupados, aforo, alternativas }
-//   POST /panel/reservar        { local_id, fecha, hora, comensales, nombre, telefono?, notas?, forzar? }
-//        -> { ok, reserva_id?, motivo?, alternativas? }   (origen 'personal', creada_por = el usuario)
+//   POST /panel/reservar        { local_id, fecha, hora, comensales, nombre, telefono?, notas?, forzar?, clave? }
+//        -> { ok, reserva_id?, existente?, motivo?, alternativas? }   (origen 'personal', creada_por = el usuario)
+//        clave (uuid, pieza 3): la pone el panel una vez por formulario. Se guarda como call_id
+//        'panel:<clave>', así un doble toque o un reintento tras un corte de red no crea otra reserva
+//        (tobook_reservar es idempotente por call_id): la misma petición -> ok:true, existente:true;
+//        la misma clave con otro día, hora o personas -> ok:false 'ya_guardada' con el reserva_id.
 //   POST /panel/cambiar         { local_id, reserva_id, fecha, hora, comensales, nombre?, telefono?, notas?, forzar? }
 //        -> { ok, reserva_id?, motivo? }
 //   POST /panel/cancelar        { local_id, reserva_id } -> { ok, motivo? }   (motivo: no_encontrada | cambiada | error)
@@ -99,6 +103,28 @@ function pedidoDe(cuerpo) {
   return { pedido: { fecha, hora, comensales } }
 }
 
+/** clave del panel: ausente -> null; uuid -> el uuid en minúsculas; cualquier otra cosa -> false. */
+function claveDe(v) {
+  if (v === undefined || v === null) return null
+  return typeof v === 'string' && UUID.test(v.trim()) ? v.trim().toLowerCase() : false
+}
+
+/**
+ * Respuesta de la base para una petición con clave que ya estaba guardada (tobook_reservar o
+ * tobook_reserva_de_llamada): la misma -> ok:true existente:true; otra con la misma clave ->
+ * ya_guardada con su id. Cualquier otra cosa -> null (sigue el camino normal).
+ */
+function deClave(r) {
+  if (r?.ok === true && r.existente === true && typeof r.reserva_id === 'string' && r.reserva_id !== '') {
+    return respuesta(200, { ok: true, reserva_id: r.reserva_id, existente: true })
+  }
+  if (r?.ok === false && r.motivo === 'ya_reservado_en_llamada') {
+    const id = typeof r.reserva?.id === 'string' ? r.reserva.id : null
+    return respuesta(200, { ok: false, motivo: 'ya_guardada', ...(id ? { reserva_id: id } : {}) })
+  }
+  return null
+}
+
 /** Teléfono opcional: sin teléfono -> null; dado pero imposible -> { invalido: true }. */
 function telefonoDe(v) {
   const dicho = textoPlano(v, 40)
@@ -172,6 +198,10 @@ export async function panelReservar({ rawBody, headers, deps }) {
   const { usuario, cuerpo, local, ahora } = entrada
   const no = (motivo, extra = {}) => respuesta(200, { ok: false, motivo, ...extra })
 
+  const clave = claveDe(cuerpo.clave)
+  if (clave === false) return respuesta(400, { ok: false, error: 'clave_no_valida' })
+  const call_id = clave ? `panel:${clave}` : null
+
   const { pedido, motivo } = pedidoDe(cuerpo)
   if (!pedido) return no(motivo)
   const nombre = textoPlano(cuerpo.nombre, 120)
@@ -196,6 +226,22 @@ export async function panelReservar({ rawBody, headers, deps }) {
       return no('error')
     }
     if (ev.estado === 'no_cabe') {
+      // «Lleno» con clave: antes de decirlo, ¿esta misma petición ya se guardó (y es ella la que
+      // llenó el turno)? Lo dice la base (solo lectura). Si no contesta: error, nunca un sin_aforo
+      // que puede ser mentira (la reserva puede estar dentro).
+      if (ev.motivo === 'sin_aforo' && call_id && typeof deps.db.reservaDeLlamada === 'function') {
+        let previa
+        try {
+          previa = await deps.db.reservaDeLlamada({
+            local_id: local.id, call_id, fecha: pedido.fecha, hora: pedido.hora, comensales: pedido.comensales,
+          })
+        } catch (e) {
+          registrarFallo(RUTA, null, 'reserva_de_llamada', e)
+          return no('error')
+        }
+        const yaEsta = deClave(previa)
+        if (yaEsta) return yaEsta
+      }
       return no(ev.motivo, { ...(ev.bloqueado === true ? { bloqueado: true } : {}), alternativas: ev.alternativas ?? [] })
     }
     turno = ev.turno
@@ -214,7 +260,7 @@ export async function panelReservar({ rawBody, headers, deps }) {
       nombre,
       telefono: tel.telefono,
       notas: textoPlano(cuerpo.notas),
-      call_id: null,
+      call_id,
       aforo: turno.aforo,
       desde: turno.desde,
       hasta: turno.hasta,
@@ -227,6 +273,8 @@ export async function panelReservar({ rawBody, headers, deps }) {
     return no('error', seguroQueNoSeGuardo(e) ? {} : { puede_haberse_guardado: true })
   }
 
+  const yaEsta = call_id ? deClave(r) : null
+  if (yaEsta) return yaEsta
   if (r && r.ok === true && typeof r.reserva_id === 'string' && r.reserva_id !== '') {
     return respuesta(200, { ok: true, reserva_id: r.reserva_id })
   }
@@ -329,7 +377,7 @@ export async function panelCambiar({ rawBody, headers, deps }) {
 
 // ─── /panel/cancelar y /panel/no-presentado ──────────────────────────────────────────
 
-async function porReserva(RUTA, { rawBody, headers, deps }, hacer) {
+export async function porReserva(RUTA, { rawBody, headers, deps }, hacer) {
   const entrada = await abrirPanel(RUTA, { rawBody, headers, deps })
   if (entrada.fin) return entrada.fin
   const { cuerpo, local } = entrada
