@@ -250,18 +250,20 @@ expect(fichaDeLocal({ id: 'x', nombre: 'El Pato Mareao', nombre_hablado: null, t
 
 **Usa:** todo lo anterior, ya desplegado en Railway.
 
-- [ ] **Paso 1:** reescribir el guion. Los huecos de una llave pasan a variables de Retell: `{{nombre_local}}`, `{{nombre_hablado}}`, `{{direccion}}`, `{{horario_hablado}}`, `{{extras}}`, `{{modo}}`. Cambios de texto, y solo estos:
+- [x] **Paso 1:** reescribir el guion. Los huecos de una llave pasan a variables de Retell: `{{nombre_local}}`, `{{nombre_hablado}}`, `{{direccion}}`, `{{horario_hablado}}`, `{{extras}}`, `{{modo}}`. Cambios de texto, y solo estos:
   - saludo = `SALUDO` de la tarea 3; «Eres el asistente virtual del restaurante y ya lo dices en el saludo»;
   - regla nueva: si `{{modo}}` es `solo_recados`, no llames a «disponibilidad» ni a «reservar»: di «Ahora mismo no puedo apuntarle la reserva; le paso el recado al restaurante» y toma recado. Si es `sin_local`: «Perdone, este número no está en servicio» y cuelga;
   - se quita la nota «sin "automático" ni aviso de grabación» y se deja la decisión del 7-dic por la tarde;
   - valores por defecto de las variables en el LLM (`default_dynamic_variables`): los de `fichaDeLocal(null)`.
-- [ ] **Paso 2:** desplegar el servidor (Railway despliega la rama del PR o se despliega a mano con el OK de Vicente) y poner las variables nuevas: `RETELL_AGENTE`, `RETELL_AGENTE_PRUEBAS`, `INTERNO_TOKEN`, `PANEL_ORIGENES`. Comprobar `/salud` y que `/retell/entrante` sin firma da 401.
-- [ ] **Paso 3:** crear en Retell (`retell-vicente`) el LLM y el agente «tobook · pruebas» con los ajustes del Pato, el guion nuevo, las cinco funciones apuntando a Railway y `webhook_url` = `/retell/eventos`. Apuntar su id en `RETELL_AGENTE_PRUEBAS`.
-- [ ] **Paso 4:** las 12 llamadas de `agente/pruebas-demo.md` como simulaciones contra «tobook · pruebas», de una en una, pasando `local_id` de La Demo en las variables de cada prueba. Más tres nuevas: (13) mismo agente con `local_id` del Pato → dice «el Pato Mareao» y su horario; (14) `modo:'solo_recados'` → no reserva y toma recado; (15) sin `local_id` → se disculpa y cuelga, sin decir ninguna llave en voz alta. Corregir el guion con lo que falle y repetir solo lo fallado. Borrar después las reservas `playground`. Apuntar cada resultado en `agente/pruebas-demo.md`.
-- [ ] **Paso 5:** con las 15 en verde, crear «tobook · agente» como copia exacta del de pruebas y apuntar su id en `RETELL_AGENTE`. Una llamada web real a La Demo por `/interno/llamada-web` (la hace Vicente desde el navegador o se le deja el enlace): comprobar que la llamada aparece en `tobook_llamadas` con duración, resumen y audio, y la reserva en `tobook_reservas` con `origen:'agente'`.
-- [ ] **Paso 6:** renombrar los dos agentes viejos a «(viejo) …». Se borran solo con el OK de Vicente.
-- [ ] **Paso 7:** en `servidor/README.md`, los pasos para conectar un número cuando lleguen los 960: importarlo en Retell con el agente único y `inbound_webhook_url` = `/retell/entrante`, y añadir su fila en `tobook_numeros`. La primera prueba, al número del agente; el desvío, al final.
-- [ ] **Paso 8:** commit y PR listo para revisar.
+- [x] **Paso 2:** desplegar el servidor (Railway despliega la rama del PR o se despliega a mano con el OK de Vicente) y poner las variables nuevas: `RETELL_AGENTE`, `RETELL_AGENTE_PRUEBAS`, `INTERNO_TOKEN`, `PANEL_ORIGENES`. Comprobar `/salud` y que `/retell/entrante` sin firma da 401. *(9-dic: `RETELL_AGENTE`, `RETELL_AGENTE_PRUEBAS` e `INTERNO_TOKEN` puestas; `PANEL_ORIGENES` queda para cuando haya panel, pieza 3.)*
+- [x] **Paso 3:** crear en Retell (`retell-vicente`) el LLM y el agente «tobook · pruebas» con los ajustes del Pato, el guion nuevo, las cinco funciones apuntando a Railway y `webhook_url` = `/retell/eventos`. Apuntar su id en `RETELL_AGENTE_PRUEBAS`.
+- [x] **Paso 4:** las 12 llamadas de `agente/pruebas-demo.md` como simulaciones contra «tobook · pruebas», de una en una, pasando `local_id` de La Demo en las variables de cada prueba. Más tres nuevas: (13) mismo agente con `local_id` del Pato → dice «el Pato Mareao» y su horario; (14) `modo:'solo_recados'` → no reserva y toma recado; (15) sin `local_id` → se disculpa y cuelga, sin decir ninguna llave en voz alta. Corregir el guion con lo que falle y repetir solo lo fallado. Borrar después las reservas `playground`. Apuntar cada resultado en `agente/pruebas-demo.md`.
+- [x] **Paso 5a:** con las 15 en verde, crear «tobook · agente» como copia exacta del de pruebas y apuntar su id en `RETELL_AGENTE`. *(9-dic: `agent_b9748ece73b1d6ea72db74db8e`, LLM `llm_d3606eb395dc5dc2df78b3d5ba88`, prompt idéntico byte a byte; `/salud` ok y 401 tras el redespliegue; `herramientas/llamar.mjs` abre la llamada con este agente.)*
+- [ ] **Paso 5b (Vicente):** Una llamada web real a La Demo por `/interno/llamada-web` (la hace Vicente desde el navegador con `node herramientas/llamar.mjs`): comprobar que la llamada aparece en `tobook_llamadas` con duración, resumen y audio, y la reserva en `tobook_reservas` con `origen:'agente'`.
+- [x] **Paso 6:** renombrar los dos agentes viejos a «(viejo) …». *(9-dic: hecho.)*
+- [ ] **Paso 6b (Vicente):** OK para borrar «(viejo) tobook · La Demo» y «(viejo) tobook · El Pato Mareao».
+- [x] **Paso 7:** en `servidor/README.md`, los pasos para conectar un número cuando lleguen los 960: importarlo en Retell con el agente único y `inbound_webhook_url` = `/retell/entrante`, y añadir su fila en `tobook_numeros`. La primera prueba, al número del agente; el desvío, al final.
+- [x] **Paso 8:** commit y PR listo para revisar.
 
 ---
 

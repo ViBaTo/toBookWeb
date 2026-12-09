@@ -489,7 +489,7 @@ Sacadas del código de `servidor/rutas/*.js` (argumentos que leen y lo que devue
 }
 ```
 
-Son los ajustes del agente «tobook · El Pato Mareao» (`agent_8cca66db38cdcc24da2d681bd2`) y de su LLM, copiados el 8-dic-2026, más `webhook_url`. «tobook · agente» será una copia exacta de «tobook · pruebas».
+Son los ajustes del agente «tobook · El Pato Mareao» (`agent_8cca66db38cdcc24da2d681bd2`) y de su LLM, copiados el 8-dic-2026, más `webhook_url`. «tobook · agente» es una copia exacta de «tobook · pruebas» (9-dic-2026: `agent_b9748ece73b1d6ea72db74db8e`, LLM propio `llm_d3606eb395dc5dc2df78b3d5ba88` con el mismo prompt byte a byte, las mismas funciones, webhook, valores por defecto y ajustes). Si se cambia el guion, se cambia en los dos LLM.
 
 Notas:
 - `voice_id` = Gabriela Sainz (la de LuzIA), ya en la cuenta de Retell de Vibato (MCP `retell-vicente`).

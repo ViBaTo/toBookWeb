@@ -11,6 +11,10 @@ Es el «cerebro» al que llama el agente de voz de Retell durante una llamada. M
 | `POST /retell/cancelar` | Cancela UNA reserva de ese día (de la propia llamada o del número desde el que llama; con `hora`, la de esa hora) y avisa al restaurante. Si hay varias y no dijo cuál, no cancela nada y devuelve `opciones` para preguntar. |
 | `POST /retell/cambiar` | Cambia UNA reserva (otro día, hora o número de personas) en una sola operación: o entra la nueva y se anula la vieja, o no cambia nada. Avisa al restaurante con un solo aviso «CAMBIO antes → después». |
 | `POST /retell/recado` | Pasa un recado al restaurante. También es la salida de emergencia cuando reservar falla. |
+| `POST /retell/entrante` | Aviso de llamada entrante (`inbound_webhook_url` del número): devuelve la ficha del local como variables del guion. Un número sin local se rechaza (ver abajo). |
+| `POST /retell/eventos` | El `webhook_url` del agente: guarda cada llamada (duración, resumen, audio) en `tobook_llamadas`. |
+| `POST /panel/disponibilidad`, `/panel/reservar`, `/panel/cambiar`, `/panel/cancelar`, `/panel/no-presentado` | Lo mismo que el agente, para el personal desde el panel. Con la sesión de Supabase (`Authorization: Bearer …`) y solo para sus locales. CORS solo para `PANEL_ORIGENES`. |
+| `POST /interno/llamada-web` | Abre una llamada desde el navegador con el agente único para un local (`{ local_id }`): devuelve `call_id`, `access_token`, `transport` e `ice_servers` para `startCall()` del SDK web de Retell. Puede usarla un usuario del panel con acceso a ese local o una petición de servidor con la cabecera `X-Tobook-Interno` = `INTERNO_TOKEN` (con `pruebas:true`, el agente de pruebas; solo por esta vía). Cada llamada gasta minutos de Retell. |
 | `GET /salud` | Responde `{"ok":true}`. Railway lo usa para saber que el servidor ha arrancado. |
 
 Reglas fijas:
@@ -24,7 +28,7 @@ Reglas fijas:
 - **Fechas habladas** («hoy», «mañana», «el sábado») se calculan desde el inicio de la llamada (`start_timestamp` de Retell): si disponibilidad va a las 23:59 y reservar a las 00:00, las dos dan el mismo día.
 - **Teléfono del cliente:** si no lleva `+` ni `00` delante, tiene que tener 9 cifras españolas; si no, el agente lo vuelve a pedir. Los extranjeros, con su prefijo (`+44…` o `0044…`, se guardan igual).
 - **El restaurante sale del número marcado** (`to_number` de Retell, buscado en `tobook_numeros`); en una llamada web, de `metadata.local_id`, que pone el servidor al abrirla; en el agente de pruebas (`RETELL_AGENTE_PRUEBAS`), también de la variable `local_id`. Nunca de lo que diga el cliente. Hay un solo agente para todos los locales.
-- **Aviso de llamada entrante** (`POST /retell/entrante`, el `inbound_webhook_url` del número): devuelve la ficha del local (nombre como se pronuncia, horario hablado, extras, modo) como variables del guion. Contesta siempre 200: si el número no es de ningún local, con la ficha vacía («el restaurante», modo `sin_local`: el agente se disculpa y cuelga); si la base falla o tarda, con la ficha sin datos (`fichaSinDatos`: «el restaurante», modo `normal`): el agente atiende y las funciones buscan el local por el número marcado. Los valores por defecto del LLM en Retell son los de `fichaSinDatos()`, no los de `fichaDeLocal(null)`.
+- **Aviso de llamada entrante** (`POST /retell/entrante`, el `inbound_webhook_url` del número): devuelve la ficha del local (nombre como se pronuncia, horario hablado, extras, modo) como variables del guion. Contesta siempre 200: si la base confirma que el número no es de ningún local, con `{ call_inbound: { reject: true } }` y Retell cuelga antes de que hable el agente (un número conectado en Retell pero sin fila en `tobook_numeros` se RECHAZA); si la base falla o tarda, con la ficha sin datos (`fichaSinDatos`: «el restaurante», modo `normal`): el agente atiende y las funciones buscan el local por el número marcado. Los valores por defecto del LLM en Retell son los de `fichaSinDatos()`, no los de `fichaDeLocal(null)`.
 - **Cancelar o cambiar una reserva ya hecha solo con el número desde el que se llama** (el `from_number` de Retell, «teléfono de confianza»). Si el cliente dicta otro número (o la llamada no trae número, p. ej. una llamada web), solo se puede tocar lo reservado en ESA misma llamada. Para todo lo demás no se busca nada por ese teléfono, no se dice si la reserva existe y el restaurante recibe un recado («quiere cancelar su reserva del … teléfono … Llama desde … Compruébelo y anúlela a mano»); el agente dice que el restaurante la anula y le confirma. Nunca se leen al que llama datos de reservas de otro teléfono.
 - **Cambiar es una sola operación** (`tobook_cambiar` en la base): el aforo del turno nuevo se cuenta sin la reserva vieja (subir de 4 a 6 en el mismo turno solo necesita 2 plazas más) y, si no cabe, la vieja sigue como estaba. Antes eran dos pasos (cancelar y volver a reservar) y entre uno y otro se podía perder la mesa.
 - **Una reserva por llamada.** Si en la misma llamada se pide otra distinta, `reservar` responde `ya_reservado_en_llamada` (antes que cualquier «no hay sitio») y el agente usa `cambiar`. Dos reservas distintas en una llamada no se soportan: el agente usa `recado` y solo si responde `ok:true` dice que el restaurante le llamará.
@@ -60,6 +64,10 @@ Cada vez que se fusiona un cambio dentro de `servidor/`, Railway vuelve a desple
 | `RESEND_API_KEY` | Clave de Resend | Para correo |
 | `AVISO_EMAIL_FROM` | Remitente del correo. Si no se pone: `tobook <reservas@tobook.ai>` | No |
 | `LOCALES_RESPALDO` | A quién avisar si la base no contesta (ver abajo). JSON en una línea | Muy recomendable |
+| `RETELL_AGENTE` | Id del agente único de Retell («tobook · agente», `agent_b9748ece73b1d6ea72db74db8e`): el que abre `/interno/llamada-web`. | Para llamadas web |
+| `RETELL_AGENTE_PRUEBAS` | Id del agente de pruebas («tobook · pruebas», `agent_0721ee197c27ea37e649c1b858`). Con este agente las funciones también aceptan el local de la variable `local_id` (simulaciones). | Para pruebas |
+| `INTERNO_TOKEN` | Clave de la cabecera `X-Tobook-Interno` (servidor a servidor y `herramientas/llamar.mjs`). Al menos 16 caracteres; sellada. Nunca en una página. | Para llamadas web internas |
+| `PANEL_ORIGENES` | Orígenes del panel que pueden llamar a `/panel/*` y `/interno/llamada-web` desde el navegador, separados por comas (p. ej. `https://app.tobook.ai`). Sin ella, no hay CORS. | Cuando haya panel |
 | `PORT` | La pone Railway sola. No tocar. | — |
 
 ### `LOCALES_RESPALDO`
@@ -73,6 +81,32 @@ Copia, fuera de la base, de a quién avisar por cada **número marcado** (desde 
 Si falta o está mal escrita, el servidor lo dice en el registro al arrancar (`falta_respaldo`) o al usarla (`LOCALES_RESPALDO_no_valido`).
 
 Nunca se escriben claves en el repositorio. Si faltan variables, el servidor arranca igual y lo dice en el registro; sin las de Supabase o Retell no podrá reservar (y no confirmará nada).
+
+## Conectar un número (cuando lleguen los 960)
+
+Hay un solo agente para todos los locales. El local sale del número marcado, así que conectar un número es darlo de alta en dos sitios:
+
+1. **En Retell** (cuenta de Vibato): importar el número (Phone Numbers → Import, o `import-phone-number`) con:
+   - agente de entrada = «tobook · agente» (`agent_b9748ece73b1d6ea72db74db8e`), el mismo para todos;
+   - `inbound_webhook_url` = `https://tobookweb-production.up.railway.app/retell/entrante`.
+2. **En la base «tobook»**: añadir su fila en `tobook_numeros` con el número en formato `+34…` y el `local_id` del local (un local tiene como mucho un número):
+   ```sql
+   insert into public.tobook_numeros (e164, local_id, notas)
+   values ('+34960000000', '<id del local>', 'alta 960');
+   ```
+   Y añadir el mismo número en `LOCALES_RESPALDO` (ver arriba).
+3. **Primera prueba, al número del agente** (no al del restaurante): llamar al 960 desde un móvil. Tiene que saludar con el nombre del local y su horario, y la llamada tiene que salir en `tobook_llamadas` con su local.
+4. **El desvío, al final**: solo cuando la prueba sale bien, el restaurante desvía su teléfono al 960 (desvío si no contesta o si comunica).
+
+Ojo: **un número conectado en Retell sin fila en `tobook_numeros` se RECHAZA** (Retell cuelga sin que hable el agente). Si se hace el paso 1 antes que el 2, las llamadas de prueba no entran.
+
+## Llamar al agente desde el navegador (uso interno)
+
+```
+node herramientas/llamar.mjs
+```
+
+Desde la raíz del repo, con el CLI de Railway con sesión iniciada y enlazado en `servidor/`. Lee `INTERNO_TOKEN` de Railway al arrancar (solo en memoria; nunca llega al navegador) y abre `http://localhost:8787` con «Llamar a La Demo», «Llamar al Pato Mareao» y «Colgar». Cada botón pide a ese servidor local una llamada a `/interno/llamada-web` y el navegador la arranca con el SDK web de Retell (`retell-client-js-sdk` 3.x por CDN). Hay que permitir el micrófono. Gasta minutos de Retell.
 
 ## Cómo dar de alta las funciones en Retell
 
