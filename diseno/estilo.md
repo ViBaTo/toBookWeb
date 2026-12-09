@@ -148,3 +148,5 @@ Frases cortas, de tú al personal del restaurante, verbos claros, sin tecnicismo
 ---
 
 **Aprobación: aprobado por Vicente el 8 de diciembre de 2026**, con la versión de la ronda 2 (letra más pequeña, sin tarjetas, esquinas cortas; ver el apunte del principio). El botón principal sigue en azul.
+
+**Web aprobada por Vicente el 9 de diciembre de 2026**: la portada rehecha sobre webs reales de Mobbin (ver «Ronda 2 de la web» en `referencias.md`). Ha confirmado que son ciertas dos frases: «Pagas por local, cojas diez llamadas o cien» (precio fijo, sin límite de llamadas) y «Contestas doce preguntas» (el alta tiene 12 pasos). Antes de publicarla hay que cambiar las dos fotos de prueba de Wikimedia por fotos propias.

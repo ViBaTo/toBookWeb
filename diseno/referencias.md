@@ -93,6 +93,19 @@ Lo que no queremos: las webs de software para restaurantes (OpenTable) llevan un
 
 ---
 
+### Ronda 2 de la web (8-dic-2026): webs reales, no plantilla
+
+Vicente pidió que la web no suene a IA y que salga de webs de Mobbin. Se rehízo con estas:
+
+- [OpenTable](https://mobbin.com/sites/sections/7c1c876a-fba5-483e-aaed-227451f6238f?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp): una foto de sala a todo lo ancho como portada, con el texto encima.
+- [Square](https://mobbin.com/sites/sections/96b5a098-561c-4b69-8140-30718b9516fc?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp): titular blanco, grande y apretado sobre fondo oscuro; lo usamos en el cierre.
+- [Beside](https://mobbin.com/sites/sections/bacfcd5d-bcca-4640-8fcf-da2f03dc8669?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp): el número de prueba enorme con la llamada al lado.
+- [Mews](https://mobbin.com/sites/sections/584d418b-64ce-4d4c-baa9-d9c936d54c64?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp): el producto (el móvil) encima de una foto real.
+- [Intercom](https://mobbin.com/sites/sections/3a04f598-5466-4c59-96c8-59e2d0efa86a?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp): pasos en lista con rayas, sin tarjetas ni iconos.
+- [Giga](https://mobbin.com/sites/sections/a751e385-975b-48dc-9981-be7b83f2a150?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp): titular de sección en dos tonos (negro y gris).
+
+Fotos de prueba, con licencia libre y de Wikimedia Commons: una sala de un restaurante de Valencia (Joanbanjo, CC BY-SA 4.0) y una cocina en servicio (Heather Cowper, CC BY 2.0). Se citan en el pie de la web. Antes de publicar, hay que cambiarlas por fotos propias de un restaurante cliente.
+
 ## Piezas comunes
 
 **Barra de pestañas de abajo**
