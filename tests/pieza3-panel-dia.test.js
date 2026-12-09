@@ -165,10 +165,20 @@ function crearBase({ reservas = [], pendientes = [] } = {}) {
     }),
     reservasEnTurno: vi.fn(async (local_id, fecha, desde, hasta) =>
       filas.filter((r) => r.local_id === local_id && r.estado === 'confirmada' && r.fecha === fecha && r.hora >= desde && r.hora < hasta).length),
+    // Como la base de verdad: bloquear no duplica por (local, fecha, desde); desbloquear borra todos
+    // los bloqueos de ese día que se solapan con el turno [desde, hasta).
     bloquearTurno: vi.fn(async (p) => {
-      const i = bloqueos.findIndex((b) => b.local_id === p.local_id && b.fecha === p.fecha && b.desde === p.desde)
-      if (p.valor && i < 0) bloqueos.push({ local_id: p.local_id, fecha: p.fecha, desde: p.desde, hasta: p.hasta })
-      if (!p.valor && i >= 0) bloqueos.splice(i, 1)
+      const h = (x) => String(x).slice(0, 5)
+      if (p.valor) {
+        if (!bloqueos.some((b) => b.local_id === p.local_id && b.fecha === p.fecha && h(b.desde) === h(p.desde))) {
+          bloqueos.push({ local_id: p.local_id, fecha: p.fecha, desde: p.desde, hasta: p.hasta })
+        }
+        return
+      }
+      for (let i = bloqueos.length - 1; i >= 0; i--) {
+        const b = bloqueos[i]
+        if (b.local_id === p.local_id && b.fecha === p.fecha && h(b.desde) < h(p.hasta) && h(b.hasta) > h(p.desde)) bloqueos.splice(i, 1)
+      }
     }),
   }
   return db
@@ -411,6 +421,34 @@ describe('/panel/reactivar', () => {
     expect(db.reactivar).not.toHaveBeenCalled()
   })
 
+  it('hoy, la hora ya pasó pero el turno sigue -> se deshace la cancelación (también con antelación mínima)', async () => {
+    // Sábado 13:00 cancelada por error; a las 13:05 de Madrid se deshace. Antelación de 60 min: no aplica.
+    const db = crearBase({ reservas: [{ fecha: SABADO, hora: '13:00', comensales: 4, nombre: 'Uno', telefono: '600000001', estado: 'cancelada' }] })
+    db.obtenerLocalPorId.mockImplementation(async (id) => (id === LA.id ? { ...LA, antelacion_min_minutos: 60 } : null))
+    const d = { ...deps(db), ahora: () => new Date('2026-12-12T12:05:00Z') }
+    const r = await pedir(panelReactivar, { local_id: LA.id, reserva_id: db.filas[0].id }, d)
+    expect(r.body).toEqual({ ok: true, reserva_id: db.filas[0].id })
+    expect(db.filas[0].estado).toBe('confirmada')
+    expect(db.reactivar).toHaveBeenCalledWith(expect.objectContaining({ aforo: 40, desde: '13:00', hasta: '16:00', forzar: false }))
+  })
+
+  it('hoy, turno en curso pero lleno -> sin_aforo; con forzar -> ok (las reglas siguen)', async () => {
+    const llena = [10, 10, 10, 8].map((c, i) => ({ fecha: SABADO, hora: '14:00', comensales: c, nombre: `N${i}`, telefono: `60000001${i}` }))
+    const db = crearBase({ reservas: [...llena, { fecha: SABADO, hora: '13:00', comensales: 4, nombre: 'Cinco', telefono: '600000005', estado: 'cancelada' }] })
+    const d = { ...deps(db), ahora: () => new Date('2026-12-12T12:05:00Z') }
+    const id = db.filas[4].id
+    expect((await pedir(panelReactivar, { local_id: LA.id, reserva_id: id }, d)).body).toMatchObject({ ok: false, motivo: 'sin_aforo', ocupados: 38, aforo: 40 })
+    expect(db.reactivar).not.toHaveBeenCalled()
+    expect((await pedir(panelReactivar, { local_id: LA.id, reserva_id: id, forzar: true }, d)).body).toEqual({ ok: true, reserva_id: id })
+  })
+
+  it('hoy, el turno ya terminó -> pasado, ni con forzar', async () => {
+    const db = crearBase({ reservas: [{ fecha: SABADO, hora: '13:00', comensales: 2, nombre: 'Uno', telefono: '600000001', estado: 'cancelada' }] })
+    const d = { ...deps(db), ahora: () => new Date('2026-12-12T15:00:00Z') } // 16:00 de Madrid: la comida acabó
+    expect((await pedir(panelReactivar, { local_id: LA.id, reserva_id: db.filas[0].id, forzar: true }, d)).body).toEqual({ ok: false, motivo: 'pasado' })
+    expect(db.reactivar).not.toHaveBeenCalled()
+  })
+
   it('día cerrado -> cerrado; fuera de turno -> fuera_de_horario', async () => {
     const db = crearBase({
       reservas: [
@@ -490,6 +528,16 @@ describe('/panel/contacto-nota', () => {
     expect((await pedir(panelContactoNota, { local_id: LA.id, telefono: '600000021', nota: null }, d)).body).toEqual({ ok: true })
   })
 
+  it('sin el campo nota -> datos_invalidos y la nota que había sigue (solo se borra con nota vacía o null)', async () => {
+    const db = crearBase()
+    const d = deps(db)
+    db.notas.set(`${LA.id}|600000021`, 'Alérgico al marisco')
+    const r = await pedir(panelContactoNota, { local_id: LA.id, telefono: '600000021' }, d)
+    expect(r.body).toEqual({ ok: false, motivo: 'datos_invalidos' })
+    expect(db.notaContacto).not.toHaveBeenCalled()
+    expect(db.notas.get(`${LA.id}|600000021`)).toBe('Alérgico al marisco')
+  })
+
   it('teléfono imposible -> telefono_no_valido; más de 500 -> datos_invalidos; sin la base', async () => {
     const db = crearBase()
     const d = deps(db)
@@ -522,6 +570,21 @@ describe('/panel/bloquear-turno', () => {
     expect((await pedir(panelBloquearTurno, { local_id: LA.id, fecha: DOMINGO, desde: '20:30', valor: false }, d)).body).toMatchObject({ ok: true })
     expect(db.bloqueosGuardados).toHaveLength(0)
     expect((await pedir(panelBloquearTurno, { local_id: LA.id, fecha: DOMINGO, desde: '13:00', valor: false }, d)).body).toEqual({ ok: true, reservas_en_turno: 0 })
+  })
+
+  it('la cena se bloqueó a las 20:30 y luego se adelantó a las 20:00: desbloquear la quita de verdad', async () => {
+    const db = crearBase()
+    db.bloqueosGuardados.push({ local_id: LA.id, fecha: DOMINGO, desde: '20:30:00', hasta: '23:30:00' })
+    db.bloqueosGuardados.push({ local_id: LA.id, fecha: DOMINGO, desde: '13:00:00', hasta: '16:00:00' })
+    const adelantada = [TURNOS[0], { ...TURNOS[1], desde: '20:00' }]
+    db.obtenerLocalPorId.mockImplementation(async (id) => (id === LA.id ? { ...LA, turnos: adelantada } : null))
+    const d = deps(db)
+    const r = await pedir(panelBloquearTurno, { local_id: LA.id, fecha: DOMINGO, desde: '20:00', valor: false }, d)
+    expect(r.body).toMatchObject({ ok: true })
+    expect(db.bloquearTurno).toHaveBeenCalledWith(expect.objectContaining({ desde: '20:00', hasta: '23:30', valor: false }))
+    // La comida sigue bloqueada; la cena ya no: el agente vuelve a dar mesa.
+    expect(db.bloqueosGuardados).toEqual([{ local_id: LA.id, fecha: DOMINGO, desde: '13:00:00', hasta: '16:00:00' }])
+    expect((await pedir(panelReservar, PIDE, d)).body).toMatchObject({ ok: true })
   })
 
   it('un turno ya terminado -> pasado; el turno en curso sí se bloquea', async () => {
@@ -605,7 +668,7 @@ describe('db.js: métodos nuevos (escritura por id con el local en la misma peti
     expect(f.pedidas[1].url).toContain(`local_id=eq.${LA.id}&telefono=eq.%2B442079460958`)
   })
 
-  it('bloquearTurno: insert ignorando duplicados; quitar -> DELETE por local, fecha y desde', async () => {
+  it('bloquearTurno: insert ignorando duplicados; quitar -> DELETE de los bloqueos de ese día que se solapan con el turno', async () => {
     const f = fetchFalso([{ status: 201, cuerpo: null }, { status: 204 }])
     await db(f).bloquearTurno({ local_id: LA.id, fecha: DOMINGO, desde: '20:30', hasta: '23:30', valor: true, usuario_id: USUARIO })
     expect(f.pedidas[0].url).toContain('tobook_bloqueos?on_conflict=local_id,fecha,desde')
@@ -613,7 +676,8 @@ describe('db.js: métodos nuevos (escritura por id con el local en la misma peti
     expect(f.pedidas[0].body).toEqual({ local_id: LA.id, fecha: DOMINGO, desde: '20:30', hasta: '23:30', creado_por: USUARIO })
     await db(f).bloquearTurno({ local_id: LA.id, fecha: DOMINGO, desde: '20:30', hasta: '23:30', valor: false, usuario_id: USUARIO })
     expect(f.pedidas[1].method).toBe('DELETE')
-    expect(f.pedidas[1].url).toContain(`tobook_bloqueos?local_id=eq.${LA.id}&fecha=eq.${DOMINGO}&desde=eq.20:30`)
+    expect(f.pedidas[1].url).toContain(`tobook_bloqueos?local_id=eq.${LA.id}&fecha=eq.${DOMINGO}&desde=lt.23:30&hasta=gt.20:30`)
+    expect(f.pedidas[1].url).not.toContain('desde=eq.')
   })
 
   it('reservasEnTurno y reservaPorId leen solo del local', async () => {
