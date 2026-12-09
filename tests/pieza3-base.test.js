@@ -18,6 +18,8 @@
 //     la llamada a realtime.send está dentro de un bloque «exception when others».
 //   * anon no ejecuta ninguna función nueva.
 //
+// PostgREST exige las mismas claves en todas las filas de una inserción en bloque.
+//
 // Datos inventados (Casa Lola, 600 000 0xx). Todo lo creado lleva un sufijo al azar y se borra
 // en afterAll.
 
@@ -174,6 +176,8 @@ if (ES_LA_DE_VERDAD) {
       nombre: `PRUEBA pieza3 ${sufijo}`,
       telefono: '600000040',
       estado: 'confirmada',
+      origen: 'agente',
+      sustituye_a: null,
       ...extra,
     })
 
@@ -193,7 +197,7 @@ if (ES_LA_DE_VERDAD) {
         },
         {
           nombre: `PRUEBA pieza3 Lola Playa ${sufijo}`, cuenta_id: C2, grupo_max: 10, turnos,
-          activo: false, estado: 'prueba',
+          activo: false, estado: 'prueba', telefono_aviso: null,
         },
       ])).map((l) => l.id)
       creado.locales.push(LA, LB)
@@ -243,7 +247,7 @@ if (ES_LA_DE_VERDAD) {
           inicio: '2030-03-10T12:00:00Z', duracion_s: 61 },
         { call_id: `p3-${sufijo}-m2`, local_id: LA, tipo: 'phone_call', desde: '+34600000023',
           inicio: '2030-03-11T12:00:00Z', duracion_s: 30 },
-        { call_id: `p3-${sufijo}-web`, local_id: LA, tipo: 'web_call',
+        { call_id: `p3-${sufijo}-web`, local_id: LA, tipo: 'web_call', desde: null,
           inicio: '2030-03-12T12:00:00Z', duracion_s: 300 },
         // 23:30 UTC del 31 de marzo = 01:30 del 1 de abril en Madrid (ya en horario de verano).
         { call_id: `p3-${sufijo}-abril`, local_id: LA, tipo: 'phone_call', desde: '+34600000024',
