@@ -351,6 +351,47 @@ export function reglasLegibles(local) {
   ) && (local.dias_cerrados === null || local.dias_cerrados === undefined || Array.isArray(local.dias_cerrados))
 }
 
+// Las horas de un turno tal como las exige el check de la base: 'HH:MM' de ancho fijo (así el
+// orden de texto es el orden horario). Aquí no vale «9:30» ni «14:00:00».
+const HORA_TURNO = /^([01][0-9]|2[0-3]):[0-5][0-9]$/
+
+/**
+ * ¿Son estos turnos válidos para guardarlos? Las mismas reglas que tobook_turnos_validos
+ * (supabase/tobook_fase0.sql, 1b): una lista (vacía vale); cada turno con `dias` no vacío de
+ * enteros 1..7, `desde` y `hasta` 'HH:MM' con desde < hasta, `aforo` entero de 1 a 999999; y dos
+ * turnos que comparten algún día no se solapan ([desde, hasta) semiabiertos: 13-16 y 16-18 valen).
+ * Lo usa /panel/ajustes para contestar `datos_invalidos` con `campo:'turnos'` antes de escribir.
+ */
+export function turnosValidos(turnos) {
+  if (!Array.isArray(turnos)) return false
+  const bien = turnos.every(
+    (t) =>
+      t !== null &&
+      typeof t === 'object' &&
+      !Array.isArray(t) &&
+      Array.isArray(t.dias) &&
+      t.dias.length > 0 &&
+      t.dias.every((d) => Number.isInteger(d) && d >= 1 && d <= 7) &&
+      typeof t.desde === 'string' &&
+      typeof t.hasta === 'string' &&
+      HORA_TURNO.test(t.desde) &&
+      HORA_TURNO.test(t.hasta) &&
+      t.desde < t.hasta &&
+      Number.isInteger(t.aforo) &&
+      t.aforo >= 1 &&
+      t.aforo <= 999999
+  )
+  if (!bien) return false
+  for (let i = 0; i < turnos.length; i++) {
+    for (let j = i + 1; j < turnos.length; j++) {
+      const a = turnos[i]
+      const b = turnos[j]
+      if (a.dias.some((d) => b.dias.includes(d)) && a.desde < b.hasta && b.desde < a.hasta) return false
+    }
+  }
+  return true
+}
+
 // ─── teléfono de confianza (cancelar y cambiar) ─────────────────────────────────────
 //
 // Para tocar una reserva YA HECHA (cancelar, cambiar) solo vale el número desde el que se llama
@@ -500,10 +541,41 @@ export const leerReservas = (xs) =>
 const DIAS_ALTERNATIVAS = 7
 
 /**
- * Evalúa el pedido con la ocupación real. Nunca dice «cabe» sin haber leído la ocupación.
+ * Turnos bloqueados del local entre dos fechas (db.bloqueos, tabla tobook_bloqueos).
+ * Una base sin el método (las simuladas de las pruebas de siempre) = sin bloqueos, mismo criterio
+ * que reservaDeLlamada en reservar.js. Si existe y falla, o no devuelve una lista, rechaza: quien
+ * llama responde motivo 'error' (nunca «cabe» sin saber si el turno está bloqueado).
+ */
+export async function leerBloqueos(db, localId, desde, hasta) {
+  if (typeof db?.bloqueos !== 'function') return []
+  const bloqueos = await db.bloqueos(localId, desde, hasta)
+  if (!Array.isArray(bloqueos)) throw new Error('bloqueos_ilegibles')
+  return bloqueos
+}
+
+/**
+ * Cambiar una reserva a un turno BLOQUEADO. Bloquear es que no entre más gente (diseño, decisión
+ * 4): lo que ya está dentro se puede corregir (nombre, nota, otra hora del mismo turno) o bajar de
+ * personas, pero no subir ni meter otra desde fuera. El servidor no sabe dónde está la reserva
+ * vieja (la busca tobook_cambiar), así que le pasa como aforo lo que YA hay en el turno, nunca más
+ * que el aforo real. La base cuenta el turno SIN la vieja en la misma transacción: si la vieja
+ * estaba dentro, cabe con sus personas o menos; si venía de fuera, no cabe nadie. Un cambio que
+ * no mueve nada (sin_cambios) la base lo resuelve antes de mirar el aforo.
+ * -> aforo para tobook_cambiar (0 = el turno está vacío: la vieja no está dentro y no cabe nadie).
+ * Si no se puede leer la ocupación, rechaza: quien llama responde 'error' (nunca «cabe» sin saber).
+ */
+export async function aforoDeTurnoBloqueado(db, local, fecha, turno) {
+  const filas = await db.ocupacion(local.id, fecha, fecha)
+  if (!Array.isArray(filas)) throw new Error('ocupacion_ilegible')
+  return Math.min(turno.aforo, ocupadosEnTurno(filas, fecha, turno))
+}
+
+/**
+ * Evalúa el pedido con la ocupación real y los turnos bloqueados (leídos a la vez y para el mismo
+ * rango de días). Nunca dice «cabe» sin haber leído las dos cosas.
  * @returns {Promise<
- *   {estado:'cabe', turno, filas} |
- *   {estado:'no_cabe', motivo, turno?, alternativas} |
+ *   {estado:'cabe', turno, filas, bloqueos} |
+ *   {estado:'no_cabe', motivo, turno?, bloqueado?, alternativas, bloqueos?} |
  *   {estado:'error', fase, error}>}
  */
 export async function evaluar(db, local, pedido, ahora) {
@@ -519,10 +591,11 @@ async function evaluarSinProteger(db, local, pedido, ahora) {
   const previo = comprobarHueco(local, 0, pedido, ahora)
   if (previo.motivo === 'error') return { estado: 'error', fase: 'reglas', error: new Error('reglas') }
 
-  const leer = () => db.ocupacion(local.id, pedido.fecha, sumarDias(pedido.fecha, DIAS_ALTERNATIVAS))
-  const alternativas = (filas) => {
+  const hasta = sumarDias(pedido.fecha, DIAS_ALTERNATIVAS)
+  const leer = () => Promise.all([db.ocupacion(local.id, pedido.fecha, hasta), leerBloqueos(db, local.id, pedido.fecha, hasta)])
+  const alternativas = (filas, bloqueos) => {
     try {
-      return conHablada(calcularAlternativas(local, filas, pedido, ahora, 2), ahora)
+      return conHablada(calcularAlternativas(local, filas, pedido, ahora, 2, bloqueos), ahora)
     } catch {
       return []
     }
@@ -534,7 +607,7 @@ async function evaluarSinProteger(db, local, pedido, ahora) {
     let alts = []
     if (previo.motivo !== 'datos_invalidos' && previo.motivo !== 'grupo_grande') {
       try {
-        alts = alternativas(await leer())
+        alts = alternativas(...(await leer()))
       } catch {
         alts = []
       }
@@ -543,24 +616,34 @@ async function evaluarSinProteger(db, local, pedido, ahora) {
   }
 
   let filas
+  let bloqueos
   let ocupados
   try {
-    filas = await leer()
+    ;[filas, bloqueos] = await leer()
     ocupados = ocupadosEnTurno(filas, pedido.fecha, previo.turno)
   } catch (e) {
     return { estado: 'error', fase: 'ocupacion', error: e }
   }
-  const final = comprobarHueco(local, ocupados, pedido, ahora)
+  const final = comprobarHueco(local, ocupados, pedido, ahora, bloqueos)
   if (final.motivo === 'error') return { estado: 'error', fase: 'reglas', error: new Error('reglas') }
-  if (!final.cabe) return { estado: 'no_cabe', motivo: final.motivo, turno: final.turno, alternativas: alternativas(filas) }
-  return { estado: 'cabe', turno: final.turno, filas }
+  if (!final.cabe) {
+    return {
+      estado: 'no_cabe',
+      motivo: final.motivo,
+      turno: final.turno,
+      ...(final.bloqueado === true ? { bloqueado: true } : {}),
+      alternativas: alternativas(filas, bloqueos),
+      bloqueos,
+    }
+  }
+  return { estado: 'cabe', turno: final.turno, filas, bloqueos }
 }
 
-/** Alternativas cuando la base dice sin_aforo: el turno pedido se da por lleno. */
-export function alternativasTrasLleno(local, filas, pedido, turno, ahora) {
+/** Alternativas cuando la base dice sin_aforo: el turno pedido se da por lleno. Nunca un turno bloqueado. */
+export function alternativasTrasLleno(local, filas, pedido, turno, ahora, bloqueos = []) {
   try {
     const conLleno = [...(filas ?? []), { fecha: pedido.fecha, hora: turno.desde, comensales: turno.aforo }]
-    return conHablada(calcularAlternativas(local, conLleno, pedido, ahora, 2), ahora)
+    return conHablada(calcularAlternativas(local, conLleno, pedido, ahora, 2, bloqueos), ahora)
   } catch {
     return []
   }

@@ -1,9 +1,13 @@
 // Acceso a Supabase por PostgREST, con fetch nativo (sin SDK).
 //
 //   crearDb({ url, clave, fetch?, timeoutMs? })
-//     -> { obtenerLocalPorNumero, obtenerLocalPorId, ocupacion, reservar, reservaDeLlamada, cancelar, cambiar,
+//     -> { obtenerLocalPorNumero, obtenerLocalPorId, ocupacion, bloqueos, reservar, reservaDeLlamada, cancelar, cambiar,
 //          guardarLlamada, apuntarAccion, guardarPendiente,
-//          usuarioDeToken, accesosDeUsuario, cancelarPorId, marcarNoPresentado }   (las 4 últimas: panel)
+//          usuarioDeToken, accesosDeUsuario, cancelarPorId, marcarNoPresentado,          (panel)
+//          reservaPorId, datosReserva, reactivar, pendienteAtendido, notaContacto,
+//          reservasEnTurno, bloquearTurno,                                               (panel, pieza 3)
+//          actualizarLocal, reservasDesde, miembrosDeCuenta, miembroPorId, anadirMiembro,
+//          quitarMiembro, usuarioPorEmail, crearUsuarioConfirmado }                      (dueño, pieza 3)
 //
 // - Clave secreta nueva (sb_secret_...) en la cabecera `apikey` (doc de Supabase: las claves
 //   nuevas van en `apikey`, no en Authorization). Entra como service_role.
@@ -35,6 +39,16 @@ const COLUMNAS_LOCAL = [
 // aquí se acepta cualquier E.164 y la base dirá que no existe). Lo demás no llega a la base.
 const E164 = /^\+[1-9][0-9]{6,14}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/
+const HORA = /^\d{2}:\d{2}(:\d{2})?$/
+const COLUMNAS_MIEMBRO = 'id,usuario_id,cuenta_id,papel,local_id,email'
+// reservasDesde pide de 1000 en 1000 (el db-max-rows de Supabase) y como mucho 100 páginas.
+const PAGINA_RESERVAS = 1000
+const MAX_PAGINAS_RESERVAS = 100
+// Mismo formato que el check de tobook_reservas.telefono y tobook_contactos_notas.telefono.
+const TELEFONO_BASE = /^(\+[0-9]{6,15}|[0-9]{6,15})$/
+// Lo que /panel/reserva-datos puede sustituir de una reserva.
+const DATOS_RESERVA = ['nombre', 'telefono', 'notas']
 // Columnas de tobook_llamadas que escribe guardarLlamada (call_id aparte; `acciones` es de
 // apuntarAccion y `creado_en` de la base).
 const COLUMNAS_LLAMADA = [
@@ -150,6 +164,31 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
       const filas = await rpc('tobook_ocupacion', { p_local: localId, p_fecha_desde: desde, p_fecha_hasta: hasta })
       if (!Array.isArray(filas)) throw new ErrorBase('respuesta_rara')
       return filas
+    },
+
+    /**
+     * [{fecha, desde, hasta}] de los turnos bloqueados del local entre dos fechas ISO (incluidas),
+     * de tobook_bloqueos (supabase/tobook_pieza3.sql). Las horas vienen como 'HH:MM:SS'.
+     * Doc de PostgREST «Tables and Views → Horizontal Filtering» (Context7, 9-dic-2026): varias
+     * condiciones sobre la misma columna se suman con AND (fecha=gte.X&fecha=lte.Y).
+     * Local o fechas mal formados no llegan a la base: rechaza (nunca «sin bloqueos» por un dato malo).
+     * Sin la tabla en la base (tobook_pieza3.sql sin aplicar) PostgREST da 404 y esto rechaza: el
+     * agente deja de reservar (falla cerrado). Por eso el SQL va a la base ANTES que este servidor
+     * a Railway (servidor/README.md, «Primero la base, después el servidor»).
+     */
+    async bloqueos(localId, desde, hasta) {
+      const local = typeof localId === 'string' ? localId.trim() : ''
+      if (!local) throw new ErrorBase('sin_local')
+      if (typeof desde !== 'string' || typeof hasta !== 'string' || !FECHA_ISO.test(desde) || !FECHA_ISO.test(hasta)) {
+        throw new ErrorBase('fechas_no_validas')
+      }
+      const filas = await pedir(
+        `tobook_bloqueos?select=fecha,desde,hasta&local_id=eq.${encodeURIComponent(local)}` +
+          `&fecha=gte.${desde}&fecha=lte.${hasta}&order=fecha.asc,desde.asc`,
+        { method: 'GET' }
+      )
+      if (!Array.isArray(filas) || !filas.every(esLocal)) throw new ErrorBase('respuesta_rara')
+      return filas.map((f) => ({ fecha: f.fecha, desde: f.desde, hasta: f.hasta }))
     },
 
     /**
@@ -435,6 +474,336 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
       )
       if (!Array.isArray(tocadas)) throw new ErrorBase('respuesta_rara')
       return tocadas.length > 0 ? { ok: true } : { ok: false, motivo: 'no_encontrada' }
+    },
+
+    // ─── panel, día a día (pieza 3, tarea 3; tablas en supabase/tobook_pieza3.sql) ─────────
+    //
+    // Toda escritura por id lleva el filtro local_id EN LA MISMA PETICIÓN: un id de otro local no
+    // toca nada (lista vacía = no_encontrada). Doc de PostgREST v14 «Tables and Views → Update,
+    // Delete, Upsert / On Conflict» (Context7, 9-dic-2026): on_conflict admite varias columnas
+    // separadas por comas (la clave única entera); DELETE con filtros borra solo lo que cumple.
+
+    /**
+     * La reserva de ESE local por su id, para reactivarla: { id, fecha, hora, comensales, estado,
+     * origen, sustituida } o null. sustituida = otra reserva la sustituye (se cambió, no se canceló).
+     */
+    async reservaPorId(local_id, reserva_id) {
+      const local = typeof local_id === 'string' ? local_id.trim() : ''
+      const id = typeof reserva_id === 'string' ? reserva_id.trim() : ''
+      if (!UUID.test(local) || !UUID.test(id)) return null
+      const filas = await pedir(
+        `tobook_reservas?select=id,fecha,hora,comensales,estado,origen&id=eq.${encodeURIComponent(id)}&local_id=eq.${encodeURIComponent(local)}&limit=1`,
+        { method: 'GET' }
+      )
+      if (!Array.isArray(filas)) throw new ErrorBase('respuesta_rara')
+      const r = filas[0] ?? null
+      if (r === null) return null
+      if (!esLocal(r)) throw new ErrorBase('respuesta_rara')
+      let sustituida = false
+      if (r.estado === 'cancelada') {
+        const nuevas = await pedir(
+          `tobook_reservas?select=id&sustituye_a=eq.${encodeURIComponent(id)}&local_id=eq.${encodeURIComponent(local)}&limit=1`,
+          { method: 'GET' }
+        )
+        if (!Array.isArray(nuevas)) throw new ErrorBase('respuesta_rara')
+        sustituida = nuevas.length > 0
+      }
+      return { id: r.id, fecha: r.fecha, hora: r.hora, comensales: r.comensales, estado: r.estado, origen: r.origen, sustituida }
+    },
+
+    /**
+     * Sustituye nombre, teléfono y/o nota de una reserva NO cancelada de ese local (aunque su hora ya
+     * haya pasado). `cambios` solo con esas claves; telefono null = quitarlo, y eso solo en las del
+     * personal (el check de la base lo exige igual): el filtro origen=eq.personal va en el PATCH.
+     * -> { ok:true } | { ok:false, motivo: 'no_encontrada' | 'cambiada' | 'telefono_obligatorio' }
+     */
+    async datosReserva(local_id, reserva_id, cambios = {}) {
+      const local = typeof local_id === 'string' ? local_id.trim() : ''
+      const id = typeof reserva_id === 'string' ? reserva_id.trim() : ''
+      if (!UUID.test(local) || !UUID.test(id)) return { ok: false, motivo: 'no_encontrada' }
+      const cuerpo = {}
+      for (const k of DATOS_RESERVA) if (Object.hasOwn(cambios ?? {}, k)) cuerpo[k] = cambios[k]
+      if (Object.keys(cuerpo).length === 0) throw new ErrorBase('sin_cambios')
+      if (cuerpo.nombre !== undefined && textoValido(cuerpo.nombre) === null) throw new ErrorBase('sin_nombre')
+      if (cuerpo.telefono !== undefined && cuerpo.telefono !== null && !(typeof cuerpo.telefono === 'string' && TELEFONO_BASE.test(cuerpo.telefono))) {
+        throw new ErrorBase('telefono_no_valido')
+      }
+      const quitaTelefono = Object.hasOwn(cuerpo, 'telefono') && cuerpo.telefono === null
+      const filtro = `id=eq.${encodeURIComponent(id)}&local_id=eq.${encodeURIComponent(local)}`
+      const tocadas = await pedir(
+        `tobook_reservas?${filtro}&estado=neq.cancelada${quitaTelefono ? '&origen=eq.personal' : ''}&select=id`,
+        { method: 'PATCH', body: JSON.stringify(cuerpo), prefer: 'return=representation' }
+      )
+      if (!Array.isArray(tocadas)) throw new ErrorBase('respuesta_rara')
+      if (tocadas.length > 0) return { ok: true }
+      // No se tocó: ¿por qué? (solo lectura, del mismo local)
+      const filas = await pedir(`tobook_reservas?${filtro}&select=estado,origen&limit=1`, { method: 'GET' })
+      if (!Array.isArray(filas)) throw new ErrorBase('respuesta_rara')
+      const r = filas[0]
+      if (!esLocal(r)) return { ok: false, motivo: 'no_encontrada' }
+      if (r.estado !== 'cancelada') return quitaTelefono ? { ok: false, motivo: 'telefono_obligatorio' } : { ok: false, motivo: 'no_encontrada' }
+      const nuevas = await pedir(
+        `tobook_reservas?select=id&sustituye_a=eq.${encodeURIComponent(id)}&local_id=eq.${encodeURIComponent(local)}&limit=1`,
+        { method: 'GET' }
+      )
+      if (!Array.isArray(nuevas)) throw new ErrorBase('respuesta_rara')
+      return { ok: false, motivo: nuevas.length > 0 ? 'cambiada' : 'no_encontrada' }
+    },
+
+    /**
+     * rpc tobook_reactivar (supabase/tobook_pieza3.sql, solo service_role): devuelve una cancelada a
+     * confirmada si cabe, con el mismo bloqueo que tobook_reservar. Devuelve su jsonb tal cual:
+     * {ok:true, reserva_id} | {ok:false, motivo:'no_encontrada'|'cambiada'|'sin_aforo'|'local_desconocido', …}
+     */
+    async reactivar(p = {}) {
+      const r = await rpc('tobook_reactivar', {
+        p_local: p.local_id,
+        p_reserva: p.reserva_id,
+        p_aforo: p.aforo,
+        p_desde: p.desde,
+        p_hasta: p.hasta,
+        p_forzar: p.forzar === true,
+      })
+      if (r !== null && (typeof r !== 'object' || Array.isArray(r))) throw new ErrorBase('respuesta_rara')
+      return r
+    },
+
+    /** Marca (valor true) o desmarca un pendiente de ESE local. -> { ok } | { ok:false, motivo:'no_encontrada' } */
+    async pendienteAtendido(local_id, pendiente_id, valor, usuario_id, instante) {
+      const local = typeof local_id === 'string' ? local_id.trim() : ''
+      const id = typeof pendiente_id === 'string' ? pendiente_id.trim() : ''
+      if (!UUID.test(local) || !UUID.test(id) || typeof valor !== 'boolean') return { ok: false, motivo: 'no_encontrada' }
+      const cambio = valor
+        ? { atendido_en: instante, atendido_por: typeof usuario_id === 'string' && UUID.test(usuario_id) ? usuario_id : null }
+        : { atendido_en: null, atendido_por: null }
+      if (valor && !(typeof instante === 'string' && !Number.isNaN(Date.parse(instante)))) throw new ErrorBase('instante_no_valido')
+      const tocadas = await pedir(
+        `tobook_pendientes?id=eq.${encodeURIComponent(id)}&local_id=eq.${encodeURIComponent(local)}&select=id`,
+        { method: 'PATCH', body: JSON.stringify(cambio), prefer: 'return=representation' }
+      )
+      if (!Array.isArray(tocadas)) throw new ErrorBase('respuesta_rara')
+      return tocadas.length > 0 ? { ok: true } : { ok: false, motivo: 'no_encontrada' }
+    },
+
+    /**
+     * Nota fija de un contacto (tobook_contactos_notas, clave local_id + telefono). nota null = se
+     * borra. El teléfono ya normalizado (mismo formato que tobook_reservas.telefono).
+     */
+    async notaContacto(local_id, telefono, nota, usuario_id, instante) {
+      const local = typeof local_id === 'string' ? local_id.trim() : ''
+      if (!UUID.test(local)) throw new ErrorBase('sin_local')
+      if (typeof telefono !== 'string' || !TELEFONO_BASE.test(telefono)) throw new ErrorBase('telefono_no_valido')
+      const filtro = `local_id=eq.${encodeURIComponent(local)}&telefono=eq.${encodeURIComponent(telefono)}`
+      if (nota === null) {
+        await pedir(`tobook_contactos_notas?${filtro}`, { method: 'DELETE', prefer: 'return=minimal', sinCuerpo: true })
+        return
+      }
+      if (textoValido(nota) === null || nota.length > 500) throw new ErrorBase('nota_no_valida')
+      await pedir('tobook_contactos_notas?on_conflict=local_id,telefono', {
+        method: 'POST',
+        body: JSON.stringify({
+          local_id: local,
+          telefono,
+          nota,
+          actualizado_en: instante,
+          actualizado_por: typeof usuario_id === 'string' && UUID.test(usuario_id) ? usuario_id : null,
+        }),
+        prefer: 'resolution=merge-duplicates,return=minimal',
+        sinCuerpo: true,
+      })
+    },
+
+    /** Número de reservas confirmadas de ese local en el turno [desde, hasta) de ese día. */
+    async reservasEnTurno(local_id, fecha, desde, hasta) {
+      const local = typeof local_id === 'string' ? local_id.trim() : ''
+      if (!UUID.test(local)) throw new ErrorBase('sin_local')
+      if (!FECHA_ISO.test(String(fecha)) || !HORA.test(String(desde)) || !HORA.test(String(hasta))) throw new ErrorBase('datos_no_validos')
+      const filas = await pedir(
+        `tobook_reservas?select=id&local_id=eq.${encodeURIComponent(local)}&fecha=eq.${fecha}&estado=eq.confirmada` +
+          `&hora=gte.${desde}&hora=lt.${hasta}`,
+        { method: 'GET' }
+      )
+      if (!Array.isArray(filas)) throw new ErrorBase('respuesta_rara')
+      return filas.length
+    },
+
+    /**
+     * Bloquea (valor true) o desbloquea un turno de un día (tobook_bloqueos, única por local, fecha
+     * y desde). Bloquear dos veces no duplica (ignore-duplicates); desbloquear uno que no existe no
+     * falla (DELETE sin filas).
+     * Desbloquear borra TODOS los bloqueos de ese día que se solapan con el turno [desde, hasta), no
+     * solo el de ese `desde` exacto: es lo mismo que mira el agente (turnoBloqueado, aforo.js). Así, si
+     * el turno cambió de hora después de bloquearlo (cena bloqueada a las 20:30 y adelantada a las
+     * 20:00), desbloquear lo quita de verdad en vez de contestar ok sin cambiar nada.
+     */
+    async bloquearTurno(p = {}) {
+      const local = typeof p.local_id === 'string' ? p.local_id.trim() : ''
+      if (!UUID.test(local)) throw new ErrorBase('sin_local')
+      if (!FECHA_ISO.test(String(p.fecha)) || !HORA.test(String(p.desde)) || !HORA.test(String(p.hasta)) || typeof p.valor !== 'boolean') {
+        throw new ErrorBase('datos_no_validos')
+      }
+      if (!p.valor) {
+        await pedir(`tobook_bloqueos?local_id=eq.${encodeURIComponent(local)}&fecha=eq.${p.fecha}&desde=lt.${p.hasta}&hasta=gt.${p.desde}`, {
+          method: 'DELETE',
+          prefer: 'return=minimal',
+          sinCuerpo: true,
+        })
+        return
+      }
+      await pedir('tobook_bloqueos?on_conflict=local_id,fecha,desde', {
+        method: 'POST',
+        body: JSON.stringify({
+          local_id: local,
+          fecha: p.fecha,
+          desde: p.desde,
+          hasta: p.hasta,
+          creado_por: typeof p.usuario_id === 'string' && UUID.test(p.usuario_id) ? p.usuario_id : null,
+        }),
+        prefer: 'resolution=ignore-duplicates,return=minimal',
+        sinCuerpo: true,
+      })
+    },
+
+    // ─── panel, rutas del dueño (pieza 3, tarea 4) ────────────────────────────────────────
+    //
+    // Las escrituras llevan su filtro (id del local; id, cuenta y papel del miembro) en la misma
+    // petición. Los usuarios se crean y buscan con la API de administración de Supabase Auth
+    // (/auth/v1/admin/users), con la clave secreta en `apikey` y SIN Authorization: las claves
+    // nuevas (sb_secret_…) no son JWT y la pasarela entra como service_role (doc de Supabase
+    // «Migrating to new API keys» y código de supabase/auth admin.go, Context7, 9-dic-2026).
+
+    /**
+     * Cambia columnas de un local (la ruta ya ha filtrado cuáles). -> { ok:true } | no_encontrada.
+     * Un check de la base (turnos, extras, cómo llegar, aviso) rechaza con ErrorBase http_400_23514.
+     */
+    async actualizarLocal(local_id, cambios) {
+      const local = typeof local_id === 'string' ? local_id.trim() : ''
+      if (!UUID.test(local)) return { ok: false, motivo: 'no_encontrada' }
+      if (!esLocal(cambios) || Object.keys(cambios).length === 0) throw new ErrorBase('sin_cambios')
+      const tocadas = await pedir(`tobook_locales?id=eq.${encodeURIComponent(local)}&select=id`, {
+        method: 'PATCH',
+        body: JSON.stringify(cambios),
+        prefer: 'return=representation',
+      })
+      if (!Array.isArray(tocadas)) throw new ErrorBase('respuesta_rara')
+      return tocadas.length > 0 ? { ok: true } : { ok: false, motivo: 'no_encontrada' }
+    },
+
+    /**
+     * [{ fecha, hora }] de TODAS las reservas confirmadas del local desde esa fecha (incluida).
+     * PostgREST corta en silencio en db-max-rows (1000 en Supabase): se pide por páginas, en orden
+     * fijo, hasta una página vacía (así tampoco se queda corta si el corte es menor que la página).
+     * Si una página falla, la excepción sube: nunca una lista corta (el aviso hay_afectadas se fía).
+     */
+    async reservasDesde(local_id, fecha) {
+      const local = typeof local_id === 'string' ? local_id.trim() : ''
+      if (!UUID.test(local)) throw new ErrorBase('sin_local')
+      if (!FECHA_ISO.test(String(fecha))) throw new ErrorBase('fechas_no_validas')
+      const todas = []
+      for (let pagina = 0; ; pagina++) {
+        if (pagina >= MAX_PAGINAS_RESERVAS) throw new ErrorBase('demasiadas_reservas')
+        const filas = await pedir(
+          `tobook_reservas?select=fecha,hora&local_id=eq.${encodeURIComponent(local)}&estado=eq.confirmada&fecha=gte.${fecha}` +
+            `&order=fecha.asc,hora.asc,id.asc&limit=${PAGINA_RESERVAS}&offset=${todas.length}`,
+          { method: 'GET' }
+        )
+        if (!Array.isArray(filas) || !filas.every(esLocal)) throw new ErrorBase('respuesta_rara')
+        if (filas.length === 0) return todas
+        for (const f of filas) todas.push({ fecha: f.fecha, hora: f.hora })
+      }
+    },
+
+    /** Filas de tobook_miembros de una cuenta: [{ id, usuario_id, cuenta_id, papel, local_id, email }]. */
+    async miembrosDeCuenta(cuenta_id) {
+      const cuenta = typeof cuenta_id === 'string' ? cuenta_id.trim() : ''
+      if (!UUID.test(cuenta)) throw new ErrorBase('sin_cuenta')
+      const filas = await pedir(
+        `tobook_miembros?select=${COLUMNAS_MIEMBRO}&cuenta_id=eq.${encodeURIComponent(cuenta)}&order=creado_en.asc`,
+        { method: 'GET' }
+      )
+      if (!Array.isArray(filas) || !filas.every(esLocal)) throw new ErrorBase('respuesta_rara')
+      return filas
+    },
+
+    /** La fila de tobook_miembros con ese id, o null. */
+    async miembroPorId(miembro_id) {
+      const id = typeof miembro_id === 'string' ? miembro_id.trim() : ''
+      if (!UUID.test(id)) return null
+      const filas = await pedir(`tobook_miembros?select=${COLUMNAS_MIEMBRO}&id=eq.${encodeURIComponent(id)}&limit=1`, { method: 'GET' })
+      if (!Array.isArray(filas)) throw new ErrorBase('respuesta_rara')
+      const m = filas[0] ?? null
+      if (m !== null && !esLocal(m)) throw new ErrorBase('respuesta_rara')
+      return m
+    },
+
+    /**
+     * Da de alta una fila de tobook_miembros. -> { ok:true } | { ok:false, motivo:'ya_esta' } si ya
+     * existe (único por usuario, cuenta y local: 409 con código 23505).
+     */
+    async anadirMiembro(fila = {}) {
+      try {
+        await pedir('tobook_miembros', {
+          method: 'POST',
+          body: JSON.stringify({
+            usuario_id: fila.usuario_id,
+            cuenta_id: fila.cuenta_id,
+            papel: fila.papel,
+            local_id: fila.local_id ?? null,
+            email: fila.email ?? null,
+          }),
+          prefer: 'return=minimal',
+          sinCuerpo: true,
+        })
+      } catch (e) {
+        if (e?.codigo === 'http_409_23505') return { ok: false, motivo: 'ya_esta' }
+        throw e
+      }
+      return { ok: true }
+    },
+
+    /**
+     * Borra la fila de un ENCARGADO de esa cuenta (no el usuario de Auth). Un dueño o un miembro de
+     * otra cuenta no se tocan: los filtros van en el mismo DELETE. -> { ok:true } | no_encontrada
+     */
+    async quitarMiembro(miembro_id, cuenta_id) {
+      const id = typeof miembro_id === 'string' ? miembro_id.trim() : ''
+      const cuenta = typeof cuenta_id === 'string' ? cuenta_id.trim() : ''
+      if (!UUID.test(id) || !UUID.test(cuenta)) return { ok: false, motivo: 'no_encontrada' }
+      const borradas = await pedir(
+        `tobook_miembros?id=eq.${encodeURIComponent(id)}&cuenta_id=eq.${encodeURIComponent(cuenta)}&papel=eq.encargado&select=id`,
+        { method: 'DELETE', prefer: 'return=representation' }
+      )
+      if (!Array.isArray(borradas)) throw new ErrorBase('respuesta_rara')
+      return borradas.length > 0 ? { ok: true } : { ok: false, motivo: 'no_encontrada' }
+    },
+
+    /**
+     * Usuario de Supabase Auth con ese correo (ya en minúsculas), o null.
+     * GET /auth/v1/admin/users?filter=<texto>: Auth busca con `email LIKE %texto%` (un «_» o un «%»
+     * del correo valen de comodín), así que de lo que devuelve solo vale la coincidencia exacta.
+     */
+    async usuarioPorEmail(email) {
+      const e = typeof email === 'string' ? email.trim().toLowerCase() : ''
+      if (!e) return null
+      const r = await pedir(`admin/users?filter=${encodeURIComponent(e)}&page=1&per_page=50`, { method: 'GET', api: 'auth' })
+      if (!esLocal(r) || !Array.isArray(r.users)) throw new ErrorBase('respuesta_rara')
+      const u = r.users.find((x) => typeof x?.email === 'string' && x.email.toLowerCase() === e)
+      if (!u) return null
+      if (typeof u.id !== 'string' || !UUID.test(u.id)) throw new ErrorBase('respuesta_rara')
+      return { id: u.id }
+    },
+
+    /**
+     * Crea un usuario de Supabase Auth con el correo YA CONFIRMADO (email_confirm:true; sin
+     * contraseña, Auth pone una al azar que nadie usa: se entra con el código de 6 cifras) y sin
+     * mandarle ningún correo. -> { id }. Si el correo ya existe, Auth contesta 422 (email_exists).
+     */
+    async crearUsuarioConfirmado(email) {
+      const e = typeof email === 'string' ? email.trim().toLowerCase() : ''
+      if (!e) throw new ErrorBase('sin_email')
+      const u = await pedir('admin/users', { method: 'POST', api: 'auth', body: JSON.stringify({ email: e, email_confirm: true }) })
+      if (!esLocal(u) || typeof u.id !== 'string' || !UUID.test(u.id)) throw new ErrorBase('respuesta_rara')
+      return { id: u.id }
     },
   }
 }
