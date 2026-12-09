@@ -50,6 +50,13 @@ Reglas fijas:
 
 Cada vez que se fusiona un cambio dentro de `servidor/`, Railway vuelve a desplegar. Si el nuevo no responde en `/salud`, Railway mantiene el anterior.
 
+**Primero la base, después el servidor.** Si un cambio del servidor lee una tabla o función nueva, su SQL se aplica en la base «tobook» **antes** de que ese servidor llegue a Railway. El servidor falla cerrado: si no puede leer algo, no confirma nada. Desde la pieza 3, cada reserva, consulta de hueco o cambio, del agente y del panel, lee los turnos bloqueados (`tobook_bloqueos`, de `supabase/tobook_pieza3.sql`). Contra una base sin esa tabla, PostgREST contesta 404, y `/retell/reservar`, `/retell/disponibilidad`, `/retell/cambiar`, `/panel/disponibilidad` y `/panel/reservar` sin forzar responden `motivo: 'error'`: **el agente deja de coger reservas**. En el registro sale la fase `bloqueos` con el código `http_404_…`. Orden:
+
+1. La rama del servidor (`tobook/pieza-3a-servidor`) se junta con la del SQL (`tobook/pieza-3a`) antes de fusionar: la CI con base local tiene que aplicar `tobook_pieza3.sql`.
+2. `tobook_pieza3.sql` se aplica en «tobook» y se comprueba: `select to_regclass('public.tobook_bloqueos')` no es nulo.
+3. Solo entonces se fusiona en la rama que despliega Railway.
+4. Después del despliegue, una prueba de hueco desde el navegador (`herramientas/llamar.mjs`) tiene que ofrecer horas, no «ha fallado el sistema».
+
 ## Variables de entorno
 
 | Variable | Qué es | Obligatoria |

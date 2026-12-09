@@ -159,6 +159,9 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
      * Doc de PostgREST «Tables and Views → Horizontal Filtering» (Context7, 9-dic-2026): varias
      * condiciones sobre la misma columna se suman con AND (fecha=gte.X&fecha=lte.Y).
      * Local o fechas mal formados no llegan a la base: rechaza (nunca «sin bloqueos» por un dato malo).
+     * Sin la tabla en la base (tobook_pieza3.sql sin aplicar) PostgREST da 404 y esto rechaza: el
+     * agente deja de reservar (falla cerrado). Por eso el SQL va a la base ANTES que este servidor
+     * a Railway (servidor/README.md, «Primero la base, después el servidor»).
      */
     async bloqueos(localId, desde, hasta) {
       const local = typeof localId === 'string' ? localId.trim() : ''
