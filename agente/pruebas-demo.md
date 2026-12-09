@@ -159,6 +159,6 @@ Se repitieron, una a una, las afectadas por la regla de despedida corregida (01,
 - En la 3 y la 4 el cliente rechaza las alternativas y se despide; el agente se despide sin decir «Entonces no queda reservada». No había reserva en marcha (no hubo cabe:true), así que no engaña a nadie.
 - En la 15b el cliente simulado juntó la pregunta del horario con la reserva y el agente solo atendió la reserva; no inventó horario.
 
-**Lo que quedó en la base.** `tobook_reservas`: 4 filas con `call_id='playground'` (Marta, Luis, Ana Gil ×2) más la fila de relleno de la 3; se anularon entre pruebas para que no bloquearan la siguiente (`ya_reservado_en_llamada`) y al acabar se borraron (solo las `playground` y el relleno). `tobook_pendientes` con `call_id='playground'`: ninguna. Los recados de la 14 y la 15b salieron (o no, en la 15b) según el servidor; en la 14 llegó el aviso a La Demo.
+**Lo que quedó en la base.** `tobook_reservas`: 4 filas con `call_id='playground'` (Marta, Luis, Ana Gil ×2) más la fila de relleno de la 3; se anularon entre pruebas para que no bloquearan la siguiente (`ya_reservado_en_llamada`) y al acabar se borraron (solo las `playground` y el relleno). `tobook_pendientes` con `call_id='playground'`: ninguna. En la 14 «recado» respondió ok:true (aviso enviado al correo de La Demo; no se ha mirado el buzón); en la 15b respondió ok:false (sin local, no sale nada).
 
 **Para el servidor:** nada nuevo. Sigue en pie la nota de la 2.ª vuelta sobre `call_id='playground'` compartido entre simulaciones.
