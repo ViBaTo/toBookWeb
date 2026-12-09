@@ -625,6 +625,10 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
      * Bloquea (valor true) o desbloquea un turno de un día (tobook_bloqueos, única por local, fecha
      * y desde). Bloquear dos veces no duplica (ignore-duplicates); desbloquear uno que no existe no
      * falla (DELETE sin filas).
+     * Desbloquear borra TODOS los bloqueos de ese día que se solapan con el turno [desde, hasta), no
+     * solo el de ese `desde` exacto: es lo mismo que mira el agente (turnoBloqueado, aforo.js). Así, si
+     * el turno cambió de hora después de bloquearlo (cena bloqueada a las 20:30 y adelantada a las
+     * 20:00), desbloquear lo quita de verdad en vez de contestar ok sin cambiar nada.
      */
     async bloquearTurno(p = {}) {
       const local = typeof p.local_id === 'string' ? p.local_id.trim() : ''
@@ -633,7 +637,7 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
         throw new ErrorBase('datos_no_validos')
       }
       if (!p.valor) {
-        await pedir(`tobook_bloqueos?local_id=eq.${encodeURIComponent(local)}&fecha=eq.${p.fecha}&desde=eq.${p.desde}`, {
+        await pedir(`tobook_bloqueos?local_id=eq.${encodeURIComponent(local)}&fecha=eq.${p.fecha}&desde=lt.${p.hasta}&hasta=gt.${p.desde}`, {
           method: 'DELETE',
           prefer: 'return=minimal',
           sinCuerpo: true,
