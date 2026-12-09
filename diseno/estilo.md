@@ -1,8 +1,8 @@
-# Estilo de tobook
+# Estilo de toBook
 
 **Fecha:** 7 de diciembre de 2026
 **Para quién:** para Vicente, que decide si le gusta, y para quien construya las pantallas.
-**Qué es:** cómo se ve tobook por dentro (panel del restaurante y alta) y en la web. Letra, colores, espacios y las piezas que se repiten. Cada decisión lleva su porqué en una línea y la app de la que sale. Las referencias completas están en `diseno/referencias.md`.
+**Qué es:** cómo se ve toBook por dentro (panel del restaurante y alta) y en la web. Letra, colores, espacios y las piezas que se repiten. Cada decisión lleva su porqué en una línea y la app de la que sale. Las referencias completas están en `diseno/referencias.md`.
 
 **Regla:** de las referencias se toma la estructura (dónde va cada cosa, tamaños, orden), nunca la marca: ni logos, ni colores, ni textos.
 
@@ -52,14 +52,14 @@ El contraste se ha medido con la fórmula de las normas de accesibilidad (WCAG).
 | Texto secundario | `#636366` | Segunda línea, notas, horas de aviso, «No se presentó» | 5,37:1 sobre fondo · 5,99:1 sobre superficie |
 | Línea | `#E5E5EA` | Separadores finos entre filas (0,5–1 px) | 1,26:1 (decorativa, no es texto) |
 | Borde de botón secundario | `#D1D1D6` | Contorno del botón secundario | 1,52:1 (decorativo: el botón se reconoce por su texto negro) |
-| Marca (azul tobook) | `#1F5BD8` | Botón principal y pestaña activa; botón de texto | Blanco encima 5,92:1 · azul sobre superficie 5,92:1 · sobre fondo 5,31:1 |
+| Marca (azul toBook) | `#1F5BD8` | Botón principal y pestaña activa; botón de texto | Blanco encima 5,92:1 · azul sobre superficie 5,92:1 · sobre fondo 5,31:1 |
 | Marca suave | `#EAF0FD` | Fondo de la pestaña activa | Azul encima 5,18:1 |
 | Confirmada | `#1B7A3A` sobre `#E6F4EA` | Etiqueta «Confirmada» (icono check) | 4,75:1 sobre su fondo · 5,40:1 sobre blanco |
 | Sin confirmar | `#8A5300` sobre `#FDF1DC` | Etiqueta «Sin confirmar» (icono reloj) | 5,66:1 sobre su fondo · 6,33:1 sobre blanco |
 | Cancelada | `#B42318` sobre `#FCE9E7` | Etiqueta «Cancelada» (icono aspa) y nombre tachado | 5,62:1 sobre su fondo · 6,57:1 sobre blanco |
 | No se presentó | `#636366` sobre `#F2F2F7` | Etiqueta «No se presentó» (icono persona tachada) | 5,37:1 |
 
-- El azul `#1F5BD8` sale del azul de la web actual de tobook (`#4284FB`) oscurecido. Con el original, el texto blanco encima solo llega a 3,54:1 y no pasa; con el oscurecido llega a 5,92:1.
+- El azul `#1F5BD8` sale del azul de la web actual de toBook (`#4284FB`) oscurecido. Con el original, el texto blanco encima solo llega a 3,54:1 y no pasa; con el oscurecido llega a 5,92:1.
 - El estado nunca va solo con color: siempre icono que cambia de forma + palabra, y lo cancelado se tacha. Porqué: se entiende sin color, al sol o con daltonismo, como [Linear Mobile](https://mobbin.com/screens/f8a9de1f-ef1c-45e6-8db3-9239bdd5c690?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) y [Apple Wallet](https://mobbin.com/screens/d569ad59-a653-4c96-9a20-4b60650c8d6e?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp).
 - El origen de la reserva («Agente» con icono de onda, «Personal» con icono de persona) va en gris secundario y sin color, porque no es un estado.
 - Prohibido: degradados, palabras del titular en color, barras de acento en tarjetas, emojis como iconos.
@@ -83,7 +83,7 @@ El contraste se ha medido con la fórmula de las normas de accesibilidad (WCAG).
 ## Piezas
 
 ### Botón principal y secundario
-- **Principal:** píldora azul tobook, texto blanco 17 px en semi negrita, 50 px de alto. Uno solo por pantalla («Guardar reserva», «Llamar y probar»). Porqué: un único botón fuerte por pantalla, como [Airbnb](https://mobbin.com/flows/ac0a721e-274d-4b18-97eb-403b4c59b394?tab=screens&utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) y [Beside](https://mobbin.com/sites/sections/03f765e3-3432-4ac7-ab08-a240654f65db?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp).
+- **Principal:** píldora azul toBook, texto blanco 17 px en semi negrita, 50 px de alto. Uno solo por pantalla («Guardar reserva», «Llamar y probar»). Porqué: un único botón fuerte por pantalla, como [Airbnb](https://mobbin.com/flows/ac0a721e-274d-4b18-97eb-403b4c59b394?tab=screens&utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) y [Beside](https://mobbin.com/sites/sections/03f765e3-3432-4ac7-ab08-a240654f65db?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp).
 - **Secundario:** píldora blanca con borde fino gris y texto negro («Revisar», «Atrás»). Porqué: los demás botones llevan solo un borde fino, para que el principal destaque solo, como en [Monzo](https://mobbin.com/screens/1c92a28d-dd97-441d-8402-1d86460ed5a5?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp).
 - **De texto:** palabra en azul sin fondo («Editar», «Deshacer»). Porqué: acciones pequeñas que no compiten, como el «Editar» de la nota en [Shopify](https://mobbin.com/screens/c949bb81-635c-49d8-a4f1-5cdda8b069c6?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp).
 
@@ -140,7 +140,7 @@ Frases cortas, de tú al personal del restaurante, verbos claros, sin tecnicismo
 
 ## Dónde las referencias dicen otra cosa (se aplica lo decidido)
 
-- Las referencias proponían el botón principal en **negro** ([Airbnb](https://mobbin.com/flows/ac0a721e-274d-4b18-97eb-403b4c59b394?tab=screens&utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [Beside](https://mobbin.com/sites/sections/03f765e3-3432-4ac7-ab08-a240654f65db?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp)). Va en azul tobook, para que la marca se reconozca; el resto de la pantalla sigue en negro y gris.
+- Las referencias proponían el botón principal en **negro** ([Airbnb](https://mobbin.com/flows/ac0a721e-274d-4b18-97eb-403b4c59b394?tab=screens&utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [Beside](https://mobbin.com/sites/sections/03f765e3-3432-4ac7-ab08-a240654f65db?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp)). Va en azul toBook, para que la marca se reconozca; el resto de la pantalla sigue en negro y gris.
 - La pestaña activa en [Quo](https://mobbin.com/screens/339f3f52-b26d-493c-9f4d-68ea03944e0f?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) lleva fondo gris; aquí lleva fondo azul suave. La idea es la misma: no depende solo del color.
 - Las referencias hablaban de 3 o 4 pestañas; aquí son 5. Con 5 y palabra de 13 px caben justas en 390 px: las palabras tienen que ser cortas (una sola palabra cada una).
 - [stoic.](https://mobbin.com/screens/0f076ddc-c564-4e6b-a7f3-e5b9dec432e1?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) pone los títulos de grupo en mayúsculas pequeñas; aquí no, porque están prohibidas las mayúsculas espaciadas.

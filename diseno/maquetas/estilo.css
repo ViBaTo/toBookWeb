@@ -1,6 +1,6 @@
 /*
-  tobook · estilo.css
-  ESTE FICHERO MANDA: es la fuente de verdad del estilo de tobook (ver diseno/estilo.md).
+  toBook · estilo.css
+  ESTE FICHERO MANDA: es la fuente de verdad del estilo de toBook (ver diseno/estilo.md).
   src/ no lo usa todavía; de momento solo lo usan las maquetas de diseno/maquetas/.
   HTML y CSS a mano, sin librerías ni fuentes externas. Solo versión clara.
 */
@@ -17,7 +17,7 @@
   --ink-2: #636366;       /* texto secundario · 5,99:1 sobre blanco, 5,52:1 sobre bg-soft */
   --line: #E4E4E1;        /* separadores */
   --line-strong: #CFCFCB; /* borde del botón secundario */
-  --brand: #1F5BD8;       /* azul tobook · blanco encima 5,92:1 */
+  --brand: #1F5BD8;       /* azul toBook · blanco encima 5,92:1 */
   --brand-soft: #EAF0FD;  /* fondo suave de marca · brand encima 5,18:1 */
   --on-brand: #FFFFFF;
 

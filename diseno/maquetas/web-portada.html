@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tobook · Web: portada</title>
-<meta name="claude:search" content="Maqueta estática de la portada de la web de tobook para dueños de restaurantes. Foto de una sala a todo lo ancho con el titular, el número de prueba para llamar, una llamada de ejemplo, la cocina con el móvil que recibe las reservas, cómo funciona en tres pasos y el precio.">
+<title>toBook · Web: portada</title>
+<meta name="claude:search" content="Maqueta estática de la portada de la web de toBook para dueños de restaurantes. Foto de una sala a todo lo ancho con el titular, el número de prueba para llamar, una llamada de ejemplo, la cocina con el móvil que recibe las reservas, cómo funciona en tres pasos y el precio.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="estilo.css">
 <style>
@@ -119,6 +119,7 @@
   .close__call a { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; text-decoration: underline; text-underline-offset: 3px; }
 
   /* Pie */
+  .w-brand img, .w-foot__logo { display: block; height: auto; filter: brightness(0) invert(1); } /* logo en blanco sobre foto y fondo oscuro */
   .w-foot { background: var(--ink); color: rgba(255,255,255,.75); border-top: 0.5px solid rgba(255,255,255,.15); }
   .w-foot__in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-5); padding-block: var(--sp-5); font-size: var(--fs-small); line-height: var(--lh-small); }
   .w-foot ul { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); }
@@ -160,21 +161,21 @@
        sizes="100vw" width="1280" height="962" alt="Sala de un restaurante pequeño con las mesas puestas para la cena" fetchpriority="high">
   <div class="web hero__in">
     <nav class="w-nav" aria-label="Principal">
-      <a class="w-brand" href="#">tobook</a>
+      <a class="w-brand" href="#"><img src="img/logo-toBook.png" width="120" height="56" alt="toBook"></a>
       <div class="w-nav__links">
         <a href="#prueba">Escúchalo</a>
         <a href="#como">Cómo funciona</a>
         <a href="#precio">Precio</a>
-        <a class="btn btn--light" href="#precio">Prueba tobook</a>
+        <a class="btn btn--light" href="#precio">Prueba toBook</a>
       </div>
     </nav>
 
     <div class="hero__copy">
       <p class="hero__kicker">Reservas por teléfono para restaurantes</p>
-      <h1>Cuando no puedes coger el teléfono, tobook apunta la reserva.</h1>
+      <h1>Cuando no puedes coger el teléfono, toBook apunta la reserva.</h1>
       <p class="hero__lead">Un asistente de voz contesta las llamadas que se te escapan en pleno servicio, da mesa según tus turnos y te deja la reserva en el móvil.</p>
       <div class="hero__actions">
-        <a class="btn btn--light" href="#precio">Prueba tobook con tu restaurante</a>
+        <a class="btn btn--light" href="#precio">Prueba toBook con tu restaurante</a>
         <a class="hero__call" href="tel:+34960000000">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 3.8h2.6l1.6 4.3-2.1 1.4a11.5 11.5 0 0 0 6.2 6.2l1.4-2.1 4.3 1.6v2.6a1.8 1.8 0 0 1-1.9 1.8C10.8 19.1 4.9 13.2 4.4 5.7a1.8 1.8 0 0 1 1.8-1.9z"/></svg>
           O llama y pide mesa: <span>960 000 000</span>
@@ -303,7 +304,7 @@
         <ol class="steps">
           <li><div><h3>Contestas doce preguntas</h3><p>Horario, turnos y cuántos caben. Con eso tu asistente sabe qué mesas puede dar.</p></div></li>
           <li><div><h3>Lo llamas tú primero</h3><p>Haces una reserva de prueba y oyes cómo atiende. Si algo no te gusta, lo cambias.</p></div></li>
-          <li><div><h3>Desvías las llamadas que no coges</h3><p>Cuando no llegas al teléfono, contesta tobook. La reserva aparece en tu móvil al momento.</p></div></li>
+          <li><div><h3>Desvías las llamadas que no coges</h3><p>Cuando no llegas al teléfono, contesta toBook. La reserva aparece en tu móvil al momento.</p></div></li>
         </ol>
       </div>
     </div>
@@ -324,7 +325,7 @@
           <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Las reservas en el móvil de tu equipo</li>
           <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Grabación y resumen de cada llamada</li>
         </ul>
-        <a class="btn btn--primary btn--block" href="#precio">Prueba tobook con tu restaurante</a>
+        <a class="btn btn--primary btn--block" href="#precio">Prueba toBook con tu restaurante</a>
         <p class="price__setup small num">Y 300 € de alta, una sola vez</p>
       </div>
     </div>
@@ -333,7 +334,7 @@
   <section class="close" aria-labelledby="cierre-t">
     <div class="web">
       <h2 id="cierre-t">El sábado a las nueve, que no se te escape ninguna mesa.</h2>
-      <a class="btn btn--light" href="#precio">Prueba tobook con tu restaurante</a>
+      <a class="btn btn--light" href="#precio">Prueba toBook con tu restaurante</a>
       <p class="close__call small">O llama ahora: <a href="tel:+34960000000">960 000 000</a></p>
     </div>
   </section>
@@ -341,7 +342,8 @@
 
 <footer class="w-foot">
   <div class="web w-foot__in">
-    <p>© 2026 tobook</p>
+    <img class="w-foot__logo" src="img/logo-toBook.png" width="86" height="40" alt="toBook">
+    <p>© 2026 toBook</p>
     <ul aria-label="Legal">
       <li><a href="#">Aviso legal</a></li>
       <li><a href="#">Privacidad</a></li>
