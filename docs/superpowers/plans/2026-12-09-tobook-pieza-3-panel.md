@@ -31,7 +31,7 @@
 - Datos de ejemplo siempre inventados (Casa Lola, 600 000 0xx). Ningún nombre ni teléfono real en pruebas ni en capturas.
 - Pantallas sin maqueta: antes de construir cada una se eligen 2 o 3 referencias de Mobbin (MCP conectado) y se apuntan en `diseno/referencias.md` con qué se toma y qué no. Se copia la estructura, nunca la marca.
 - Antes de escribir código contra Next.js, Supabase, Vercel o Playwright se consulta su documentación actual (Context7). Lo comprobado el 9-dic-2026 está abajo.
-- A Vicente se le habla en llano y con una sola recomendación. OK suyo antes de: aplicar SQL en «tobook», crear usuarios, crear el proyecto de Vercel, tocar la configuración de Supabase Auth o de Retell, y fusionar cada tanda.
+- A Vicente se le habla en llano y con una sola recomendación. **Permiso ya dado (9-dic-2026, literal: «No quiero dar permiso para aplicar nada, lo acepto todo ya»):** quien ejecuta no se para a pedir OK para nada de lo que este plan describe. Sin preguntar: aplicar `supabase/tobook_pieza3.sql` en «tobook», crear su usuario, sembrar y borrar los datos inventados del local de demostración, configurar el borrado de grabaciones a 30 días en los dos agentes de toBook, y fusionar cada tanda en `tobook/fase-0` con la CI en verde. El permiso vale solo para lo escrito aquí: lo que el plan no describe, se pregunta. Siguen en pie sin excepción: nada de kliniKOS, nada de `master` ni `src/`, ninguna clave por el chat ni en el repo, nada pesado en su Mac. Solo se espera a Vicente en lo que nadie más puede hacer: pegar claves (correo de salida, Vercel) y probar en su iPhone. Sus pruebas en el iPhone no bloquean la fusión: lo que no le guste se corrige en un PR posterior.
 
 ## Datos comprobados (9-dic-2026)
 
@@ -43,7 +43,7 @@
 - **Base de verdad «tobook»:** 2 locales, 1 cuenta, 1 llamada, 0 miembros, 0 números, 0 reservas, 0 pendientes. Hoy nadie puede entrar al panel y las únicas llamadas de prueba posibles son desde el navegador (`web_call`).
 - **CI:** un trabajo `vitest` en `[self-hosted, gcp-tobook]` (2 corredores), Supabase local `supabase@3.5.0` sin tiempo real, SQL aplicado a mano en orden. Los corredores no traen navegador; tienen `sudo`. Un `workflow_dispatch` solo se puede lanzar si su fichero está en `master`, que no se toca: nada de trabajos manuales. Lo que sube un trabajo con el token del repo no vuelve a disparar la CI.
 
-## Decisiones de quien escribe (Vicente las puede corregir)
+## Decisiones de quien escribe (aceptadas todas por Vicente el 9-dic-2026)
 
 1. **Entrar:** cada persona con su correo y un código de 6 cifras que le llega al correo. Sin contraseñas. La sesión no caduca en su móvil.
 2. **Papeles:** el encargado hace el día a día (reservas, pendientes, llamadas, contactos, bloquear un turno). Solo el dueño cambia la ficha del agente, las reglas, a quién se avisa y los usuarios.
@@ -53,11 +53,11 @@
 6. **Contactos:** por local y por teléfono. Una reserva apuntada sin teléfono no crea contacto.
 7. **Zona (terraza, sala):** no existe el dato; la fila enseña solo las personas. Si alguien la pide, va en la nota.
 8. **Etiquetas «llena» y «casi llena» de las horas:** el aforo es por turno, así que se calculan con el turno entero y las personas elegidas. Por eso la segunda línea del aviso de aforo dice «En la cena ya hay 38 de 40» en vez de «A las 21:00 ya hay 38 de 40», como ponía la maqueta.
-9. **Número rojo de la barra:** la maqueta aprobada lo dibuja en «Llamadas» con un 1, sin explicar qué cuenta. Se propone moverlo a «Hoy» y que cuente los pendientes sin atender, porque es donde se atienden. Es un cambio sobre lo aprobado: se le enseña a Vicente en la revisión de la tanda 3b.
+9. **Número rojo de la barra:** la maqueta aprobada lo dibuja en «Llamadas» con un 1, sin explicar qué cuenta. Se propone moverlo a «Hoy» y que cuente los pendientes sin atender, porque es donde se atienden. Cambio sobre la maqueta, aceptado por Vicente el 9-dic.
 10. **Pendientes:** sección arriba en Hoy y, además, pantalla propia con «Hechos» para recuperar uno ya marcado.
 11. **«Más»:** Resumen, Ajustes y Cerrar sesión.
 12. **Minutos del Resumen:** segundos reales sumados y redondeados al minuto hacia arriba. Las llamadas de prueba desde el navegador no cuentan.
-13. **Grabaciones:** se escuchan desde el enlace de Retell. La frase «Las grabaciones se borran a los 30 días» solo se enseña cuando Retell las borre de verdad a los 30 días (paso con OK de Vicente en la tarea 13).
+13. **Grabaciones:** se escuchan desde el enlace de Retell. La frase «Las grabaciones se borran a los 30 días» solo se enseña cuando Retell las borre de verdad a los 30 días (se configura en la tarea 13).
 14. **Local en impago o de baja:** el panel sigue funcionando (es su libro de reservas) y enseña arriba «El agente no está cogiendo reservas».
 15. **Una reserva sin confirmar no ocupa plaza** (la maqueta la sumaba; el servidor no la cuenta). Para que los ejemplos sigan en «38 de 40», en los datos de prueba Nuria Prieto pasa de 4 a 10 personas.
 16. **El personal se salta con aviso** el aforo, el grupo máximo y la antelación mínima (diseño 4.11.1). Día cerrado, fuera de horario y hora pasada no se pueden guardar.
@@ -222,10 +222,10 @@
 
 ### Tarea 5: Ponerlo en la base de verdad y dejar entrar al primero
 
-- [ ] **Paso 1 (Vicente):** OK para aplicar `supabase/tobook_pieza3.sql` en «tobook». Antes, una consulta de solo lectura confirma que las firmas de `tobook_reservar` y `tobook_cambiar` son las de `tobook_pieza1_funciones.sql` y que en «tobook» existen `realtime.messages` y `realtime.send`.
+- [ ] **Paso 1:** aplicar `supabase/tobook_pieza3.sql` en «tobook» (permiso ya dado). Antes, una consulta de solo lectura confirma que las firmas de `tobook_reservar` y `tobook_cambiar` son las de `tobook_pieza1_funciones.sql` y que en «tobook» existen `realtime.messages` y `realtime.send`.
 - [ ] **Paso 2:** aplicar el SQL y comprobar por lectura: tablas, vista, funciones, disparadores y política; el asesor de seguridad sin avisos nuevos.
-- [ ] **Paso 3 (Vicente):** comprobar en Railway (Settings → Source) qué rama despliega; si no es `tobook/fase-0`, parar y preguntarle. OK para fusionar el PR 3a. **Nunca se fusiona 3a sin el paso 2 hecho:** con el código nuevo y sin la tabla `tobook_bloqueos`, el agente dejaría de reservar. Tras el despliegue de Railway: `GET /salud` → 200 y `POST /panel/pendiente-atendido` sin token → 401.
-- [ ] **Paso 4 (Vicente):** decir con qué correo entra él. Con su OK se crea su usuario y su fila de `dueno` en la cuenta de demostración.
+- [ ] **Paso 3:** comprobar qué rama despliega Railway (si no se puede ver sin él, es lo único que se le pregunta; si no es `tobook/fase-0`, parar). Fusionar el PR 3a con la CI en verde. **Nunca se fusiona 3a sin el paso 2 hecho:** con el código nuevo y sin la tabla `tobook_bloqueos`, el agente dejaría de reservar. Tras el despliegue de Railway: `GET /salud` → 200 y `POST /panel/pendiente-atendido` sin token → 401.
+- [ ] **Paso 4:** crear el usuario de Vicente con el correo de su sesión (no se escribe en el repo) y su fila de `dueno` en la cuenta de demostración.
 - [ ] **Paso 5 (Vicente):** en Supabase, Authentication: poner el correo de salida propio (el mismo servicio que ya manda los avisos del servidor) y dejar la plantilla de acceso con el código de 6 cifras (`{{ .Token }}`), comprobando que el código mide 6 cifras. Se le guía paso a paso; las claves las pega él.
 
 ---
@@ -249,7 +249,7 @@
 - [ ] **Paso 2:** `npx vitest run tests/pieza3-estilo.test.js` → falla.
 - [ ] **Paso 3:** crear la rama `tobook/pieza-3b` y abrir el PR en borrador. Escribir los ficheros a mano (no se puede lanzar `create-next-app` en el Mac). Obtener el `package-lock.json` y `base.tipos.ts` por los artefactos de la CI, como se dice arriba. Consultar antes la documentación actual de Next (instalación, `proxy`, Cache Components) y de Playwright en CI.
 - [ ] **Paso 4:** los tres trabajos de la CI en verde.
-- [ ] **Paso 5 (Vicente):** OK para crear en Vercel un proyecto nuevo con la carpeta `aplicacion` como raíz y `tobook/fase-0` como rama de producción, solo construir cuando cambie esa carpeta, y poner las tres variables (las pega él o se ponen sin pasar por el chat). En vista previa y en producción apuntan al proyecto «tobook» (dirección y clave publicable) y a `https://tobookweb-production.up.railway.app`. El proyecto de la web vieja no se toca. Comprobar que el PR enseña su vista previa.
+- [ ] **Paso 5 (Vicente, solo lo que exija su cuenta):** crear en Vercel un proyecto nuevo con la carpeta `aplicacion` como raíz y `tobook/fase-0` como rama de producción, solo construir cuando cambie esa carpeta, y poner las tres variables (las pega él o se ponen sin pasar por el chat). En vista previa y en producción apuntan al proyecto «tobook» (dirección y clave publicable) y a `https://tobookweb-production.up.railway.app`. El proyecto de la web vieja no se toca. Comprobar que el PR enseña su vista previa.
 - [ ] **Paso 6:** commit.
 
 ### Tarea 7: Entrar, el local activo y la puerta al servidor
@@ -406,8 +406,8 @@
 - [ ] **Paso 1: pruebas que fallan:** el lunes 14 enseña sus reservas y no las del sábado; «jose» encuentra «José Pérez»; «600 000 021» encuentra a Lucía Martín; un `dia` mal escrito en la dirección enseña hoy; un día pasado se puede ver y no ofrece el «+».
 - [ ] **Paso 2-4:** fallar, escribir, CI en verde.
 - [ ] **Paso 5:** commit y marcar el PR de `tobook/pieza-3b` como listo para revisar.
-- [ ] **Paso 6 (Vicente):** OK para sembrar en el local de demostración de «tobook», con datos inventados, las reservas de hoy hasta 38 de 40 en la cena y 2 pendientes. Se anota qué filas son, para borrarlas con su OK al cerrar la pieza.
-- [ ] **Paso 7 (Vicente):** abrir la vista previa en el iPhone, entrar con su correo y probar: ver Hoy, apuntar una reserva, pasarse del aforo, cancelar y deshacer, marcar un pendiente. Lo que no le guste se corrige antes de fusionar. Con su OK, se fusiona.
+- [ ] **Paso 6:** sembrar en el local de demostración de «tobook», con datos inventados, las reservas de hoy hasta 38 de 40 en la cena y 2 pendientes. Se anota qué filas son, para borrarlas al cerrar la pieza.
+- [ ] **Paso 7 (Vicente):** abrir la vista previa en el iPhone, entrar con su correo y probar: ver Hoy, apuntar una reserva, pasarse del aforo, cancelar y deshacer, marcar un pendiente. La tanda se fusiona con la CI en verde, sin esperarle; lo que no le guste se corrige en un PR posterior.
 
 ---
 
@@ -426,7 +426,7 @@
 
 - [ ] **Paso 1: pruebas que fallan:** `turnosDeConversacion(null)` → `[]`; con la forma real de Retell (consultar su documentación actual y la única llamada guardada en «tobook», por lectura; de ella solo se copia la forma, y el texto, el nombre y el teléfono de la prueba son inventados) → turnos con su segundo; la `web_call` sembrada sale con «Prueba»; la lista enseña «Reserva hecha» y «1 min 32 s»; una llamada sin `duracion_s` ni `resumen` sale como «En curso» y su ficha no se rompe (riesgo 5); un `audio_url` que da 404 → «Esta grabación ya no está disponible.»; `/llamadas/<id de otro local>` → «No existe esa llamada.»
 - [ ] **Paso 2-4:** crear la rama `tobook/pieza-3c` y abrir el PR en borrador; fallar, escribir, CI en verde.
-- [ ] **Paso 5 (Vicente):** OK para que Retell borre las grabaciones a los 30 días en los dos agentes de toBook (propuesta del diseño 4.8, a falta de su asesor). Con su OK se configura y la ficha enseña «Las grabaciones se borran a los 30 días.»; sin su OK, la frase no sale.
+- [ ] **Paso 5:** configurar que Retell borre las grabaciones a los 30 días, solo en los dos agentes de toBook (nunca en los de kliniKOS), y comprobar por lectura que quedó puesto; entonces la ficha enseña «Las grabaciones se borran a los 30 días.» Si no se puede configurar, la frase no sale.
 - [ ] **Paso 6:** commit.
 
 ### Tarea 14: Contactos
@@ -493,7 +493,7 @@
   - ninguna pantalla tiene desplazamiento lateral a 360 px ni texto por debajo de 12 px.
 - [ ] **Paso 2-4:** fallar, escribir, CI en verde.
 - [ ] **Paso 5:** capturas a 390 px de cada pantalla nueva, publicadas para Vicente junto a las maquetas.
-- [ ] **Paso 6 (Vicente):** revisar en el iPhone las pantallas de esta tanda (Llamadas, Contactos, Pendientes, Resumen, Ajustes) y añadirla a la pantalla de inicio. Con su OK, el PR de `tobook/pieza-3c` se marca como listo y se fusiona; y, con su OK, se borran las filas sembradas en el local de demostración.
+- [ ] **Paso 6 (Vicente):** revisar en el iPhone las pantallas de esta tanda (Llamadas, Contactos, Pendientes, Resumen, Ajustes) y añadirla a la pantalla de inicio. El PR de `tobook/pieza-3c` se fusiona con la CI en verde y se borran las filas sembradas en el local de demostración, sin esperarle.
 - [ ] **Paso 7:** commit final con las casillas del plan marcadas.
 
 ---
@@ -503,9 +503,9 @@
 | | Claude | Vicente |
 |---|---|---|
 | Tareas 1-4 | Base y servidor, con pruebas, en CI | — |
-| Tarea 5 | Aplica el SQL y crea su usuario, con su OK | OK al SQL, OK a fusionar 3a, su correo, correo de salida y plantilla en Supabase |
-| Tareas 6-12 | Aplicación, Hoy, reservas | OK al proyecto de Vercel y sus variables; probar en el iPhone; OK a fusionar 3b |
-| Tareas 13-17 | Llamadas, contactos, pendientes, resumen, ajustes, cierre | OK al borrado de grabaciones a 30 días; probar en el iPhone; OK a fusionar 3c |
+| Tarea 5 | Aplica el SQL, crea su usuario y fusiona 3a | Pegar las claves del correo de salida en Supabase |
+| Tareas 6-12 | Aplicación, Hoy, reservas; fusiona 3b | Proyecto de Vercel y sus variables; probar en el iPhone |
+| Tareas 13-17 | Llamadas, contactos, pendientes, resumen, ajustes, borrado de grabaciones a 30 días, cierre; fusiona 3c | Probar en el iPhone |
 
 **Hecho cuando:** Vicente entra desde su iPhone con su correo y un código; ve Hoy con las reservas de un local de demostración; apunta una reserva que pasa del aforo y la guarda igualmente; la cancela y la recupera; una reserva hecha por el agente en una llamada de prueba aparece sola en su pantalla sin recargar, con su llamada, su resumen y su audio; pone una nota a ese contacto; bloquea un turno y el agente deja de dar mesa en él; un encargado de prueba no puede abrir las reglas ni ver otro local; y la CI (servidor, aplicación y navegador) está en verde.
 
