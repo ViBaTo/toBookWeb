@@ -287,6 +287,16 @@ describe('/panel/ajustes', () => {
     }
   })
 
+  it('días cerrados con un año que la base no acepta o fuera de rango -> datos_invalidos con su campo, sin tocar la base', async () => {
+    for (const f of ['0000-01-01', '0001-01-01', '1999-12-31', '2101-01-01']) {
+      const d = deps()
+      const r = await ajustar({ dias_cerrados: [f] }, d)
+      expect(r.body, f).toEqual({ ok: false, motivo: 'datos_invalidos', campo: 'dias_cerrados' })
+      expect(d.db.actualizarLocal).not.toHaveBeenCalled()
+    }
+    expect((await ajustar({ dias_cerrados: ['2000-01-01', '2100-12-31'] }, deps())).body).toEqual({ ok: true })
+  })
+
   it('el teléfono de aviso se guarda en +34; los extras sin repetir', async () => {
     const d = deps()
     expect((await ajustar({ telefono_aviso: '600 000 011', extras_lista: ['terraza', 'wifi', 'terraza'] }, d)).body).toEqual({ ok: true })

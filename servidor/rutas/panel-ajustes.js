@@ -43,6 +43,10 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/
 const EXTRAS = ['terraza', 'tronas', 'accesible', 'wifi', 'tarjeta', 'efectivo', 'bizum', 'aparcamiento']
 const MAX_ANTELACION = 30 * 24 * 60 // 30 días en minutos
 const MAX_DIAS_CERRADOS = 1000
+// Fecha real y en un rango con sentido: esFechaValida acepta el año 0000, que Postgres no tiene
+// (el PATCH fallaría con 22008 y saldría `error` en vez de datos_invalidos). Con AAAA-MM-DD ya
+// comprobado, comparar textos ordena igual que comparar fechas.
+const diaCerradoValido = (f) => esFechaValida(f) && f >= '2000-01-01' && f <= '2100-12-31'
 const MAX_EMAIL = 254
 // Un solo correo: sin espacios, comas, punto y coma ni comillas, con @ y un punto en el dominio.
 const EMAIL = /^[^\s@,;<>"'()]+@[^\s@,;<>"'()]+\.[^\s@,;<>"'()]+$/
@@ -71,7 +75,7 @@ const CAMPOS = {
     return { valor: v.map((t) => ({ dias: [...t.dias], desde: t.desde, hasta: t.hasta, aforo: t.aforo })) }
   },
   dias_cerrados(v) {
-    if (!Array.isArray(v) || v.length > MAX_DIAS_CERRADOS || !v.every(esFechaValida)) return null
+    if (!Array.isArray(v) || v.length > MAX_DIAS_CERRADOS || !v.every(diaCerradoValido)) return null
     return { valor: [...new Set(v)].sort() }
   },
   grupo_max: entero(1, 999999),
