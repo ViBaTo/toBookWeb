@@ -15,8 +15,8 @@
 //         | { ok:false, motivo:'datos_invalidos' }          (la base lo rechazó por un check)
 //         | { ok:false, motivo:'sin_destino_aviso' }        (quedaría sin móvil ni correo de aviso)
 //         | { ok:false, motivo:'hay_afectadas', afectadas } (decisión 5: el cambio de turnos o días
-//              cerrados deja fuera reservas confirmadas de hoy en adelante; con confirmar:true se
-//              guarda y NO se cancela nada)
+//              cerrados deja fuera reservas confirmadas de hoy en adelante, sin contar las de hoy
+//              cuya hora ya pasó; con confirmar:true se guarda y NO se cancela nada)
 //         | { ok:false, motivo:'error' }
 //        El horario que dice el agente sale de los turnos en cada llamada (ficha.js): no hay nada
 //        más que tocar. LOCALES_RESPALDO (Railway) NO se actualiza sola al cambiar el aviso.
@@ -128,11 +128,12 @@ export async function panelAjustes({ rawBody, headers, deps }) {
   }
 
   // Decisión 5: cambiar turnos o días cerrados no cancela nada, pero antes se dice cuántas
-  // reservas confirmadas de hoy en adelante quedarían fuera (y que antes estaban dentro).
+  // reservas confirmadas de hoy en adelante quedarían fuera (y que antes estaban dentro). Las de
+  // hoy con hora anterior a la de ahora en Madrid ya pasaron: no se cuentan.
   if (('turnos' in cambios || 'dias_cerrados' in cambios) && cuerpo.confirmar !== true) {
     let afectadas = 0
     try {
-      const hoy = ahoraEnMadrid(ahora).fecha
+      const { fecha: hoy, hora: horaAhora } = ahoraEnMadrid(ahora)
       const reservas = await deps.db.reservasDesde(local.id, hoy)
       if (!Array.isArray(reservas)) throw new Error('respuesta_rara')
       const antes = reglasLegibles(local) ? { turnos: local.turnos, dias_cerrados: local.dias_cerrados } : null
@@ -141,6 +142,7 @@ export async function panelAjustes({ rawBody, headers, deps }) {
       for (const r of reservas) {
         const hora = horaPedida(r?.hora)
         if (!esFechaValida(r?.fecha) || !hora) throw new Error('respuesta_rara')
+        if (r.fecha === hoy && hora < horaAhora) continue
         if ((antes === null || dentro(antes, r.fecha, hora)) && !dentro(despues, r.fecha, hora)) afectadas++
       }
     } catch (e) {

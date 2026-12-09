@@ -340,6 +340,28 @@ describe('/panel/ajustes', () => {
     expect(r.body).toEqual({ ok: false, motivo: 'hay_afectadas', afectadas: 1 })
   })
 
+  it('reservas de hoy cuya hora ya pasó no cuentan como afectadas; las de hoy que faltan, sí', async () => {
+    // AHORA = sábado 11:00 en Madrid. Se cierra el sábado entero.
+    const db = crearBase({
+      reservas: [
+        { fecha: SABADO, hora: '10:30', comensales: 2 }, // ya pasó: no cuenta
+        { fecha: SABADO, hora: '11:00', comensales: 2 }, // es ahora: cuenta
+        { fecha: SABADO, hora: '14:00', comensales: 2 }, // todavía no: cuenta
+      ],
+    })
+    db.locales.get(LA.id).turnos = [{ ...TURNOS[0], desde: '10:00' }, TURNOS[1]]
+    const r = await ajustar({ dias_cerrados: [SABADO] }, deps(db))
+    expect(r.body).toEqual({ ok: false, motivo: 'hay_afectadas', afectadas: 2 })
+  })
+
+  it('mover la comida de hoy cuando ya se sirvió -> ok:true sin pedir confirmación', async () => {
+    // A las 18:00 de Madrid la comida de las 13:00 ya pasó: cambiarla no deja a nadie fuera.
+    const db = crearBase({ reservas: [{ fecha: SABADO, hora: '13:00', comensales: 2 }] })
+    const d = { ...deps(db), ahora: () => new Date('2026-12-12T17:00:00Z') }
+    const r = await ajustar({ turnos: [{ ...TURNOS[0], desde: '13:30' }, TURNOS[1]] }, d)
+    expect(r.body).toEqual({ ok: true })
+  })
+
   it('cambiar turnos sin dejar a nadie fuera -> ok:true sin pedir confirmación', async () => {
     const db = crearBase({ reservas: [{ fecha: DOMINGO, hora: '21:00', comensales: 2 }] })
     const r = await ajustar({ turnos: [TURNOS[0], { ...TURNOS[1], desde: '20:00', aforo: 50 }] }, deps(db))
