@@ -13,6 +13,9 @@
 //   POST /panel/reactivar          { local_id, reserva_id, forzar? }
 //        deshace una cancelación con las reglas de reservar (forzar salta sin_aforo, grupo_grande y
 //        poca_antelacion; nunca cerrado, fuera_de_horario ni pasado). La reserva vuelve con su id.
+//        Deshacer es igual de fácil que cancelar: si su hora ya pasó pero su turno no ha terminado
+//        (como bloquear-turno), se reactiva igual y sin mirar la antelación; `pasado` solo cuando el
+//        turno ya acabó.
 //        -> { ok:true, reserva_id } | sin_aforo (ocupados, aforo, bloqueado?) | pasado | cerrado
 //           | fuera_de_horario | grupo_grande | poca_antelacion | cambiada | no_encontrada | error
 //   POST /panel/pendiente-atendido { local_id, pendiente_id, valor } -> { ok:true } | no_encontrada | error
@@ -23,7 +26,7 @@
 //        Bloquear es que el agente no dé más mesas en ese turno; lo que ya hay se queda.
 
 import { comprobarHueco, ocupadosEnTurno } from '../lib/aforo.js'
-import { esFechaValida, diaSemanaDe, normalizarHora, minutosHasta } from '../lib/fechas.js'
+import { esFechaValida, diaSemanaDe, normalizarHora, minutosHasta, instanteDeMadrid } from '../lib/fechas.js'
 import { leerTelefono } from '../lib/telefono.js'
 import { respuesta, registrarFallo, reglasLegibles, horaPedida, textoPlano, leerBloqueos } from '../lib/comun.js'
 import { abrirPanel, porReserva } from './panel.js'
@@ -67,6 +70,18 @@ export function panelReservaDatos(peticion) {
 
 // ─── /panel/reactivar ────────────────────────────────────────────────────────────────
 
+// comprobarHueco para deshacer una cancelación. Si su hora ya pasó pero su turno sigue (se canceló
+// por error a las 21:05 una reserva de las 21:00), se mira como a la hora de la reserva y sin
+// antelación mínima (es para quien reserva con tiempo, no para quien ya está en el local): siguen
+// valiendo día cerrado, horario, grupo, bloqueo y aforo. Con el turno terminado, `pasado`.
+function reglaDeReactivar(local, ocupados, pedido, ahora, bloqueos) {
+  const regla = comprobarHueco(local, ocupados, pedido, ahora, bloqueos)
+  if (regla.motivo !== 'pasado') return regla
+  const enSuHora = comprobarHueco({ ...local, antelacion_min_minutos: 0 }, ocupados, pedido, instanteDeMadrid(pedido.fecha, pedido.hora), bloqueos)
+  if (!enSuHora.turno || minutosHasta(ahora, pedido.fecha, normalizarHora(enSuHora.turno.hasta)) <= 0) return regla
+  return enSuHora
+}
+
 export async function panelReactivar({ rawBody, headers, deps }) {
   const RUTA = '/panel/reactivar'
   const entrada = await abrirPanel(RUTA, { rawBody, headers, deps })
@@ -93,7 +108,7 @@ export async function panelReactivar({ rawBody, headers, deps }) {
   const pedido = { fecha: reserva.fecha, hora: horaPedida(reserva.hora), comensales: reserva.comensales }
   if (!esFechaValida(pedido.fecha) || !pedido.hora || !esEnteroPositivo(pedido.comensales)) return no('error')
 
-  const regla = comprobarHueco(local, 0, pedido, ahora)
+  const regla = reglaDeReactivar(local, 0, pedido, ahora)
   if (regla.motivo === 'error') return no('error')
   if (!regla.cabe && !SE_PUEDE_FORZAR.has(regla.motivo)) return no(regla.motivo)
   if (!regla.cabe && !forzar && regla.motivo !== 'sin_aforo') return no(regla.motivo)
@@ -117,7 +132,7 @@ export async function panelReactivar({ rawBody, headers, deps }) {
       registrarFallo(RUTA, null, 'ocupacion', e)
       return no('error')
     }
-    const final = comprobarHueco(local, ocupados, pedido, ahora, bloqueos)
+    const final = reglaDeReactivar(local, ocupados, pedido, ahora, bloqueos)
     if (final.motivo === 'error') return no('error')
     if (!final.cabe) {
       return no(final.motivo, {
