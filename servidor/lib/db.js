@@ -5,7 +5,9 @@
 //          guardarLlamada, apuntarAccion, guardarPendiente,
 //          usuarioDeToken, accesosDeUsuario, cancelarPorId, marcarNoPresentado,          (panel)
 //          reservaPorId, datosReserva, reactivar, pendienteAtendido, notaContacto,
-//          reservasEnTurno, bloquearTurno }                                              (panel, pieza 3)
+//          reservasEnTurno, bloquearTurno,                                               (panel, pieza 3)
+//          actualizarLocal, reservasDesde, miembrosDeCuenta, miembroPorId, anadirMiembro,
+//          quitarMiembro, usuarioPorEmail, crearUsuarioConfirmado }                      (dueño, pieza 3)
 //
 // - Clave secreta nueva (sb_secret_...) en la cabecera `apikey` (doc de Supabase: las claves
 //   nuevas van en `apikey`, no en Authorization). Entra como service_role.
@@ -39,6 +41,7 @@ const E164 = /^\+[1-9][0-9]{6,14}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/
 const HORA = /^\d{2}:\d{2}(:\d{2})?$/
+const COLUMNAS_MIEMBRO = 'id,usuario_id,cuenta_id,papel,local_id,email'
 // Mismo formato que el check de tobook_reservas.telefono y tobook_contactos_notas.telefono.
 const TELEFONO_BASE = /^(\+[0-9]{6,15}|[0-9]{6,15})$/
 // Lo que /panel/reserva-datos puede sustituir de una reserva.
@@ -656,6 +659,137 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
         prefer: 'resolution=ignore-duplicates,return=minimal',
         sinCuerpo: true,
       })
+    },
+
+    // ─── panel, rutas del dueño (pieza 3, tarea 4) ────────────────────────────────────────
+    //
+    // Las escrituras llevan su filtro (id del local; id, cuenta y papel del miembro) en la misma
+    // petición. Los usuarios se crean y buscan con la API de administración de Supabase Auth
+    // (/auth/v1/admin/users), con la clave secreta en `apikey` y SIN Authorization: las claves
+    // nuevas (sb_secret_…) no son JWT y la pasarela entra como service_role (doc de Supabase
+    // «Migrating to new API keys» y código de supabase/auth admin.go, Context7, 9-dic-2026).
+
+    /**
+     * Cambia columnas de un local (la ruta ya ha filtrado cuáles). -> { ok:true } | no_encontrada.
+     * Un check de la base (turnos, extras, cómo llegar, aviso) rechaza con ErrorBase http_400_23514.
+     */
+    async actualizarLocal(local_id, cambios) {
+      const local = typeof local_id === 'string' ? local_id.trim() : ''
+      if (!UUID.test(local)) return { ok: false, motivo: 'no_encontrada' }
+      if (!esLocal(cambios) || Object.keys(cambios).length === 0) throw new ErrorBase('sin_cambios')
+      const tocadas = await pedir(`tobook_locales?id=eq.${encodeURIComponent(local)}&select=id`, {
+        method: 'PATCH',
+        body: JSON.stringify(cambios),
+        prefer: 'return=representation',
+      })
+      if (!Array.isArray(tocadas)) throw new ErrorBase('respuesta_rara')
+      return tocadas.length > 0 ? { ok: true } : { ok: false, motivo: 'no_encontrada' }
+    },
+
+    /** [{ fecha, hora }] de las reservas confirmadas del local desde esa fecha (incluida). */
+    async reservasDesde(local_id, fecha) {
+      const local = typeof local_id === 'string' ? local_id.trim() : ''
+      if (!UUID.test(local)) throw new ErrorBase('sin_local')
+      if (!FECHA_ISO.test(String(fecha))) throw new ErrorBase('fechas_no_validas')
+      const filas = await pedir(
+        `tobook_reservas?select=fecha,hora&local_id=eq.${encodeURIComponent(local)}&estado=eq.confirmada&fecha=gte.${fecha}`,
+        { method: 'GET' }
+      )
+      if (!Array.isArray(filas) || !filas.every(esLocal)) throw new ErrorBase('respuesta_rara')
+      return filas.map((f) => ({ fecha: f.fecha, hora: f.hora }))
+    },
+
+    /** Filas de tobook_miembros de una cuenta: [{ id, usuario_id, cuenta_id, papel, local_id, email }]. */
+    async miembrosDeCuenta(cuenta_id) {
+      const cuenta = typeof cuenta_id === 'string' ? cuenta_id.trim() : ''
+      if (!UUID.test(cuenta)) throw new ErrorBase('sin_cuenta')
+      const filas = await pedir(
+        `tobook_miembros?select=${COLUMNAS_MIEMBRO}&cuenta_id=eq.${encodeURIComponent(cuenta)}&order=creado_en.asc`,
+        { method: 'GET' }
+      )
+      if (!Array.isArray(filas) || !filas.every(esLocal)) throw new ErrorBase('respuesta_rara')
+      return filas
+    },
+
+    /** La fila de tobook_miembros con ese id, o null. */
+    async miembroPorId(miembro_id) {
+      const id = typeof miembro_id === 'string' ? miembro_id.trim() : ''
+      if (!UUID.test(id)) return null
+      const filas = await pedir(`tobook_miembros?select=${COLUMNAS_MIEMBRO}&id=eq.${encodeURIComponent(id)}&limit=1`, { method: 'GET' })
+      if (!Array.isArray(filas)) throw new ErrorBase('respuesta_rara')
+      const m = filas[0] ?? null
+      if (m !== null && !esLocal(m)) throw new ErrorBase('respuesta_rara')
+      return m
+    },
+
+    /**
+     * Da de alta una fila de tobook_miembros. -> { ok:true } | { ok:false, motivo:'ya_esta' } si ya
+     * existe (único por usuario, cuenta y local: 409 con código 23505).
+     */
+    async anadirMiembro(fila = {}) {
+      try {
+        await pedir('tobook_miembros', {
+          method: 'POST',
+          body: JSON.stringify({
+            usuario_id: fila.usuario_id,
+            cuenta_id: fila.cuenta_id,
+            papel: fila.papel,
+            local_id: fila.local_id ?? null,
+            email: fila.email ?? null,
+          }),
+          prefer: 'return=minimal',
+          sinCuerpo: true,
+        })
+      } catch (e) {
+        if (e?.codigo === 'http_409_23505') return { ok: false, motivo: 'ya_esta' }
+        throw e
+      }
+      return { ok: true }
+    },
+
+    /**
+     * Borra la fila de un ENCARGADO de esa cuenta (no el usuario de Auth). Un dueño o un miembro de
+     * otra cuenta no se tocan: los filtros van en el mismo DELETE. -> { ok:true } | no_encontrada
+     */
+    async quitarMiembro(miembro_id, cuenta_id) {
+      const id = typeof miembro_id === 'string' ? miembro_id.trim() : ''
+      const cuenta = typeof cuenta_id === 'string' ? cuenta_id.trim() : ''
+      if (!UUID.test(id) || !UUID.test(cuenta)) return { ok: false, motivo: 'no_encontrada' }
+      const borradas = await pedir(
+        `tobook_miembros?id=eq.${encodeURIComponent(id)}&cuenta_id=eq.${encodeURIComponent(cuenta)}&papel=eq.encargado&select=id`,
+        { method: 'DELETE', prefer: 'return=representation' }
+      )
+      if (!Array.isArray(borradas)) throw new ErrorBase('respuesta_rara')
+      return borradas.length > 0 ? { ok: true } : { ok: false, motivo: 'no_encontrada' }
+    },
+
+    /**
+     * Usuario de Supabase Auth con ese correo (ya en minúsculas), o null.
+     * GET /auth/v1/admin/users?filter=<texto>: Auth busca con `email LIKE %texto%` (un «_» o un «%»
+     * del correo valen de comodín), así que de lo que devuelve solo vale la coincidencia exacta.
+     */
+    async usuarioPorEmail(email) {
+      const e = typeof email === 'string' ? email.trim().toLowerCase() : ''
+      if (!e) return null
+      const r = await pedir(`admin/users?filter=${encodeURIComponent(e)}&page=1&per_page=50`, { method: 'GET', api: 'auth' })
+      if (!esLocal(r) || !Array.isArray(r.users)) throw new ErrorBase('respuesta_rara')
+      const u = r.users.find((x) => typeof x?.email === 'string' && x.email.toLowerCase() === e)
+      if (!u) return null
+      if (typeof u.id !== 'string' || !UUID.test(u.id)) throw new ErrorBase('respuesta_rara')
+      return { id: u.id }
+    },
+
+    /**
+     * Crea un usuario de Supabase Auth con el correo YA CONFIRMADO (email_confirm:true; sin
+     * contraseña, Auth pone una al azar que nadie usa: se entra con el código de 6 cifras) y sin
+     * mandarle ningún correo. -> { id }. Si el correo ya existe, Auth contesta 422 (email_exists).
+     */
+    async crearUsuarioConfirmado(email) {
+      const e = typeof email === 'string' ? email.trim().toLowerCase() : ''
+      if (!e) throw new ErrorBase('sin_email')
+      const u = await pedir('admin/users', { method: 'POST', api: 'auth', body: JSON.stringify({ email: e, email_confirm: true }) })
+      if (!esLocal(u) || typeof u.id !== 'string' || !UUID.test(u.id)) throw new ErrorBase('respuesta_rara')
+      return { id: u.id }
     },
   }
 }

@@ -60,8 +60,10 @@ const seguroQueNoSeGuardo = (e) => e?.name === 'ErrorBase' && typeof e.codigo ==
  * Entrada común: sesión, cuerpo, local_id del usuario y el local.
  *   { fin }  respuesta ya decidida (401/400/403/404/503)
  *   { usuario, cuerpo, local, ahora }
+ * opciones.soloDueno (rutas del dueño, rutas/panel-ajustes.js): quien no es dueño de ese local
+ * -> 403 solo_dueno, también ANTES de tocar la base.
  */
-export async function abrirPanel(ruta, { rawBody, headers, deps }) {
+export async function abrirPanel(ruta, { rawBody, headers, deps }, opciones = {}) {
   let usuario
   try {
     usuario = await usuarioDe(headers, deps)
@@ -82,6 +84,7 @@ export async function abrirPanel(ruta, { rawBody, headers, deps }) {
   if (!UUID.test(local_id)) return { fin: respuesta(400, { ok: false, error: 'local_no_valido' }) }
   // Antes de tocar la base: un local que no es suyo no se mira ni se toca.
   if (!usuario.locales.includes(local_id)) return { fin: respuesta(403, { ok: false, error: 'sin_acceso' }) }
+  if (opciones.soloDueno === true && usuario.papelEn(local_id) !== 'dueno') return { fin: respuesta(403, { ok: false, error: 'solo_dueno' }) }
 
   let local
   try {

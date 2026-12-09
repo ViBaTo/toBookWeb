@@ -7,6 +7,8 @@
 //        -> el panel del restaurante (rutas/panel.js); sesión de Supabase Auth (Authorization: Bearer)
 //   POST /panel/reserva-datos | /panel/reactivar | /panel/pendiente-atendido | /panel/contacto-nota | /panel/bloquear-turno
 //        -> el día a día del panel (rutas/panel-dia.js), misma sesión
+//   POST /panel/ajustes | /panel/usuarios
+//        -> lo que solo cambia el dueño: ficha, reglas, avisos y usuarios (rutas/panel-ajustes.js)
 //   POST /interno/llamada-web -> abre una llamada web con el agente único para un local (rutas/llamada-web.js)
 //   GET  /salud  -> 200 {ok:true} (sin tocar la base; lo usa el healthcheck de Railway)
 //
@@ -28,6 +30,7 @@ import { entrante } from './rutas/entrante.js'
 import { eventos } from './rutas/eventos.js'
 import { panelDisponibilidad, panelReservar, panelCambiar, panelCancelar, panelNoPresentado } from './rutas/panel.js'
 import { panelReservaDatos, panelReactivar, panelPendienteAtendido, panelContactoNota, panelBloquearTurno } from './rutas/panel-dia.js'
+import { panelAjustes, panelUsuarios } from './rutas/panel-ajustes.js'
 import { llamadaWeb } from './rutas/llamada-web.js'
 import { crearDb } from './lib/db.js'
 import { avisar as avisarReal } from './lib/aviso.js'
@@ -78,6 +81,8 @@ const RUTAS_PANEL = {
   '/panel/pendiente-atendido': panelPendienteAtendido,
   '/panel/contacto-nota': panelContactoNota,
   '/panel/bloquear-turno': panelBloquearTurno,
+  '/panel/ajustes': panelAjustes,
+  '/panel/usuarios': panelUsuarios,
   '/interno/llamada-web': llamadaWeb,
 }
 export const MAX_CUERPO_PANEL = 64 * 1024

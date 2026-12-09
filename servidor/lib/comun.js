@@ -351,6 +351,47 @@ export function reglasLegibles(local) {
   ) && (local.dias_cerrados === null || local.dias_cerrados === undefined || Array.isArray(local.dias_cerrados))
 }
 
+// Las horas de un turno tal como las exige el check de la base: 'HH:MM' de ancho fijo (así el
+// orden de texto es el orden horario). Aquí no vale «9:30» ni «14:00:00».
+const HORA_TURNO = /^([01][0-9]|2[0-3]):[0-5][0-9]$/
+
+/**
+ * ¿Son estos turnos válidos para guardarlos? Las mismas reglas que tobook_turnos_validos
+ * (supabase/tobook_fase0.sql, 1b): una lista (vacía vale); cada turno con `dias` no vacío de
+ * enteros 1..7, `desde` y `hasta` 'HH:MM' con desde < hasta, `aforo` entero de 1 a 999999; y dos
+ * turnos que comparten algún día no se solapan ([desde, hasta) semiabiertos: 13-16 y 16-18 valen).
+ * Lo usa /panel/ajustes para contestar `datos_invalidos` con `campo:'turnos'` antes de escribir.
+ */
+export function turnosValidos(turnos) {
+  if (!Array.isArray(turnos)) return false
+  const bien = turnos.every(
+    (t) =>
+      t !== null &&
+      typeof t === 'object' &&
+      !Array.isArray(t) &&
+      Array.isArray(t.dias) &&
+      t.dias.length > 0 &&
+      t.dias.every((d) => Number.isInteger(d) && d >= 1 && d <= 7) &&
+      typeof t.desde === 'string' &&
+      typeof t.hasta === 'string' &&
+      HORA_TURNO.test(t.desde) &&
+      HORA_TURNO.test(t.hasta) &&
+      t.desde < t.hasta &&
+      Number.isInteger(t.aforo) &&
+      t.aforo >= 1 &&
+      t.aforo <= 999999
+  )
+  if (!bien) return false
+  for (let i = 0; i < turnos.length; i++) {
+    for (let j = i + 1; j < turnos.length; j++) {
+      const a = turnos[i]
+      const b = turnos[j]
+      if (a.dias.some((d) => b.dias.includes(d)) && a.desde < b.hasta && b.desde < a.hasta) return false
+    }
+  }
+  return true
+}
+
 // ─── teléfono de confianza (cancelar y cambiar) ─────────────────────────────────────
 //
 // Para tocar una reserva YA HECHA (cancelar, cambiar) solo vale el número desde el que se llama

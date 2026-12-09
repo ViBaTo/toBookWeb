@@ -14,6 +14,7 @@ Es el «cerebro» al que llama el agente de voz de Retell durante una llamada. M
 | `POST /retell/entrante` | Aviso de llamada entrante (`inbound_webhook_url` del número): devuelve la ficha del local como variables del guion. Un número sin local se rechaza (ver abajo). |
 | `POST /retell/eventos` | El `webhook_url` del agente: guarda cada llamada (duración, resumen, audio) en `tobook_llamadas`. |
 | `POST /panel/disponibilidad`, `/panel/reservar`, `/panel/cambiar`, `/panel/cancelar`, `/panel/no-presentado` | Lo mismo que el agente, para el personal desde el panel. Con la sesión de Supabase (`Authorization: Bearer …`) y solo para sus locales. CORS solo para `PANEL_ORIGENES`. |
+| `POST /panel/ajustes`, `/panel/usuarios` | Solo el dueño del local: cambiar la ficha del agente, las reglas, a quién se avisa y los usuarios (añadir un encargado por su correo o quitarlo). Un encargado recibe 403. |
 | `POST /interno/llamada-web` | Abre una llamada desde el navegador con el agente único para un local (`{ local_id }`): devuelve `call_id`, `access_token`, `transport` e `ice_servers` para `startCall()` del SDK web de Retell. Puede usarla un usuario del panel con acceso a ese local o una petición de servidor con la cabecera `X-Tobook-Interno` = `INTERNO_TOKEN` (con `pruebas:true`, el agente de pruebas; solo por esta vía). Cada llamada gasta minutos de Retell. |
 | `GET /salud` | Responde `{"ok":true}`. Railway lo usa para saber que el servidor ha arrancado. |
 
@@ -84,6 +85,8 @@ Copia, fuera de la base, de a quién avisar por cada **número marcado** (desde 
 ```
 {"+34960000000":{"nombre":"La Demo","telefono_aviso":"+34600000000","email_aviso":"dueno@lademo.es"},"*":{"nombre":"tobook guardia","telefono_aviso":"+34600000000","email_aviso":"guardia@tobook.ai"}}
 ```
+
+**Al cambiar a quién se avisa desde el panel (`/panel/ajustes`), `LOCALES_RESPALDO` no se actualiza sola**: hay que cambiar a mano en Railway el `telefono_aviso` y el `email_aviso` de ese local.
 
 Si falta o está mal escrita, el servidor lo dice en el registro al arrancar (`falta_respaldo`) o al usarla (`LOCALES_RESPALDO_no_valido`).
 
