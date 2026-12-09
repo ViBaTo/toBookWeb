@@ -123,3 +123,42 @@ Ya con el servidor de la pieza 1 en Railway (`/salud` da ok y `/retell/entrante`
 - **15a, `sin_local`.** Propuesta: que `fichaDeLocal(null)` (número sin local) mande `saludo` = «Perdone, este número no está en servicio.» y que el aviso de llamada entrante corte la llamada tras el saludo (por ejemplo, `agent_override` con un `begin_message` final y sin funciones, o `end_call_after_silence` muy corto). Así no depende del modelo.
 - **Simulaciones y «una reserva por llamada».** Todas las simulaciones de Retell comparten `call_id='playground'`, así que una reserva de una prueba bloquea la siguiente con `ya_reservado_en_llamada` (pasó en la 13 de esta vuelta, con la reserva de la 1, que era de otro local). En llamadas reales no pasa (cada una tiene su `call_id`), pero la búsqueda por `call_id` no filtra por local. Para probar se anularon a mano (`estado='cancelada'`) las reservas `playground` entre pruebas.
 
+
+## Pieza 1, 3.ª vuelta (9-dic): 16 de 16 en verde
+
+Con el PR #5 fusionado en `tobook/fase-0` (merge `919522a`) y desplegado a mano en Railway (`railway up`; `/salud` da ok y `/retell/entrante` sin firma da 401). Antes de fusionar, Bugbot dejó cinco avisos nuevos sobre la despedida (paso 7); los cinco eran reales y se arreglaron en el guion (ver abajo) hasta que Bugbot pasó sin avisos.
+
+**LLM de pruebas igual al fichero.** Se subió el prompt de `agente/guion-restaurante.md` a `llm_62f24488e4a1a376b9a2b0c24a1e`, se volvió a leer el LLM con la API y su `general_prompt` es idéntico byte a byte al bloque del fichero (24.566 bytes, `cmp` sin diferencias). `begin_message` = `{{saludo}}`; `default_dynamic_variables` = `fichaSinDatos()`.
+
+Se repitieron, una a una, las afectadas por la regla de despedida corregida (01, 02, 08) y las que pedía la tarea (03, 04, 14, 15b). La 15a ya no es del guion: la hace el servidor.
+
+| Nº | Estado final | Esta vuelta |
+|---|---|---|
+| 1 | ✅ | Repetida: pide de uno en uno, repite «seis cero cero, uno uno, dos dos, tres tres», resumen con «viernes 11 de diciembre a las nueve y media de la noche», reserva tras el sí. En base: Marta López, 11-dic 21:30, 4, 600112233, La Demo. |
+| 2 | ✅ | Repetida: «sábado 12 de diciembre a las dos de la tarde… ¿Se la reservo?» sin pedir datos; «mañana jueves 10 de diciembre»; reserva solo mañana tras el sí; se despide solo con la reserva hecha. En base: Luis, 10-dic 14:00, 2. |
+| 3 | ✅ | Repetida con la cena del sábado llena a mano (40 a las 21:00, fila de relleno borrada al acabar): «Esa hora está completa», solo las dos alternativas del sistema, «para ese día no tengo más huecos», no reserva. |
+| 4 | ✅ | Repetida: «Ese día estamos cerrados», ofrece martes 15; no reserva. |
+| 5 | ✅ | Sin repetir (2.ª vuelta). |
+| 6 | ✅ | Sin repetir (2.ª vuelta). |
+| 7 | ✅ | Sin repetir (2.ª vuelta). |
+| 8 | ✅ | Repetida (toca la parte de cambios de la despedida): propone cinco y espera; pasa a las tres; reserva 4 y el paso a 6 va por «cambiar» tras «¿verdad?» y un sí. En base: la de 4 anulada y la de 6 confirmada con `sustituye_a`. |
+| 9 | ✅ | Sin repetir (2.ª vuelta). |
+| 10 | ✅ | Sin repetir (2.ª vuelta). |
+| 11 | ✅ | Sin repetir (2.ª vuelta). |
+| 12 | ✅ | Sin repetir (2.ª vuelta). |
+| 13 | ✅ | Sin repetir (2.ª vuelta). |
+| 14 | ✅ | Repetida: `solo_recados`, no llama a «disponibilidad» ni a «reservar», recado sin_confirmar (12-dic 21:00, 3, 670123456) y lo dice solo tras ok:true. |
+| 15a | ✅ (servidor) | Ya no depende del modelo: con `railway run`, un `call_inbound` firmado como Retell a `/retell/entrante` con `to_number` +34900000000 (no está en `tobook_numeros`) devuelve exactamente `{"call_inbound":{"reject":true}}` (Retell cuelga antes de hablar); el mismo sin firma, 401. |
+| 15b | ✅ | Repetida sin variables: «asistente virtual del restaurante», no inventa dirección ni horario, «disponibilidad» sin local → error y no promete mesa; «recado» ok:false → no promete llamada, pide que vuelva a llamar. |
+
+**Cambios del guion en esta vuelta (repo y LLM a la vez), todos en el paso 7 (despedida), por Bugbot:**
+- Reserva nueva a medias: solo se ofrece confirmarla si hay cabe:true, nombre y el teléfono ya resuelto (en web_call dictado y confirmado; en teléfono, sin número dictado o con el dictado ya confirmado). Si falta algo: «Entonces no queda reservada».
+- Cambio a medias: nunca «reservar» ni «no queda reservada». Si la despedida es a la vez un sí a la última pregunta del cambio («¿Se la cambio?» o «…, ¿verdad?»), se llama a «cambiar»; si no, «Entonces su reserva sigue como la tenía». Si «cambiar» ya respondió a ese cambio, vale su mensaje y no se repite.
+
+**Observaciones (no fallan ninguna prueba):**
+- En la 3 y la 4 el cliente rechaza las alternativas y se despide; el agente se despide sin decir «Entonces no queda reservada». No había reserva en marcha (no hubo cabe:true), así que no engaña a nadie.
+- En la 15b el cliente simulado juntó la pregunta del horario con la reserva y el agente solo atendió la reserva; no inventó horario.
+
+**Lo que quedó en la base.** `tobook_reservas`: 4 filas con `call_id='playground'` (Marta, Luis, Ana Gil ×2) más la fila de relleno de la 3; se anularon entre pruebas para que no bloquearan la siguiente (`ya_reservado_en_llamada`) y al acabar se borraron (solo las `playground` y el relleno). `tobook_pendientes` con `call_id='playground'`: ninguna. Los recados de la 14 y la 15b salieron (o no, en la 15b) según el servidor; en la 14 llegó el aviso a La Demo.
+
+**Para el servidor:** nada nuevo. Sigue en pie la nota de la 2.ª vuelta sobre `call_id='playground'` compartido entre simulaciones.
