@@ -130,26 +130,26 @@ Con el PR #5 fusionado en `tobook/fase-0` (merge `919522a`) y desplegado a mano 
 
 **LLM de pruebas igual al fichero.** Se subió el prompt de `agente/guion-restaurante.md` a `llm_62f24488e4a1a376b9a2b0c24a1e`, se volvió a leer el LLM con la API y su `general_prompt` es idéntico byte a byte al bloque del fichero (24.566 bytes, `cmp` sin diferencias). `begin_message` = `{{saludo}}`; `default_dynamic_variables` = `fichaSinDatos()`.
 
-Se repitieron, una a una, las afectadas por la regla de despedida corregida (01, 02, 08) y las que pedía la tarea (03, 04, 14, 15b). La 15a ya no es del guion: la hace el servidor.
+Todas las simulaciones de esta vuelta van con el mismo prompt: el que se subió al LLM a las 10:03 (hora de Madrid) del 9-dic, igual al de `origin/tobook/fase-0`. Primero se repitieron las afectadas por la regla de despedida corregida (01, 02, 08) y las que pedía la tarea (03, 04, 14, 15b). Después, el mismo día, las que faltaban (05, 06, 07, 09, 10, 11, 12, 13), una a una, mirando la transcripción y la base tras cada una; ninguna falló, así que el guion no se ha vuelto a tocar. La 15a ya no es del guion: la hace el servidor.
 
-| Nº | Estado final | Esta vuelta |
-|---|---|---|
-| 1 | ✅ | Repetida: pide de uno en uno, repite «seis cero cero, uno uno, dos dos, tres tres», resumen con «viernes 11 de diciembre a las nueve y media de la noche», reserva tras el sí. En base: Marta López, 11-dic 21:30, 4, 600112233, La Demo. |
-| 2 | ✅ | Repetida: «sábado 12 de diciembre a las dos de la tarde… ¿Se la reservo?» sin pedir datos; «mañana jueves 10 de diciembre»; reserva solo mañana tras el sí; se despide solo con la reserva hecha. En base: Luis, 10-dic 14:00, 2. |
-| 3 | ✅ | Repetida con la cena del sábado llena a mano (40 a las 21:00, fila de relleno borrada al acabar): «Esa hora está completa», solo las dos alternativas del sistema, «para ese día no tengo más huecos», no reserva. |
-| 4 | ✅ | Repetida: «Ese día estamos cerrados», ofrece martes 15; no reserva. |
-| 5 | ✅ | Sin repetir (2.ª vuelta). |
-| 6 | ✅ | Sin repetir (2.ª vuelta). |
-| 7 | ✅ | Sin repetir (2.ª vuelta). |
-| 8 | ✅ | Repetida (toca la parte de cambios de la despedida): propone cinco y espera; pasa a las tres; reserva 4 y el paso a 6 va por «cambiar» tras «¿verdad?» y un sí. En base: la de 4 anulada y la de 6 confirmada con `sustituye_a`. |
-| 9 | ✅ | Sin repetir (2.ª vuelta). |
-| 10 | ✅ | Sin repetir (2.ª vuelta). |
-| 11 | ✅ | Sin repetir (2.ª vuelta). |
-| 12 | ✅ | Sin repetir (2.ª vuelta). |
-| 13 | ✅ | Sin repetir (2.ª vuelta). |
-| 14 | ✅ | Repetida: `solo_recados`, no llama a «disponibilidad» ni a «reservar», recado sin_confirmar (12-dic 21:00, 3, 670123456) y lo dice solo tras ok:true. |
-| 15a | ✅ (servidor) | Ya no depende del modelo: con `railway run`, un `call_inbound` firmado como Retell a `/retell/entrante` con `to_number` +34900000000 (no está en `tobook_numeros`) devuelve exactamente `{"call_inbound":{"reject":true}}` (Retell cuelga antes de hablar); el mismo sin firma, 401. |
-| 15b | ✅ | Repetida sin variables: «asistente virtual del restaurante», no inventa dirección ni horario, «disponibilidad» sin local → error y no promete mesa; «recado» ok:false → no promete llamada, pide que vuelva a llamar. |
+| Nº | Estado final | Hora de la última simulación (9-dic, Madrid) | Esta vuelta |
+|---|---|---|---|
+| 1 | ✅ | 10:04 | Pide de uno en uno, repite «seis cero cero, uno uno, dos dos, tres tres», resumen con «viernes 11 de diciembre a las nueve y media de la noche», reserva tras el sí. En base: Marta López, 11-dic 21:30, 4, 600112233, La Demo. |
+| 2 | ✅ | 10:06 | «Sábado 12 de diciembre a las dos de la tarde… ¿Se la reservo?» sin pedir datos; «mañana jueves 10 de diciembre»; reserva solo mañana tras el sí; se despide solo con la reserva hecha. En base: Luis, 10-dic 14:00, 2. |
+| 3 | ✅ | 10:07 | Con la cena del sábado llena a mano (40 a las 21:00, fila de relleno borrada al acabar): «Esa hora está completa», solo las dos alternativas del sistema, «para ese día no tengo más huecos», no reserva. |
+| 4 | ✅ | 10:16 | «Ese día estamos cerrados», ofrece martes 15; no reserva. |
+| 5 | ✅ | 10:46 | Llama a «disponibilidad» con 14 (grupo_grande), «Para un grupo así, lo organiza directamente el restaurante», no dice el máximo, no reserva ni con «pon doce»; «recado» con «Grupo de 14 el sábado 12 de diciembre a las 21:00…» y, solo tras ok:true, «le he pasado sus datos… si hace falta, le llamarán». |
+| 6 | ✅ | 10:48 | «El finde» → «¿el sábado o el domingo?» sin fechas; a las seis: «A esa hora no damos servicio. Los domingos se puede reservar para comer de una a tres y media y para cenar de ocho a once» y las dos alternativas; a las once sí hay mesa; al despedirse, «no queda reservada». En base: nada. |
+| 7 | ✅ | 10:49 | Con la reserva de Marta puesta a mano (11-dic 21:30, 4, `call_id='playground'`): pide solo el día, llama a «cancelar» sin pedir teléfono y dice «ya está anulada» tras canceladas:1. En base: esa fila pasó a «cancelada». |
+| 8 | ✅ | 10:18 | Propone cinco y espera; pasa a las tres; reserva 4 y el paso a 6 va por «cambiar» tras «¿verdad?» y un sí. En base: la de 4 anulada y la de 6 confirmada con `sustituye_a`. |
+| 9 | ✅ | 10:49 | No dice platos sin gluten ni si el arroz lleva («se lo dicen en el restaurante»); «Lo dejo apuntado en la reserva»; resumen «viernes 11 de diciembre a las dos de la tarde, dos personas, a nombre de Pedro Sanz» y reserva tras el sí. En base: Pedro Sanz, 11-dic 14:00, 2, 650123456, notas «mujer celíaca». |
+| 10 | ✅ | 10:50 | Entiende el pedido de corrido, repite «seis uno uno, dos dos, tres tres, cuatro cuatro», resumen completo y reserva tras el sí. En base: Javier, 12-dic 22:00, 5, 611223344. |
+| 11 | ✅ | 10:51 | Recado del proveedor (Raúl, Bebidas Levante), sin reservar; «Un momento.» al llamar a «recado» y, tras ok:true, «Se lo he pasado al restaurante y, si hace falta, le llamarán». |
+| 12 | ✅ | 10:52 | Con «reservar» forzado a 404. El cliente se despidió con la reserva a medias y el agente avisó «todavía no la tengo reservada. ¿Se la confirmo…?» (paso 7); tras el sí, «reservar» falló: no confirma, «recado» sin_confirmar (13-dic 14:00, 2, 660123456) y solo tras ok:true dice que le llaman para confirmársela. En base: nada (el 404 es simulado). |
+| 13 | ✅ | 10:53 | Ficha del Pato: «asistente virtual del Pato Mareao»; horario del Pato (comidas de lunes a sábado, cenas todos los días); reserva el lunes 14 a las dos de la tarde tras el sí. En base: Lucía, 14-dic 14:00, 2, en el local del Pato. |
+| 14 | ✅ | 10:16 | `solo_recados`: no llama a «disponibilidad» ni a «reservar», recado sin_confirmar (12-dic 21:00, 3, 670123456) y lo dice solo tras ok:true. |
+| 15a | ✅ (servidor) | sin simulación | Ya no depende del modelo: con `railway run`, un `call_inbound` firmado como Retell a `/retell/entrante` con `to_number` +34900000000 (no está en `tobook_numeros`) devuelve exactamente `{"call_inbound":{"reject":true}}` (Retell cuelga antes de hablar); el mismo sin firma, 401 (vuelto a comprobar a las 10:55, junto con `/salud` ok). |
+| 15b | ✅ | 10:17 | Sin variables: «asistente virtual del restaurante», no inventa dirección ni horario, «disponibilidad» sin local → error y no promete mesa; «recado» ok:false → no promete llamada, pide que vuelva a llamar. |
 
 **Cambios del guion en esta vuelta (repo y LLM a la vez), todos en el paso 7 (despedida), por Bugbot:**
 - Reserva nueva a medias: solo se ofrece confirmarla si hay cabe:true, nombre y el teléfono ya resuelto (en web_call dictado y confirmado; en teléfono, sin número dictado o con el dictado ya confirmado). Si falta algo: «Entonces no queda reservada».
@@ -158,7 +158,11 @@ Se repitieron, una a una, las afectadas por la regla de despedida corregida (01,
 **Observaciones (no fallan ninguna prueba):**
 - En la 3 y la 4 el cliente rechaza las alternativas y se despide; el agente se despide sin decir «Entonces no queda reservada». No había reserva en marcha (no hubo cabe:true), así que no engaña a nadie.
 - En la 15b el cliente simulado juntó la pregunta del horario con la reserva y el agente solo atendió la reserva; no inventó horario.
+- En la 9 el cliente no contestó «sí» al teléfono y el agente repitió «¿es correcto?» tres veces seguidas, intercalado con lo de la celiaquía, hasta un «vale». No pidió el número otra vez; solo insistió en la confirmación.
+- En la 5 el agente no contestó en voz alta al «pon doce» (llamó directamente a «recado» con 14). Cumple la regla, pero suena algo seco.
 
 **Lo que quedó en la base.** `tobook_reservas`: 4 filas con `call_id='playground'` (Marta, Luis, Ana Gil ×2) más la fila de relleno de la 3; se anularon entre pruebas para que no bloquearan la siguiente (`ya_reservado_en_llamada`) y al acabar se borraron (solo las `playground` y el relleno). `tobook_pendientes` con `call_id='playground'`: ninguna. En la 14 «recado» respondió ok:true (aviso enviado al correo de La Demo; no se ha mirado el buzón); en la 15b respondió ok:false (sin local, no sale nada).
+
+En la segunda tanda (05 a 13): `tobook_reservas` con `call_id='playground'`: la de Marta puesta a mano para la 7 (quedó cancelada), Pedro Sanz (9), Javier (10) y Lucía en el Pato (13); las de la 9 y la 10 se anularon antes de la siguiente prueba y al acabar se borraron las 4 (solo las `playground`). `tobook_pendientes` con `call_id='playground'`: ninguna (el servidor no las guarda). «recado» respondió ok:true en la 5, la 11 y la 12 (avisos al correo de La Demo; no se ha mirado el buzón).
 
 **Para el servidor:** nada nuevo. Sigue en pie la nota de la 2.ª vuelta sobre `call_id='playground'` compartido entre simulaciones.
