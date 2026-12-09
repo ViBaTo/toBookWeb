@@ -18,9 +18,13 @@
 // anula la vieja e inserta la nueva; si no cabe, la vieja sigue intacta.
 //
 // Orden:
-//   1) reglas del local para la NUEVA (cerrado, horario, grupo, antelación, pasado) sin tocar la
-//      base: si no vale, ok:false con ese motivo y la vieja sigue igual. El aforo NO se mira
-//      aquí (la ocupación leída incluye la reserva vieja y diría «lleno» de más): lo decide la
+//   1) reglas del local para la NUEVA (cerrado, horario, grupo, antelación, pasado y turno
+//      bloqueado, que es sin_aforo; los bloqueos se leen antes, y si no se pueden leer es un fallo
+//      del sistema) sin tocar la base: si no vale, ok:false con ese motivo y la vieja sigue igual.
+//      En un turno bloqueado no puede ENTRAR más gente, pero lo que ya está dentro se puede
+//      mover dentro del turno o bajar de personas: la base recibe como aforo lo que ya hay en el
+//      turno (aforoDeTurnoBloqueado) y, al contar sin la vieja, solo deja pasar lo que no suma.
+//      El aforo NO se mira aquí (la ocupación leída incluye la reserva vieja y diría «lleno» de más): lo decide la
 //      base, sin la vieja, en la misma transacción que el cambio.
 //   2) db.cambiar (tobook_cambiar). La reserva vieja se busca solo por ESTA llamada o por el
 //      teléfono de confianza (from_number). Con un teléfono dictado distinto, solo por la llamada;
@@ -46,7 +50,7 @@ import { leerTelefono, telefonoParaAviso } from '../lib/telefono.js'
 import { comprobarHueco, calcularAlternativas } from '../lib/aforo.js'
 import {
   abrir, respuesta, avisosEnviados, avisarUnaVez, enviarConGuardia, avisarEnSegundoPlano, apuntarAccionEnSegundoPlano, registrarFallo,
-  alternativasTrasLleno, conHablada,
+  alternativasTrasLleno, conHablada, leerBloqueos, aforoDeTurnoBloqueado,
   fechaHablada, horaPedida, comensalesPedidos, textoPlano, mensajeNoCabe, telefonosDeLlamada, desdeDonde, listaAlternativas,
   horaHablada, aLaHora, diaRelativo, diaParaDecir, reservaParaAgente, leerReservas,
 } from '../lib/comun.js'
@@ -174,13 +178,37 @@ export async function cambiar({ rawBody, headers, deps }) {
   }
 
   // 1) Reglas del local para la nueva (sin aforo: ese lo cuenta la base sin la reserva vieja).
+  // Los turnos bloqueados (el agente no pasa por evaluar) se leen antes, para el mismo rango de
+  // días que las alternativas: un turno bloqueado es sin_aforo y nunca sale como alternativa.
+  let bloqueos
+  try {
+    bloqueos = await leerBloqueos(deps.db, local.id, fecha, sumarDias(fecha, DIAS_ALTERNATIVAS))
+  } catch (e) {
+    return falloSistema(local, 'bloqueos', e)
+  }
   let regla
   try {
-    regla = comprobarHueco(local, 0, nuevo, ahora)
+    regla = comprobarHueco(local, 0, nuevo, ahora, bloqueos)
   } catch (e) {
     return falloSistema(local, 'reglas', e)
   }
   if (regla.motivo === 'error') return falloSistema(local, 'reglas', new Error('reglas'))
+  // Turno bloqueado con gente dentro: puede ser la misma reserva. Se deja decidir a la base con
+  // el aforo de lo que ya hay (nunca más que el aforo real). Turno vacío: la vieja no está dentro,
+  // así que no cabe nadie y mandan las reglas de abajo (sin_aforo, o solo_sin_cambios).
+  let aforo = regla.turno?.aforo ?? null
+  if (regla.bloqueado === true) {
+    let ocupados
+    try {
+      ocupados = await aforoDeTurnoBloqueado(deps.db, local, fecha, regla.turno)
+    } catch (e) {
+      return falloSistema(local, 'ocupacion', e)
+    }
+    if (ocupados > 0) {
+      aforo = ocupados
+      regla = { cabe: true, turno: regla.turno, bloqueado: true }
+    }
+  }
   // Ni con el turno vacío cabe (sin_aforo aquí = más personas que el aforo entero) o lo impiden
   // las reglas: no se cambia nada. Alternativas si se pueden calcular.
   const respuestaReglas = async () => {
@@ -223,7 +251,7 @@ export async function cambiar({ rawBody, headers, deps }) {
       nombre,
       telefono_nuevo: telNuevo?.telefono ?? null,
       notas: nuevo.notas,
-      aforo: regla.turno?.aforo ?? null,
+      aforo,
       desde: regla.turno?.desde ?? null,
       hasta: regla.turno?.hasta ?? null,
       ...(soloSinCambios ? { solo_sin_cambios: true } : {}),
@@ -458,8 +486,8 @@ export async function cambiar({ rawBody, headers, deps }) {
   async function alternativasDe(turnoLleno) {
     try {
       const filas = await deps.db.ocupacion(local.id, fecha, sumarDias(fecha, DIAS_ALTERNATIVAS))
-      if (turnoLleno) return alternativasTrasLleno(local, filas, nuevo, turnoLleno, ahora)
-      return conHablada(calcularAlternativas(local, filas, nuevo, ahora, 2), ahora)
+      if (turnoLleno) return alternativasTrasLleno(local, filas, nuevo, turnoLleno, ahora, bloqueos)
+      return conHablada(calcularAlternativas(local, filas, nuevo, ahora, 2, bloqueos), ahora)
     } catch {
       return []
     }

@@ -14,6 +14,7 @@ Es el «cerebro» al que llama el agente de voz de Retell durante una llamada. M
 | `POST /retell/entrante` | Aviso de llamada entrante (`inbound_webhook_url` del número): devuelve la ficha del local como variables del guion. Un número sin local se rechaza (ver abajo). |
 | `POST /retell/eventos` | El `webhook_url` del agente: guarda cada llamada (duración, resumen, audio) en `tobook_llamadas`. |
 | `POST /panel/disponibilidad`, `/panel/reservar`, `/panel/cambiar`, `/panel/cancelar`, `/panel/no-presentado` | Lo mismo que el agente, para el personal desde el panel. Con la sesión de Supabase (`Authorization: Bearer …`) y solo para sus locales. CORS solo para `PANEL_ORIGENES`. |
+| `POST /panel/ajustes`, `/panel/usuarios` | Solo el dueño del local: cambiar la ficha del agente, las reglas, a quién se avisa y los usuarios (añadir un encargado por su correo o quitarlo). Un encargado recibe 403. |
 | `POST /interno/llamada-web` | Abre una llamada desde el navegador con el agente único para un local (`{ local_id }`): devuelve `call_id`, `access_token`, `transport` e `ice_servers` para `startCall()` del SDK web de Retell. Puede usarla un usuario del panel con acceso a ese local o una petición de servidor con la cabecera `X-Tobook-Interno` = `INTERNO_TOKEN` (con `pruebas:true`, el agente de pruebas; solo por esta vía). Cada llamada gasta minutos de Retell. |
 | `GET /salud` | Responde `{"ok":true}`. Railway lo usa para saber que el servidor ha arrancado. |
 
@@ -50,6 +51,13 @@ Reglas fijas:
 
 Cada vez que se fusiona un cambio dentro de `servidor/`, Railway vuelve a desplegar. Si el nuevo no responde en `/salud`, Railway mantiene el anterior.
 
+**Primero la base, después el servidor.** Si un cambio del servidor lee una tabla o función nueva, su SQL se aplica en la base «tobook» **antes** de que ese servidor llegue a Railway. El servidor falla cerrado: si no puede leer algo, no confirma nada. Desde la pieza 3, cada reserva, consulta de hueco o cambio, del agente y del panel, lee los turnos bloqueados (`tobook_bloqueos`, de `supabase/tobook_pieza3.sql`). Contra una base sin esa tabla, PostgREST contesta 404, y `/retell/reservar`, `/retell/disponibilidad`, `/retell/cambiar`, `/panel/disponibilidad` y `/panel/reservar` sin forzar responden `motivo: 'error'`: **el agente deja de coger reservas**. En el registro sale la fase `bloqueos` con el código `http_404_…`. Orden:
+
+1. La rama del servidor (`tobook/pieza-3a-servidor`) se junta con la del SQL (`tobook/pieza-3a`) antes de fusionar: la CI con base local tiene que aplicar `tobook_pieza3.sql`.
+2. `tobook_pieza3.sql` se aplica en «tobook» y se comprueba: `select to_regclass('public.tobook_bloqueos')` no es nulo.
+3. Solo entonces se fusiona en la rama que despliega Railway.
+4. Después del despliegue, una prueba de hueco desde el navegador (`herramientas/llamar.mjs`) tiene que ofrecer horas, no «ha fallado el sistema».
+
 ## Variables de entorno
 
 | Variable | Qué es | Obligatoria |
@@ -77,6 +85,8 @@ Copia, fuera de la base, de a quién avisar por cada **número marcado** (desde 
 ```
 {"+34960000000":{"nombre":"La Demo","telefono_aviso":"+34600000000","email_aviso":"dueno@lademo.es"},"*":{"nombre":"tobook guardia","telefono_aviso":"+34600000000","email_aviso":"guardia@tobook.ai"}}
 ```
+
+**Al cambiar a quién se avisa desde el panel (`/panel/ajustes`), `LOCALES_RESPALDO` no se actualiza sola**: hay que cambiar a mano en Railway el `telefono_aviso` y el `email_aviso` de ese local.
 
 Si falta o está mal escrita, el servidor lo dice en el registro al arrancar (`falta_respaldo`) o al usarla (`LOCALES_RESPALDO_no_valido`).
 
