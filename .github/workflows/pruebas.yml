@@ -36,15 +36,29 @@ jobs:
           rm -rf "$D" && mkdir -p "$D"
           npx -y "$SUPABASE_CLI" init --workdir "$D" --yes </dev/null
           npx -y "$SUPABASE_CLI" start --workdir "$D" \
-            -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+            -x storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
           npx -y "$SUPABASE_CLI" status --workdir "$D" -o env > "$D/estado.env"
           # Solo los nombres, nunca los valores, al registro.
           cut -d= -f1 "$D/estado.env"
 
-      - name: Aplicar el SQL del repo (fase 0 → pieza 1 → funciones de la pieza 1)
+      # Pieza 3: el tiempo real (Realtime) va en marcha: crea realtime.messages y realtime.send al
+      # arrancar (no la imagen de la base). tobook_pieza3.sql los necesita; se esperan hasta 60 s.
+      - name: Esperar al tiempo real (realtime.messages)
         run: |
           set -a; . "$RUNNER_TEMP/sb/estado.env"; set +a
-          for f in supabase/tobook_fase0.sql supabase/tobook_pieza1.sql supabase/tobook_pieza1_funciones.sql; do
+          for i in $(seq 1 30); do
+            r=$(docker run --rm --network host postgres:17-alpine psql "$DB_URL" -tA -c \
+              "select to_regclass('realtime.messages') is not null and to_regprocedure('realtime.send(jsonb, text, text, boolean)') is not null" 2>/dev/null || true)
+            if [ "$r" = "t" ]; then echo "realtime.messages lista"; exit 0; fi
+            sleep 2
+          done
+          echo "::error::realtime.messages no aparece tras 60 s: el servicio de tiempo real no ha arrancado"
+          exit 1
+
+      - name: Aplicar el SQL del repo (fase 0 → pieza 1 → funciones de la pieza 1 → pieza 3)
+        run: |
+          set -a; . "$RUNNER_TEMP/sb/estado.env"; set +a
+          for f in supabase/tobook_fase0.sql supabase/tobook_pieza1.sql supabase/tobook_pieza1_funciones.sql supabase/tobook_pieza3.sql; do
             echo "== $f"
             docker run --rm -i --network host postgres:17-alpine \
               psql "$DB_URL" -v ON_ERROR_STOP=1 -q < "$f"
