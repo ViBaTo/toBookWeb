@@ -142,6 +142,8 @@ describe('base caída: nunca ok:true y SIEMPRE sale el aviso sin_confirmar', () 
   it('base real (crearDb) que no contesta al guardar -> ok:false error y sin_confirmar, en poco tiempo', async () => {
     let llamada = 0
     const fetchFalso = vi.fn((url, init) => {
+      // Pieza 3: evaluar también lee los turnos bloqueados (ninguno aquí); no cuenta como llamada.
+      if (url.includes('tobook_bloqueos')) return Promise.resolve(new Response('[]', { status: 200 }))
       llamada++
       if (url.includes('tobook_numeros')) return Promise.resolve(new Response(JSON.stringify([{ local: DEMO }]), { status: 200 }))
       if (url.includes('tobook_ocupacion')) return Promise.resolve(new Response('[]', { status: 200 }))

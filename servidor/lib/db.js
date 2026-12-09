@@ -1,7 +1,7 @@
 // Acceso a Supabase por PostgREST, con fetch nativo (sin SDK).
 //
 //   crearDb({ url, clave, fetch?, timeoutMs? })
-//     -> { obtenerLocalPorNumero, obtenerLocalPorId, ocupacion, reservar, reservaDeLlamada, cancelar, cambiar,
+//     -> { obtenerLocalPorNumero, obtenerLocalPorId, ocupacion, bloqueos, reservar, reservaDeLlamada, cancelar, cambiar,
 //          guardarLlamada, apuntarAccion, guardarPendiente,
 //          usuarioDeToken, accesosDeUsuario, cancelarPorId, marcarNoPresentado }   (las 4 últimas: panel)
 //
@@ -35,6 +35,7 @@ const COLUMNAS_LOCAL = [
 // aquí se acepta cualquier E.164 y la base dirá que no existe). Lo demás no llega a la base.
 const E164 = /^\+[1-9][0-9]{6,14}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/
 // Columnas de tobook_llamadas que escribe guardarLlamada (call_id aparte; `acciones` es de
 // apuntarAccion y `creado_en` de la base).
 const COLUMNAS_LLAMADA = [
@@ -150,6 +151,28 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
       const filas = await rpc('tobook_ocupacion', { p_local: localId, p_fecha_desde: desde, p_fecha_hasta: hasta })
       if (!Array.isArray(filas)) throw new ErrorBase('respuesta_rara')
       return filas
+    },
+
+    /**
+     * [{fecha, desde, hasta}] de los turnos bloqueados del local entre dos fechas ISO (incluidas),
+     * de tobook_bloqueos (supabase/tobook_pieza3.sql). Las horas vienen como 'HH:MM:SS'.
+     * Doc de PostgREST «Tables and Views → Horizontal Filtering» (Context7, 9-dic-2026): varias
+     * condiciones sobre la misma columna se suman con AND (fecha=gte.X&fecha=lte.Y).
+     * Local o fechas mal formados no llegan a la base: rechaza (nunca «sin bloqueos» por un dato malo).
+     */
+    async bloqueos(localId, desde, hasta) {
+      const local = typeof localId === 'string' ? localId.trim() : ''
+      if (!local) throw new ErrorBase('sin_local')
+      if (typeof desde !== 'string' || typeof hasta !== 'string' || !FECHA_ISO.test(desde) || !FECHA_ISO.test(hasta)) {
+        throw new ErrorBase('fechas_no_validas')
+      }
+      const filas = await pedir(
+        `tobook_bloqueos?select=fecha,desde,hasta&local_id=eq.${encodeURIComponent(local)}` +
+          `&fecha=gte.${desde}&fecha=lte.${hasta}&order=fecha.asc,desde.asc`,
+        { method: 'GET' }
+      )
+      if (!Array.isArray(filas) || !filas.every(esLocal)) throw new ErrorBase('respuesta_rara')
+      return filas.map((f) => ({ fecha: f.fecha, desde: f.desde, hasta: f.hasta }))
     },
 
     /**

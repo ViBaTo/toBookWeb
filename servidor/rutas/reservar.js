@@ -216,7 +216,7 @@ export async function reservar({ rawBody, headers, deps }) {
     }
 
     if (r && r.ok === false && r.motivo === 'sin_aforo') {
-      const alternativas = alternativasTrasLleno(local, ev.filas, pedido, ev.turno, ahora)
+      const alternativas = alternativasTrasLleno(local, ev.filas, pedido, ev.turno, ahora, ev.bloqueos)
       return noCabe('sin_aforo', { alternativas })
     }
 

@@ -117,6 +117,7 @@ describe('Final — «dudosa» con errores de pasarela (502/503/504/52x)', () =>
         const u = String(url)
         if (u.includes('tobook_numeros')) return new Response(JSON.stringify([{ local: DEMO }]), { status: 200 })
         if (u.includes('rpc/tobook_ocupacion')) return new Response('[]', { status: 200 })
+        if (u.includes('tobook_bloqueos?')) return new Response('[]', { status: 200 }) // pieza 3: sin turnos bloqueados
         if (u.includes('rpc/tobook_reservar')) return new Response('<html>Gateway Time-out</html>', { status })
         throw new Error('url inesperada')
       })

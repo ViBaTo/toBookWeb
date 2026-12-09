@@ -52,18 +52,45 @@ function turnoDeHora(local, fecha, hora) {
 const soloTurno = (t) => ({ desde: t.desde, hasta: t.hasta, aforo: t.aforo })
 
 /**
+ * ¿Está bloqueado ese turno ese día? (tobook_bloqueos: el personal cierra un turno al agente).
+ * Un bloqueo { fecha, desde, hasta } cierra el turno de ese día con el que se solapa; las horas
+ * pueden venir como 'HH:MM' o 'HH:MM:SS' (columna `time` vía PostgREST).
+ * -> true | false | null (lista ilegible, o un bloqueo de ese día sin fecha u horas válidas:
+ *    no se sabe; quien llama falla cerrado con motivo 'error').
+ */
+function turnoBloqueado(bloqueos, fecha, turno) {
+  if (!Array.isArray(bloqueos)) return null
+  const tDesde = normalizarHora(turno.desde)
+  const tHasta = normalizarHora(turno.hasta)
+  for (const b of bloqueos) {
+    if (!b || typeof b !== 'object' || !esFechaValida(b.fecha)) return null
+    if (b.fecha !== fecha) continue
+    if (!esHoraValida(b.desde) || !esHoraValida(b.hasta)) return null
+    const bDesde = normalizarHora(b.desde)
+    const bHasta = normalizarHora(b.hasta)
+    if (bDesde >= bHasta) return null
+    if (bDesde < tHasta && bHasta > tDesde) return true
+  }
+  return false
+}
+
+/**
  * @param {object} local reglas del local
  * @param {number} ocupadosEnTurno comensales ya confirmados en el turno de esa hora
  *        (entero >= 0; cualquier otra cosa —undefined por una consulta fallida,
  *        NaN, texto, negativo— se trata como «no sé la ocupación»: motivo 'error')
  * @param {{fecha: string, hora: string, comensales: number}} pedido
  * @param {Date} ahora
- * @returns {{cabe: boolean, turno?: {desde, hasta, aforo}, motivo?: string}}
+ * @param {{fecha, desde, hasta}[]} [bloqueos] turnos bloqueados (tobook_bloqueos). Si el turno del
+ *        pedido lo está ese día: sin_aforo con bloqueado:true (a propósito: el agente ya sabe decir
+ *        «está completo» y ofrecer otra hora). Se mira después de grupo_grande y poca_antelacion,
+ *        justo antes del aforo. Una lista ilegible es 'error'.
+ * @returns {{cabe: boolean, turno?: {desde, hasta, aforo}, motivo?: string, bloqueado?: true}}
  *   motivo: 'error'|'datos_invalidos'|'pasado'|'cerrado'|'fuera_de_horario'|'grupo_grande'|'poca_antelacion'|'sin_aforo'
  *   'error' = fallo del sistema (reloj no válido, ocupación ilegible, turno sin
  *   aforo válido): nunca se dice que cabe; la ruta responde ok:false 'error'.
  */
-export function comprobarHueco(local, ocupadosEnTurno, pedido, ahora) {
+export function comprobarHueco(local, ocupadosEnTurno, pedido, ahora, bloqueos = []) {
   if (!esInstanteValido(ahora)) return { cabe: false, motivo: 'error' }
   const { fecha, hora: horaTexto, comensales: comensalesTexto } = pedido ?? {}
   const comensales = comensalesValidos(comensalesTexto)
@@ -87,6 +114,10 @@ export function comprobarHueco(local, ocupadosEnTurno, pedido, ahora) {
 
   const antelacion = local?.antelacion_min_minutos ?? 0
   if (minutos < antelacion) return { cabe: false, turno: soloTurno(turno), motivo: 'poca_antelacion' }
+
+  const bloqueado = turnoBloqueado(bloqueos, fecha, turno)
+  if (bloqueado === null) return { cabe: false, turno: soloTurno(turno), motivo: 'error' }
+  if (bloqueado) return { cabe: false, motivo: 'sin_aforo', bloqueado: true, turno: soloTurno(turno) }
 
   if (!esEnteroPositivo(turno.aforo) || !esEnteroNoNegativo(ocupadosEnTurno)) {
     return { cabe: false, turno: soloTurno(turno), motivo: 'error' }
@@ -121,14 +152,14 @@ export function ocupadosEnTurno(reservasConfirmadas, fecha, turno) {
   return total
 }
 
-function huecosDelDia(local, reservasConfirmadas, fecha, comensales, ahora) {
+function huecosDelDia(local, reservasConfirmadas, fecha, comensales, ahora, bloqueos) {
   const huecos = []
   for (const turno of turnosDelDia(local, fecha)) {
     const ocupados = ocupadosEnTurno(reservasConfirmadas, fecha, turno)
     const fin = horaAMinutos(normalizarHora(turno.hasta))
     for (let m = horaAMinutos(normalizarHora(turno.desde)); m < fin; m += PASO_MINUTOS) {
       const hora = minutosAHora(m)
-      if (comprobarHueco(local, ocupados, { fecha, hora, comensales }, ahora).cabe) huecos.push(hora)
+      if (comprobarHueco(local, ocupados, { fecha, hora, comensales }, ahora, bloqueos).cabe) huecos.push(hora)
     }
   }
   return huecos
@@ -140,10 +171,12 @@ function huecosDelDia(local, reservasConfirmadas, fecha, comensales, ahora) {
  * la más temprana). Si ese día no hay ninguno, el siguiente día con hueco, hasta 7
  * días después de la fecha pedida. Nunca mezcla días.
  *
+ * Nunca ofrece un turno bloqueado (`bloqueos`, como en comprobarHueco).
+ *
  * @returns {{fecha: string, hora: string}[]} siempre con la fecha, para que el agente
  *          diga el día cuando no es el que pidió el cliente.
  */
-export function calcularAlternativas(local, reservasConfirmadas, pedido, ahora, max) {
+export function calcularAlternativas(local, reservasConfirmadas, pedido, ahora, max, bloqueos = []) {
   // `max = 2` en la firma solo cubría undefined: con null salía `null <= 0` y
   // devolvía [] sin decirlo. undefined y null = «sin decir» = 2.
   const limite = max ?? 2
@@ -157,7 +190,7 @@ export function calcularAlternativas(local, reservasConfirmadas, pedido, ahora, 
   for (let d = 0; d <= DIAS_ADELANTE; d++) {
     const dia = sumarDias(fecha, d)
     if (estaCerrado(local, dia)) continue
-    const huecos = huecosDelDia(local, reservasConfirmadas, dia, comensales, ahora)
+    const huecos = huecosDelDia(local, reservasConfirmadas, dia, comensales, ahora, bloqueos)
     if (huecos.length === 0) continue
     if (referencia != null) {
       huecos.sort((a, b) => {

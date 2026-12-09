@@ -4,7 +4,7 @@
 // reserva del personal cuenta para el agente y al revés.
 //
 //   POST /panel/disponibilidad  { local_id, fecha, hora, comensales }
-//        -> { cabe, motivo?, ocupados, aforo, alternativas }
+//        -> { cabe, motivo?, bloqueado?, ocupados, aforo, alternativas }
 //   POST /panel/reservar        { local_id, fecha, hora, comensales, nombre, telefono?, notas?, forzar? }
 //        -> { ok, reserva_id?, motivo?, alternativas? }   (origen 'personal', creada_por = el usuario)
 //   POST /panel/cambiar         { local_id, reserva_id, fecha, hora, comensales, nombre?, telefono?, notas?, forzar? }
@@ -20,6 +20,10 @@
 // forzar (diseño 4.11.1): el personal conoce su sala y puede saltarse sin_aforo, grupo_grande y
 // poca_antelacion (el panel avisa: «este turno queda en 44 de 40»). NUNCA cerrado,
 // fuera_de_horario ni pasado. Sin forzar, las mismas reglas que el agente. El teléfono, opcional.
+//
+// Turno bloqueado (tobook_bloqueos, pieza 3): para el agente es sin_aforo. El panel recibe además
+// bloqueado:true (para enseñar «Turno bloqueado» y «Guardar igualmente»); con forzar se salta como
+// cualquier sin_aforo. Si los bloqueos no se pueden leer: motivo 'error', nunca ok:true.
 // REGLA QUE NO SE NEGOCIA (como en el agente): si algo falla o tarda, nunca ok:true.
 
 import { comprobarHueco, ocupadosEnTurno, calcularAlternativas } from '../lib/aforo.js'
@@ -28,6 +32,7 @@ import { leerTelefono } from '../lib/telefono.js'
 import { usuarioDe } from '../lib/sesion.js'
 import {
   respuesta, evaluar, alternativasTrasLleno, conHablada, registrarFallo, reglasLegibles, horaPedida, comensalesPedidos, textoPlano,
+  leerBloqueos,
 } from '../lib/comun.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -119,8 +124,14 @@ export async function panelDisponibilidad({ rawBody, headers, deps }) {
   if (previo.motivo === 'error') return salida({ motivo: 'error' })
 
   let filas
+  let bloqueos
   try {
-    filas = await deps.db.ocupacion(local.id, pedido.fecha, sumarDias(pedido.fecha, DIAS_ALTERNATIVAS))
+    // Ocupación y turnos bloqueados, a la vez y para el mismo rango de días (como evaluar).
+    const hasta = sumarDias(pedido.fecha, DIAS_ALTERNATIVAS)
+    ;[filas, bloqueos] = await Promise.all([
+      deps.db.ocupacion(local.id, pedido.fecha, hasta),
+      leerBloqueos(deps.db, local.id, pedido.fecha, hasta),
+    ])
     if (!Array.isArray(filas)) throw new Error('respuesta_rara')
   } catch (e) {
     registrarFallo(RUTA, null, 'ocupacion', e)
@@ -130,7 +141,7 @@ export async function panelDisponibilidad({ rawBody, headers, deps }) {
     // Para un grupo más grande que el máximo no hay hueco que ofrecer (como en evaluar).
     if (previo.motivo === 'grupo_grande') return []
     try {
-      return conHablada(calcularAlternativas(local, filas, pedido, ahora, 2), ahora)
+      return conHablada(calcularAlternativas(local, filas, pedido, ahora, 2, bloqueos), ahora)
     } catch {
       return []
     }
@@ -145,11 +156,11 @@ export async function panelDisponibilidad({ rawBody, headers, deps }) {
     registrarFallo(RUTA, null, 'ocupacion', e)
     return salida({ motivo: 'error' })
   }
-  const final = comprobarHueco(local, ocupados, pedido, ahora)
+  const final = comprobarHueco(local, ocupados, pedido, ahora, bloqueos)
   if (final.motivo === 'error') return salida({ motivo: 'error' })
   const base = { ocupados, aforo: previo.turno.aforo }
   if (final.cabe) return salida({ cabe: true, ...base })
-  return salida({ motivo: final.motivo, ...base, alternativas: alternativas() })
+  return salida({ motivo: final.motivo, ...(final.bloqueado === true ? { bloqueado: true } : {}), ...base, alternativas: alternativas() })
 }
 
 // ─── /panel/reservar ─────────────────────────────────────────────────────────────────
@@ -172,6 +183,7 @@ export async function panelReservar({ rawBody, headers, deps }) {
 
   let turno
   let filas = null
+  let bloqueos = []
   if (forzar) {
     const regla = comprobarHueco(local, 0, pedido, ahora)
     if (regla.motivo === 'error') return no('error')
@@ -183,9 +195,12 @@ export async function panelReservar({ rawBody, headers, deps }) {
       registrarFallo(RUTA, null, ev.fase, ev.error)
       return no('error')
     }
-    if (ev.estado === 'no_cabe') return no(ev.motivo, { alternativas: ev.alternativas ?? [] })
+    if (ev.estado === 'no_cabe') {
+      return no(ev.motivo, { ...(ev.bloqueado === true ? { bloqueado: true } : {}), alternativas: ev.alternativas ?? [] })
+    }
     turno = ev.turno
     filas = ev.filas
+    bloqueos = ev.bloqueos ?? []
   }
   if (!turno || !esEnteroPositivo(turno.aforo)) return no('error')
 
@@ -217,7 +232,7 @@ export async function panelReservar({ rawBody, headers, deps }) {
   }
   if (r && r.ok === false && r.motivo === 'sin_aforo') {
     // Otro (agente o personal) se llevó el sitio entre la consulta y el guardado.
-    return no('sin_aforo', { alternativas: alternativasTrasLleno(local, filas ?? [], pedido, turno, ahora) })
+    return no('sin_aforo', { alternativas: alternativasTrasLleno(local, filas ?? [], pedido, turno, ahora, bloqueos) })
   }
   if (r && r.ok === false && r.motivo === 'local_desconocido') return no('local_no_activo')
   registrarFallo(RUTA, null, 'respuesta_rara', new Error('respuesta_rara'))
@@ -243,10 +258,22 @@ export async function panelCambiar({ rawBody, headers, deps }) {
   if (!reglasLegibles(local)) return no('error')
 
   // Reglas del local para la nueva, sin aforo: el aforo lo cuenta la base SIN la reserva vieja
-  // (tobook_cambiar), en la misma transacción que el cambio. Con forzar, ni eso.
-  const regla = comprobarHueco(local, 0, pedido, ahora)
+  // (tobook_cambiar), en la misma transacción que el cambio. Con forzar, ni eso. Sin forzar, el
+  // turno bloqueado cuenta como sin_aforo (con forzar se salta, así que ni se leen los bloqueos).
+  let bloqueos = []
+  if (!forzar) {
+    try {
+      bloqueos = await leerBloqueos(deps.db, local.id, pedido.fecha, pedido.fecha)
+    } catch (e) {
+      registrarFallo(RUTA, null, 'bloqueos', e)
+      return no('error')
+    }
+  }
+  const regla = comprobarHueco(local, 0, pedido, ahora, bloqueos)
   if (regla.motivo === 'error') return no('error')
-  if (!regla.cabe && !(forzar && SE_PUEDE_FORZAR.has(regla.motivo))) return no(regla.motivo)
+  if (!regla.cabe && !(forzar && SE_PUEDE_FORZAR.has(regla.motivo))) {
+    return no(regla.motivo, regla.bloqueado === true ? { bloqueado: true } : {})
+  }
   const turno = regla.turno
   if (!turno || !esEnteroPositivo(turno.aforo)) return no('error')
 

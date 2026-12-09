@@ -500,10 +500,24 @@ export const leerReservas = (xs) =>
 const DIAS_ALTERNATIVAS = 7
 
 /**
- * Evalúa el pedido con la ocupación real. Nunca dice «cabe» sin haber leído la ocupación.
+ * Turnos bloqueados del local entre dos fechas (db.bloqueos, tabla tobook_bloqueos).
+ * Una base sin el método (las simuladas de las pruebas de siempre) = sin bloqueos, mismo criterio
+ * que reservaDeLlamada en reservar.js. Si existe y falla, o no devuelve una lista, rechaza: quien
+ * llama responde motivo 'error' (nunca «cabe» sin saber si el turno está bloqueado).
+ */
+export async function leerBloqueos(db, localId, desde, hasta) {
+  if (typeof db?.bloqueos !== 'function') return []
+  const bloqueos = await db.bloqueos(localId, desde, hasta)
+  if (!Array.isArray(bloqueos)) throw new Error('bloqueos_ilegibles')
+  return bloqueos
+}
+
+/**
+ * Evalúa el pedido con la ocupación real y los turnos bloqueados (leídos a la vez y para el mismo
+ * rango de días). Nunca dice «cabe» sin haber leído las dos cosas.
  * @returns {Promise<
- *   {estado:'cabe', turno, filas} |
- *   {estado:'no_cabe', motivo, turno?, alternativas} |
+ *   {estado:'cabe', turno, filas, bloqueos} |
+ *   {estado:'no_cabe', motivo, turno?, bloqueado?, alternativas, bloqueos?} |
  *   {estado:'error', fase, error}>}
  */
 export async function evaluar(db, local, pedido, ahora) {
@@ -519,10 +533,11 @@ async function evaluarSinProteger(db, local, pedido, ahora) {
   const previo = comprobarHueco(local, 0, pedido, ahora)
   if (previo.motivo === 'error') return { estado: 'error', fase: 'reglas', error: new Error('reglas') }
 
-  const leer = () => db.ocupacion(local.id, pedido.fecha, sumarDias(pedido.fecha, DIAS_ALTERNATIVAS))
-  const alternativas = (filas) => {
+  const hasta = sumarDias(pedido.fecha, DIAS_ALTERNATIVAS)
+  const leer = () => Promise.all([db.ocupacion(local.id, pedido.fecha, hasta), leerBloqueos(db, local.id, pedido.fecha, hasta)])
+  const alternativas = (filas, bloqueos) => {
     try {
-      return conHablada(calcularAlternativas(local, filas, pedido, ahora, 2), ahora)
+      return conHablada(calcularAlternativas(local, filas, pedido, ahora, 2, bloqueos), ahora)
     } catch {
       return []
     }
@@ -534,7 +549,7 @@ async function evaluarSinProteger(db, local, pedido, ahora) {
     let alts = []
     if (previo.motivo !== 'datos_invalidos' && previo.motivo !== 'grupo_grande') {
       try {
-        alts = alternativas(await leer())
+        alts = alternativas(...(await leer()))
       } catch {
         alts = []
       }
@@ -543,24 +558,34 @@ async function evaluarSinProteger(db, local, pedido, ahora) {
   }
 
   let filas
+  let bloqueos
   let ocupados
   try {
-    filas = await leer()
+    ;[filas, bloqueos] = await leer()
     ocupados = ocupadosEnTurno(filas, pedido.fecha, previo.turno)
   } catch (e) {
     return { estado: 'error', fase: 'ocupacion', error: e }
   }
-  const final = comprobarHueco(local, ocupados, pedido, ahora)
+  const final = comprobarHueco(local, ocupados, pedido, ahora, bloqueos)
   if (final.motivo === 'error') return { estado: 'error', fase: 'reglas', error: new Error('reglas') }
-  if (!final.cabe) return { estado: 'no_cabe', motivo: final.motivo, turno: final.turno, alternativas: alternativas(filas) }
-  return { estado: 'cabe', turno: final.turno, filas }
+  if (!final.cabe) {
+    return {
+      estado: 'no_cabe',
+      motivo: final.motivo,
+      turno: final.turno,
+      ...(final.bloqueado === true ? { bloqueado: true } : {}),
+      alternativas: alternativas(filas, bloqueos),
+      bloqueos,
+    }
+  }
+  return { estado: 'cabe', turno: final.turno, filas, bloqueos }
 }
 
-/** Alternativas cuando la base dice sin_aforo: el turno pedido se da por lleno. */
-export function alternativasTrasLleno(local, filas, pedido, turno, ahora) {
+/** Alternativas cuando la base dice sin_aforo: el turno pedido se da por lleno. Nunca un turno bloqueado. */
+export function alternativasTrasLleno(local, filas, pedido, turno, ahora, bloqueos = []) {
   try {
     const conLleno = [...(filas ?? []), { fecha: pedido.fecha, hora: turno.desde, comensales: turno.aforo }]
-    return conHablada(calcularAlternativas(local, conLleno, pedido, ahora, 2), ahora)
+    return conHablada(calcularAlternativas(local, conLleno, pedido, ahora, 2, bloqueos), ahora)
   } catch {
     return []
   }
