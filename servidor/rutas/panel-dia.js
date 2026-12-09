@@ -19,8 +19,9 @@
 //        -> { ok:true, reserva_id } | sin_aforo (ocupados, aforo, bloqueado?) | pasado | cerrado
 //           | fuera_de_horario | grupo_grande | poca_antelacion | cambiada | no_encontrada | error
 //   POST /panel/pendiente-atendido { local_id, pendiente_id, valor } -> { ok:true } | no_encontrada | error
-//   POST /panel/contacto-nota      { local_id, telefono, nota }  (nota vacía = se borra)
-//        -> { ok:true } | telefono_no_valido | datos_invalidos (más de 500) | error
+//   POST /panel/contacto-nota      { local_id, telefono, nota }  (nota '' o null = se borra)
+//        -> { ok:true } | telefono_no_valido | datos_invalidos (más de 500, o sin el campo nota:
+//           nunca se borra una nota por una petición a la que le falta) | error
 //   POST /panel/bloquear-turno     { local_id, fecha, desde, valor }  (desde = inicio de un turno de ese día)
 //        -> { ok:true, reservas_en_turno } | pasado (el turno ya terminó) | datos_invalidos | error
 //        Bloquear es que el agente no dé más mesas en ese turno; lo que ya hay se queda.
@@ -194,7 +195,7 @@ export async function panelContactoNota({ rawBody, headers, deps }) {
 
   const tel = leerTelefono(typeof cuerpo.telefono === 'string' ? cuerpo.telefono : '')
   if (!tel.valido) return no('telefono_no_valido')
-  if (cuerpo.nota !== undefined && cuerpo.nota !== null && typeof cuerpo.nota !== 'string') return no('datos_invalidos')
+  if (!Object.hasOwn(cuerpo, 'nota') || (cuerpo.nota !== null && typeof cuerpo.nota !== 'string')) return no('datos_invalidos')
   const nota = typeof cuerpo.nota === 'string' && cuerpo.nota.trim() !== '' ? cuerpo.nota.trim() : null
   if (nota !== null && nota.length > MAX_NOTA_CONTACTO) return no('datos_invalidos')
   if (Number.isNaN(ahora.getTime())) return no('error')
