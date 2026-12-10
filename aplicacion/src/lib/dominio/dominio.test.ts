@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest'
+import { formatearDia, hoyEnMadrid, horaEnMadrid, instanteMadrid, minutosHasta, esFecha, diaSemana } from './fechas'
+import { etiquetaDeHora, horasDeTurno, ocupacionDeTurno, turnosDelDia } from './turnos'
+import { estadoVisible, idsSustituidos, llamadaDeReserva, origenVisible, reservaViva } from './reservas'
+import { duracion, resultadoDeLlamada } from './llamadas'
+import { avisoDeAforo, avisoDeRegla, personas, textoDeMotivo } from './textos'
+import { casaLola, reserva, sabado } from './fixtures.test-util'
+
+describe('fechas en Madrid', () => {
+  it('a las 00:30 de Madrid ya es el día siguiente (riesgo 3)', () => {
+    expect(hoyEnMadrid(new Date('2026-12-12T23:30:00Z'))).toBe('2026-12-13')
+    expect(hoyEnMadrid(new Date('2026-06-30T22:30:00Z'))).toBe('2026-07-01')
+    expect(horaEnMadrid(new Date('2026-12-12T17:00:00Z'))).toBe('18:00')
+  })
+  it('el día del cambio de hora cuenta los minutos reales', () => {
+    const a = new Date(instanteMadrid('2026-10-25', '01:30'))
+    expect(a.toISOString()).toBe('2026-10-24T23:30:00.000Z')
+    expect(minutosHasta(a, '2026-10-25', '03:30')).toBe(180)
+  })
+  it('escribe el día como la maqueta', () => {
+    expect(formatearDia('2026-12-12', 'largo')).toBe('Sábado, 12 de diciembre')
+    expect(formatearDia('2026-12-12', 'corto')).toBe('sáb 12 dic')
+    expect(diaSemana('2026-12-14')).toBe(1)
+  })
+  it('reconoce fechas buenas y malas', () => {
+    expect(esFecha('2026-12-14')).toBe(true)
+    expect(esFecha('2026-02-30')).toBe(false)
+    expect(esFecha('hola')).toBe(false)
+  })
+})
+
+describe('turnos y ocupación', () => {
+  const [comida, cena] = turnosDelDia(casaLola, '2026-12-12')
+  it('nombra los turnos', () => {
+    expect(comida.nombre).toBe('Comida')
+    expect(cena.nombre).toBe('Cena')
+    expect(turnosDelDia({ ...casaLola, dias_cerrados: ['2026-12-12'] }, '2026-12-12')).toEqual([])
+  })
+  it('comida 26 de 40 y cena 38 de 40 con la siembra de la maqueta', () => {
+    const rs = sabado()
+    expect(ocupacionDeTurno(rs, { ...comida, fecha: '2026-12-12' })).toEqual({ ocupados: 26, aforo: 40, quedan: 14, estado: 'libre' })
+    const o = ocupacionDeTurno(rs, { ...cena, fecha: '2026-12-12' })
+    expect(o.ocupados).toBe(38)
+    expect(o.estado).toBe('casi_lleno')
+    const llena = [...rs, reserva({ fecha: '2026-12-12', hora: '22:30', comensales: 2 })]
+    expect(ocupacionDeTurno(llena, { ...cena, fecha: '2026-12-12' }).estado).toBe('lleno')
+    const bloq = [{ fecha: '2026-12-12', desde: '20:00:00', hasta: '23:00:00' }]
+    expect(ocupacionDeTurno(rs, { ...cena, fecha: '2026-12-12' }, bloq).estado).toBe('bloqueado')
+  })
+  it('etiqueta de cada hora', () => {
+    expect(etiquetaDeHora({ ocupados: 38, aforo: 40 }, 6)).toBe('llena')
+    expect(etiquetaDeHora({ ocupados: 30, aforo: 40 }, 8)).toBe('casi llena')
+    expect(etiquetaDeHora({ ocupados: 10, aforo: 40 }, 2)).toBeNull()
+  })
+  it('horas de 15 en 15 hasta antes del cierre', () => {
+    const h = horasDeTurno({ desde: '20:00', hasta: '23:00' })
+    expect(h).toHaveLength(12)
+    expect(h[0]).toBe('20:00')
+    expect(h.at(-1)).toBe('22:45')
+  })
+})
+
+describe('reservas', () => {
+  it('una cancelada que otra sustituye es «cambiada» (riesgo 5)', () => {
+    const vieja = reserva({ id: 'v', estado: 'cancelada', call_id: 'X' })
+    const nueva = reserva({ id: 'n', sustituye_a: 'v', call_id: 'panel:abc', origen: 'agente' })
+    const s = idsSustituidos([vieja, nueva])
+    expect(estadoVisible(vieja, s)).toBe('cambiada')
+    expect(estadoVisible(reserva({ no_presentado: true }), s)).toBe('no_presentado')
+    expect(reservaViva([vieja, nueva], 'v')?.id).toBe('n')
+    expect(llamadaDeReserva([vieja, nueva], 'n')).toBe('X')
+  })
+  it('origen en palabras', () => {
+    expect(origenVisible('enlace')).toBe('Cliente')
+    expect(origenVisible('personal')).toBe('Personal')
+    expect(origenVisible('agente')).toBe('Agente')
+  })
+})
+
+describe('textos', () => {
+  it('resultado de la llamada', () => {
+    expect(resultadoDeLlamada(['recado', 'reserva'])).toBe('Reserva hecha')
+    expect(resultadoDeLlamada([])).toBe('Sin reserva')
+    expect(duracion(92)).toBe('1 min 32 s')
+    expect(duracion(null)).toBe('En curso')
+    expect(personas(1)).toBe('1 persona')
+  })
+  it('aviso de aforo literal', () => {
+    expect(avisoDeAforo({ ocupados: 38, aforo: 40, comensales: 6, turno: 'cena' })).toEqual({
+      titulo: 'Pasa del aforo',
+      lineas: [
+        'Con esta mesa, la cena queda en 44 de 40',
+        'En la cena ya hay 38 de 40; con estas 6 personas se pasa en 4.',
+        'Tú conoces tu sala: si te cabe, guárdala igualmente.',
+      ],
+    })
+    expect(avisoDeAforo({ ocupados: 38, aforo: 40, comensales: 6, turno: 'cena', bloqueado: true }).titulo).toBe('Turno bloqueado')
+  })
+  it('avisos de regla y motivos', () => {
+    expect(avisoDeRegla('grupo_grande', { grupo_max: 10 })?.lineas[0]).toBe('Pasa del grupo máximo de 10. Si te cabe, guárdala igualmente.')
+    expect(avisoDeRegla('cerrado', {})).toBeNull()
+    expect(textoDeMotivo('lo_que_sea')).toBe('No se ha podido guardar. Inténtalo otra vez.')
+  })
+})

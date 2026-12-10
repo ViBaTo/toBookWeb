@@ -1,0 +1,9 @@
+.mas {
+  flex: none;
+  display: grid; place-items: center;
+  width: var(--tap); height: var(--tap);
+  margin-right: calc(-1 * var(--sp-2));
+  color: var(--brand);
+}
+.mas:active { opacity: .7; }
+.mas svg { width: 26px; height: 26px; }

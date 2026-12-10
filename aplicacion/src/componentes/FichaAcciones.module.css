@@ -1,0 +1,7 @@
+.nota { padding: var(--sp-2) 0; overflow-wrap: anywhere; color: var(--ink); }
+.area { min-height: calc(4 * var(--lh-body)); resize: none; padding-top: var(--sp-1); }
+.fila { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
+.interruptor { margin-top: var(--sp-5); }
+.switch { width: 44px; height: 28px; accent-color: var(--ok); }
+.botones { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-6); }
+.peligro { color: var(--bad); }

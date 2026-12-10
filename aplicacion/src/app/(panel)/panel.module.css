@@ -1,0 +1,7 @@
+.pantalla { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+.parado {
+  margin: var(--sp-2) 0 0; padding: var(--sp-2) var(--sp-3);
+  border-left: 2px solid var(--bad);
+  color: var(--bad); font-weight: 600;
+  font-size: var(--fs-sub); line-height: var(--lh-sub);
+}
