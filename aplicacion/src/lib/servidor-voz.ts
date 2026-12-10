@@ -15,6 +15,8 @@ export type RutaPanel =
   | '/panel/pendiente-atendido'
   | '/panel/contacto-nota'
   | '/panel/bloquear-turno'
+  | '/panel/mesa'
+  | '/panel/plano'
 
 export type Respuesta<T> = { tipo: 'ok'; datos: T } | { tipo: 'sin_sesion' } | { tipo: 'no_disponible' } | { tipo: 'duda' }
 

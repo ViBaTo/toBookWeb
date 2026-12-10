@@ -99,6 +99,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"tobook_mesas": {
+                  Row: {
+                    "activa": boolean,"creado_en": string,"forma": string,"id": string,"local_id": string,"nombre": string,"orden": number,"plazas": number,"x": number,"y": number,"zona_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activa"?: boolean,"creado_en"?: string,"forma"?: string,"id"?: string,"local_id": string,"nombre": string,"orden"?: number,"plazas": number,"x"?: number,"y"?: number,"zona_id": string
+                  }
+                  Update: {
+                    "activa"?: boolean,"creado_en"?: string,"forma"?: string,"id"?: string,"local_id"?: string,"nombre"?: string,"orden"?: number,"plazas"?: number,"x"?: number,"y"?: number,"zona_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tobook_mesas_local_id_fkey"
+      columns: ["local_id"]
+isOneToOne: false
+      referencedRelation: "tobook_locales"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tobook_mesas_zona_del_local"
+      columns: ["zona_id","local_id"]
+isOneToOne: false
+      referencedRelation: "tobook_zonas"
+      referencedColumns: ["id","local_id"]
+    }
+                  ]
                 },"tobook_miembros": {
                   Row: {
                     "creado_en": string,"cuenta_id": string,"email": string | null,"id": string,"local_id": string | null,"papel": string,"usuario_id": string
@@ -167,14 +193,14 @@ isOneToOne: false
                   ]
                 },"tobook_reservas": {
                   Row: {
-                    "call_id": string | null,"cancelada_en": string | null,"comensales": number,"creada_por": string | null,"creado_en": string,"estado": string,"fecha": string,"hora": string,"id": string,"local_id": string,"no_presentado": boolean,"nombre": string,"notas": string | null,"origen": string,"sustituye_a": string | null,"telefono": string | null
+                    "call_id": string | null,"cancelada_en": string | null,"comensales": number,"creada_por": string | null,"creado_en": string,"estado": string,"fecha": string,"hora": string,"id": string,"local_id": string,"mesa_a_mano": boolean,"mesa_id": string | null,"no_presentado": boolean,"nombre": string,"notas": string | null,"origen": string,"sustituye_a": string | null,"telefono": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "call_id"?: string | null,"cancelada_en"?: string | null,"comensales": number,"creada_por"?: string | null,"creado_en"?: string,"estado"?: string,"fecha": string,"hora": string,"id"?: string,"local_id": string,"no_presentado"?: boolean,"nombre": string,"notas"?: string | null,"origen"?: string,"sustituye_a"?: string | null,"telefono"?: string | null
+                    "call_id"?: string | null,"cancelada_en"?: string | null,"comensales": number,"creada_por"?: string | null,"creado_en"?: string,"estado"?: string,"fecha": string,"hora": string,"id"?: string,"local_id": string,"mesa_a_mano"?: boolean,"mesa_id"?: string | null,"no_presentado"?: boolean,"nombre": string,"notas"?: string | null,"origen"?: string,"sustituye_a"?: string | null,"telefono"?: string | null
                   }
                   Update: {
-                    "call_id"?: string | null,"cancelada_en"?: string | null,"comensales"?: number,"creada_por"?: string | null,"creado_en"?: string,"estado"?: string,"fecha"?: string,"hora"?: string,"id"?: string,"local_id"?: string,"no_presentado"?: boolean,"nombre"?: string,"notas"?: string | null,"origen"?: string,"sustituye_a"?: string | null,"telefono"?: string | null
+                    "call_id"?: string | null,"cancelada_en"?: string | null,"comensales"?: number,"creada_por"?: string | null,"creado_en"?: string,"estado"?: string,"fecha"?: string,"hora"?: string,"id"?: string,"local_id"?: string,"mesa_a_mano"?: boolean,"mesa_id"?: string | null,"no_presentado"?: boolean,"nombre"?: string,"notas"?: string | null,"origen"?: string,"sustituye_a"?: string | null,"telefono"?: string | null
                   }
                   Relationships: [
                     {
@@ -184,10 +210,36 @@ isOneToOne: false
       referencedRelation: "tobook_locales"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "tobook_reservas_mesa_del_local"
+      columns: ["mesa_id","local_id"]
+isOneToOne: false
+      referencedRelation: "tobook_mesas"
+      referencedColumns: ["id","local_id"]
+    },{
       foreignKeyName: "tobook_reservas_sustituye_a_fkey"
       columns: ["sustituye_a"]
 isOneToOne: false
       referencedRelation: "tobook_reservas"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tobook_zonas": {
+                  Row: {
+                    "activa": boolean,"creado_en": string,"id": string,"local_id": string,"nombre": string,"orden": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activa"?: boolean,"creado_en"?: string,"id"?: string,"local_id": string,"nombre": string,"orden"?: number
+                  }
+                  Update: {
+                    "activa"?: boolean,"creado_en"?: string,"id"?: string,"local_id"?: string,"nombre"?: string,"orden"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tobook_zonas_local_id_fkey"
+      columns: ["local_id"]
+isOneToOne: false
+      referencedRelation: "tobook_locales"
       referencedColumns: ["id"]
     }
                   ]
@@ -223,6 +275,8 @@ isOneToOne: false
 "hora": string,
 "id": string,
 "local_id": string,
+"mesa_a_mano": boolean,
+"mesa_id": string | null,
 "no_presentado": boolean,
 "nombre": string,
 "notas": string | null,
@@ -242,8 +296,17 @@ isOneToOne: false
 "tobook_cancelar":
 { Args: { "p_call_id"?: string,"p_fecha": string,"p_hora"?: string,"p_local": string,"p_telefono": string }; Returns: Json
                            },
+"tobook_elegir_mesa":
+{ Args: { "p_comensales": number,"p_excluir": string,"p_fecha": string,"p_hora": string,"p_local": string,"p_notas": string,"p_preferida": string }; Returns: string
+                           },
+"tobook_guardar_plano":
+{ Args: { "p_local": string,"p_plano": Json }; Returns: Json
+                           },
 "tobook_locales_de_usuario":
 { Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"tobook_mesa_libre":
+{ Args: { "p_desde": string,"p_excluir": string,"p_fecha": string,"p_hasta": string,"p_mesa": string }; Returns: boolean
                            },
 "tobook_normalizar_telefono":
 { Args: { "p_telefono": string }; Returns: string
@@ -252,6 +315,9 @@ isOneToOne: false
 { Args: { "p_fecha_desde": string,"p_fecha_hasta": string,"p_local": string }; Returns: {
               "comensales": number,"fecha": string,"hora": string
             }[]
+                           },
+"tobook_poner_mesa":
+{ Args: { "p_forzar"?: boolean,"p_local": string,"p_mesa": string,"p_reserva": string }; Returns: Json
                            },
 "tobook_reactivar":
 { Args: { "p_aforo": number,"p_desde": string,"p_forzar"?: boolean,"p_hasta": string,"p_local": string,"p_reserva": string }; Returns: Json
@@ -264,6 +330,17 @@ isOneToOne: false
                            },
 "tobook_resumen_mes":
 { Args: { "p_local": string,"p_mes": string }; Returns: Json
+                           },
+"tobook_solo_palabras":
+{ Args: { "p_texto": string }; Returns: string
+                           },
+"tobook_turno_de_hora":
+{ Args: { "p_fecha": string,"p_hora": string,"p_turnos": Json }; Returns: {
+              "desde": string,"hasta": string
+            }[]
+                           },
+"tobook_turno_pasado":
+{ Args: { "p_ahora": string,"p_fecha": string,"p_hora": string,"p_local": string }; Returns: boolean
                            },
 "tobook_turnos_validos":
 { Args: { "p_turnos": Json }; Returns: boolean

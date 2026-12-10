@@ -56,10 +56,10 @@ jobs:
           echo "::error::realtime.messages no aparece tras 60 s: el servicio de tiempo real no ha arrancado"
           exit 1
 
-      - name: Aplicar el SQL del repo (fase 0 → pieza 1 → funciones de la pieza 1 → pieza 3)
+      - name: Aplicar el SQL del repo (fase 0 → pieza 1 → funciones de la pieza 1 → pieza 3 → mesas)
         run: |
           set -a; . "$RUNNER_TEMP/sb/estado.env"; set +a
-          for f in supabase/tobook_fase0.sql supabase/tobook_pieza1.sql supabase/tobook_pieza1_funciones.sql supabase/tobook_pieza3.sql; do
+          for f in supabase/tobook_fase0.sql supabase/tobook_pieza1.sql supabase/tobook_pieza1_funciones.sql supabase/tobook_pieza3.sql supabase/tobook_mesas.sql; do
             echo "== $f"
             docker run --rm -i --network host postgres:17-alpine \
               psql "$DB_URL" -v ON_ERROR_STOP=1 -q < "$f"
@@ -68,6 +68,10 @@ jobs:
           echo "== supabase/tobook_pieza3.sql (otra vez)"
           docker run --rm -i --network host postgres:17-alpine \
             psql "$DB_URL" -v ON_ERROR_STOP=1 -q < supabase/tobook_pieza3.sql
+          # Y el de las mesas también (su autocomprobación y la de la pieza 3, con las dos tablas nuevas dentro).
+          echo "== supabase/tobook_mesas.sql (otra vez)"
+          docker run --rm -i --network host postgres:17-alpine \
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -q < supabase/tobook_mesas.sql
           # Que PostgREST vea las tablas y funciones nuevas.
           docker run --rm -i --network host postgres:17-alpine \
             psql "$DB_URL" -v ON_ERROR_STOP=1 -q -c "notify pgrst, 'reload schema';"
@@ -165,7 +169,7 @@ jobs:
             sleep 2
           done
           [ -n "$ok" ] || { echo "::error::realtime.messages no aparece tras 60 s"; exit 1; }
-          for f in supabase/tobook_fase0.sql supabase/tobook_pieza1.sql supabase/tobook_pieza1_funciones.sql supabase/tobook_pieza3.sql; do
+          for f in supabase/tobook_fase0.sql supabase/tobook_pieza1.sql supabase/tobook_pieza1_funciones.sql supabase/tobook_pieza3.sql supabase/tobook_mesas.sql; do
             echo "== $f"
             docker run --rm -i --network host postgres:17-alpine psql "$DB_URL" -v ON_ERROR_STOP=1 -q < "$f"
           done
