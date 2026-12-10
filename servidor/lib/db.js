@@ -7,7 +7,8 @@
 //          reservaPorId, datosReserva, reactivar, pendienteAtendido, notaContacto,
 //          reservasEnTurno, bloquearTurno,                                               (panel, pieza 3)
 //          actualizarLocal, reservasDesde, miembrosDeCuenta, miembroPorId, anadirMiembro,
-//          quitarMiembro, usuarioPorEmail, crearUsuarioConfirmado }                      (dueño, pieza 3)
+//          quitarMiembro, usuarioPorEmail, crearUsuarioConfirmado,                       (dueño, pieza 3)
+//          guardarPlano, ponerMesa }                                                      (mapa de mesas)
 //
 // - Clave secreta nueva (sb_secret_...) en la cabecera `apikey` (doc de Supabase: las claves
 //   nuevas van en `apikey`, no en Authorization). Entra como service_role.
@@ -662,6 +663,37 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
         prefer: 'resolution=ignore-duplicates,return=minimal',
         sinCuerpo: true,
       })
+    },
+
+    // ─── mapa de mesas (supabase/tobook_mesas.sql) ────────────────────────────────────────
+
+    /**
+     * rpc tobook_guardar_plano: el plano entero de un local (ya limpio, servidor/lib/mesas.js).
+     * Devuelve su jsonb tal cual: {ok:true, zonas, mesas, sin_mesa} | {ok:false, motivo:'nombre_repetido'
+     * |'no_encontrada'|'local_desconocido', …}
+     */
+    async guardarPlano(local_id, plano) {
+      const local = typeof local_id === 'string' ? local_id.trim() : ''
+      if (!UUID.test(local)) throw new ErrorBase('sin_local')
+      if (!esLocal(plano) || !Array.isArray(plano.zonas)) throw new ErrorBase('datos_no_validos')
+      const r = await rpc('tobook_guardar_plano', { p_local: local, p_plano: plano })
+      if (!esLocal(r)) throw new ErrorBase('respuesta_rara')
+      return r
+    },
+
+    /**
+     * rpc tobook_poner_mesa: cambia la mesa de una reserva confirmada de ESE local (mesa_id null =
+     * sin mesa). Devuelve su jsonb tal cual: {ok:true, mesa_id} | {ok:false, motivo:'no_encontrada'
+     * |'mesa_no_existe'|'mesa_pequena'|'mesa_ocupada'|'local_desconocido', …}
+     */
+    async ponerMesa(p = {}) {
+      const local = typeof p.local_id === 'string' ? p.local_id.trim() : ''
+      const reserva = typeof p.reserva_id === 'string' ? p.reserva_id.trim() : ''
+      const mesa = p.mesa_id === null ? null : typeof p.mesa_id === 'string' ? p.mesa_id.trim() : ''
+      if (!UUID.test(local) || !UUID.test(reserva) || (mesa !== null && !UUID.test(mesa))) throw new ErrorBase('datos_no_validos')
+      const r = await rpc('tobook_poner_mesa', { p_local: local, p_reserva: reserva, p_mesa: mesa, p_forzar: p.forzar === true })
+      if (!esLocal(r)) throw new ErrorBase('respuesta_rara')
+      return r
     },
 
     // ─── panel, rutas del dueño (pieza 3, tarea 4) ────────────────────────────────────────

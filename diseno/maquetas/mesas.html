@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>toBook · Mesas</title>
+<meta name="claude:search" content="Maqueta estática del mapa de mesas y terrazas del panel de toBook: el plano de cada zona con la mesa que toBook ha dado a cada reserva, las reservas sin mesa, la hoja para cambiar una reserva de mesa y la pantalla del dueño para dibujar el plano.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  /* Solo lo propio de esta pantalla. Todo lo demás sale de estilo.css. */
+
+  /* Franja de maqueta (fuera de la pantalla), igual que en hoy.html */
+  .mq {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: var(--sp-1) var(--sp-3);
+    padding: var(--sp-1) var(--gutter);
+    background: var(--line);
+    font-size: var(--fs-small); line-height: var(--lh-small);
+    color: var(--ink-2);
+  }
+  .mq a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--ink); }
+  .mq fieldset { display: flex; align-items: center; margin: 0; padding: 0; border: 0; }
+  .seg { display: inline-flex; flex-wrap: wrap; padding: 2px; border-radius: var(--r-pill); background: var(--line); }
+  .seg label, .seg button {
+    display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap);
+    padding: 0 var(--sp-3); border-radius: var(--r-pill);
+    color: var(--ink); cursor: pointer; white-space: nowrap;
+  }
+  .seg label:has(input:checked), .seg button[aria-pressed="true"] { background: var(--surface); font-weight: 600; }
+  .seg label:has(input:focus-visible) { outline: 3px solid var(--brand); outline-offset: 1px; }
+
+  .variant { display: none; }
+  .variant--mapa { display: block; }
+  body:has(#v-editar:checked) .variant--mapa,
+  body:has(#v-vacio:checked) .variant--mapa { display: none; }
+  body:has(#v-editar:checked) .variant--editar,
+  body:has(#v-vacio:checked) .variant--vacio { display: block; }
+
+  .mesas .screen { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+  .back { display: inline-flex; align-items: center; gap: 2px; min-height: var(--tap); margin-left: calc(-1 * var(--sp-2)); color: var(--brand); font-size: var(--fs-body); }
+
+  /* Turno: segmento a todo lo ancho bajo el título */
+  .turnos { display: flex; margin-bottom: var(--sp-3); }
+  .turnos .seg { flex: 1; display: grid; grid-template-columns: 1fr 1fr; background: var(--bg-soft); }
+
+  .resumen { margin-bottom: var(--sp-3); font-variant-numeric: tabular-nums; }
+
+  /* Zonas: pestañas de texto */
+  .zonas { display: flex; gap: var(--sp-5); border-bottom: 0.5px solid var(--line); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+  .zona {
+    min-height: var(--tap); padding: 0; margin-bottom: -0.5px;
+    font-size: var(--fs-body); font-weight: 600; color: var(--ink-2);
+    border-bottom: 2px solid transparent;
+  }
+  .zona span { font-weight: 400; font-variant-numeric: tabular-nums; }
+  .zona[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+
+  /* El plano: cuadrícula de 5 columnas (el plano de verdad es de 24 × 24 y se escala) */
+  .plano {
+    display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: 52px;
+    gap: var(--sp-2);
+    margin: var(--sp-4) 0 var(--sp-3);
+    padding: var(--sp-3);
+    background: var(--bg-soft);
+    border-radius: var(--r-card);
+  }
+  .mesa {
+    position: relative;
+    display: flex; flex-direction: column; justify-content: center; gap: 1px;
+    min-width: 0; padding: var(--sp-1) 6px;
+    border-radius: var(--r-field);
+    background: var(--surface);
+    border: 1px dashed var(--line-strong);
+    text-align: left;
+    font-size: var(--fs-small); line-height: var(--lh-small);
+  }
+  .mesa--redonda { border-radius: var(--r-sheet); text-align: center; align-items: center; }
+  .mesa__n { font-size: var(--fs-sub); line-height: var(--lh-sub); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .mesa__n small { font-weight: 400; color: var(--ink-2); font-size: var(--fs-small); }
+  .mesa__q { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  /* Ocupada: borde lleno y la hora; libre: borde de puntos y la palabra «Libre» */
+  .mesa.is-ocupada { border: 1.5px solid var(--ink); }
+  .mesa.is-ocupada .mesa__q { color: var(--ink); }
+  .mesa.is-ocupada .mesa__q time { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .mesa.is-mano::after {
+    content: ""; position: absolute; top: 4px; right: 4px;
+    width: 12px; height: 12px;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='3.5'/%3E%3Cpath d='M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='3.5'/%3E%3Cpath d='M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5'/%3E%3C/svg%3E") center / contain no-repeat;
+    color: var(--ink-2);
+  }
+  .mesa:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+
+  .leyenda { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin-bottom: var(--sp-5); }
+  .leyenda span { display: inline-flex; align-items: center; gap: var(--sp-1); }
+  .leyenda i { display: inline-block; width: 16px; height: 12px; border-radius: 3px; background: var(--surface); }
+  .leyenda .l-ocu { border: 1.5px solid var(--ink); }
+  .leyenda .l-lib { border: 1px dashed var(--line-strong); }
+
+  .row-res--sin { grid-template-columns: var(--col-time) 1fr auto; align-items: center; }
+  .row-res--sin .btn { height: var(--tap); padding: 0 var(--sp-3); font-size: var(--fs-sub); }
+
+  .nota { margin: var(--sp-3) 0 0; }
+
+  /* Hoja de una mesa */
+  .sheet .large-title { font-size: 20px; line-height: 26px; margin-bottom: var(--sp-1); }
+  .sheet .group { margin-top: var(--sp-3); }
+  .sheet__acciones { display: grid; gap: var(--sp-2); margin-top: var(--sp-4); }
+  .elegir { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); margin-top: var(--sp-3); }
+  .elegir button {
+    min-height: var(--tap); border-radius: var(--r-field); border: 1px solid var(--line-strong);
+    font-weight: 600; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .elegir button small { font-weight: 400; color: var(--ink-2); font-size: var(--fs-small); }
+  .elegir button[disabled] { opacity: .4; }
+
+  /* Editar plano */
+  .ed-zona { display: flex; align-items: baseline; justify-content: space-between; margin-top: var(--sp-5); }
+  .ed-mesa { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--sp-3); min-height: 52px; padding: var(--sp-1) var(--sp-4); }
+  .ed-mesa + .ed-mesa { border-top: 0.5px solid var(--line); }
+  .ed-mesa__n { font-weight: 600; }
+  .stepper { display: inline-flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--r-pill); }
+  .stepper button { width: var(--tap); height: 36px; font-size: 20px; color: var(--ink); }
+  .stepper output { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; font-size: var(--fs-sub); }
+  .add { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--tap); padding: 0 var(--sp-4); color: var(--brand); font-weight: 600; border-top: 0.5px solid var(--line); width: 100%; }
+  .guardar { margin-top: var(--sp-6); }
+
+  .vacio { padding: var(--sp-7) var(--sp-4) var(--sp-6); text-align: center; }
+  .vacio .icon { width: 40px; height: 40px; margin: 0 auto var(--sp-3); color: var(--ink-2); stroke-width: 1.5; }
+  .vacio h2 { font-size: 17px; line-height: 22px; margin-bottom: var(--sp-2); }
+  .vacio .sub { max-width: 300px; margin: 0 auto var(--sp-5); }
+
+  .refs { max-width: var(--app-max); margin: 0 auto; padding: var(--sp-4) var(--gutter) calc(160px + env(safe-area-inset-bottom, 0px)); border-top: 0.5px solid var(--line-strong); }
+  .refs a { text-decoration: underline; text-underline-offset: 2px; }
+  .refs li { margin-top: var(--sp-2); }
+</style>
+</head>
+<body class="mesas">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-today" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.75" cy="6.5" r="1"/><circle cx="4.75" cy="12" r="1"/><circle cx="4.75" cy="17.5" r="1"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 3.5h2.6l1.6 4.3-2 1.4a11 11 0 0 0 6 6l1.4-2 4.3 1.6v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.6-3 3-4.8 6-4.8s5.4 1.8 6 4.8M16 5a3 3 0 0 1 0 6M17.5 14.6c1.9.6 3.1 2.2 3.5 4.9"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="18.5" cy="12" r="1.25"/></symbol>
+</svg>
+
+<div class="mq">
+  <a href="index.html">← Pantallas</a>
+  <fieldset>
+    <legend class="visually-hidden">Ver</legend>
+    <div class="seg">
+      <label><input type="radio" name="variante" id="v-mapa" class="visually-hidden" checked>Mapa</label>
+      <label><input type="radio" name="variante" id="v-editar" class="visually-hidden">Dibujar plano</label>
+      <label><input type="radio" name="variante" id="v-vacio" class="visually-hidden">Sin plano</label>
+    </div>
+  </fieldset>
+</div>
+
+<main class="screen">
+  <header class="topbar">
+    <a class="back" href="hoy.html"><svg class="icon" aria-hidden="true"><use href="#i-chev-left"/></svg>Hoy</a>
+    <p class="topbar__day"><time datetime="2026-12-12">Sábado, 12 de diciembre</time></p>
+  </header>
+  <h1 class="large-title">Mesas</h1>
+
+  <!-- ===================== Mapa ===================== -->
+  <div class="variant variant--mapa">
+    <div class="turnos">
+      <div class="seg" role="group" aria-label="Turno">
+        <button type="button" aria-pressed="false">Comida</button>
+        <button type="button" aria-pressed="true">Cena</button>
+      </div>
+    </div>
+    <p class="sub resumen">Cena · 9 de 12 mesas ocupadas · 1 reserva sin mesa</p>
+
+    <div class="zonas" role="tablist" aria-label="Zonas">
+      <button type="button" class="zona" role="tab" aria-selected="true">Sala <span>6 de 7</span></button>
+      <button type="button" class="zona" role="tab" aria-selected="false">Terraza <span>3 de 5</span></button>
+    </div>
+
+    <div class="plano" role="list" aria-label="Plano de la sala">
+      <button type="button" role="listitem" class="mesa is-ocupada" style="grid-column:1;grid-row:1" data-mesa="1" aria-label="Mesa 1, 2 plazas, ocupada: 21:00, Marta Gil, 2 personas">
+        <span class="mesa__n">1 <small>· 2</small></span><span class="mesa__q"><time>21:00</time></span></button>
+      <button type="button" role="listitem" class="mesa" style="grid-column:2;grid-row:1" aria-label="Mesa 2, 2 plazas, libre">
+        <span class="mesa__n">2 <small>· 2</small></span><span class="mesa__q">Libre</span></button>
+      <button type="button" role="listitem" class="mesa is-ocupada" style="grid-column:4 / span 2;grid-row:1" data-mesa="6" aria-label="Mesa 6, 6 plazas, ocupada: 21:30, Diego Romero, 6 personas">
+        <span class="mesa__n">6 <small>· 6</small></span><span class="mesa__q"><time>21:30</time> Diego R. · 6</span></button>
+      <button type="button" role="listitem" class="mesa is-ocupada" style="grid-column:1;grid-row:2" aria-label="Mesa 3, 4 plazas, ocupada: 20:30, Ana Torres, 3 personas">
+        <span class="mesa__n">3 <small>· 4</small></span><span class="mesa__q"><time>20:30</time></span></button>
+      <button type="button" role="listitem" class="mesa is-ocupada is-mano" style="grid-column:2;grid-row:2" aria-label="Mesa 4, 4 plazas, ocupada: 21:15, Javier Ortega, 5 personas. Puesta a mano">
+        <span class="mesa__n">4 <small>· 4</small></span><span class="mesa__q"><time>21:15</time></span></button>
+      <button type="button" role="listitem" class="mesa mesa--redonda is-ocupada" style="grid-column:4;grid-row:2" aria-label="Mesa 5, 4 plazas, ocupada: 22:00, Pablo Ruiz, 4 personas">
+        <span class="mesa__n">5 <small>· 4</small></span><span class="mesa__q"><time>22:00</time></span></button>
+      <button type="button" role="listitem" class="mesa is-ocupada" style="grid-column:1 / span 3;grid-row:3" aria-label="Mesa 7, 10 plazas, ocupada: 21:00, Nuria Prieto, 10 personas">
+        <span class="mesa__n">7 <small>· 10</small></span><span class="mesa__q"><time>21:00</time> Nuria P. · 10</span></button>
+    </div>
+    <p class="small leyenda"><span><i class="l-ocu"></i>Ocupada</span><span><i class="l-lib"></i>Libre</span><span><svg class="icon icon--sm" aria-hidden="true"><use href="#i-person"/></svg>Puesta a mano</span></p>
+
+    <section aria-labelledby="sin-t">
+      <h2 class="section-title" id="sin-t">Sin mesa · 1</h2>
+      <ul class="group">
+        <li class="row-res row-res--sin">
+          <time class="row-res__time">22:00</time>
+          <div class="row-res__body">
+            <p class="row-res__name">Carmen Vidal</p>
+            <p class="row-res__meta">8 personas · no queda mesa de 8 libre</p>
+          </div>
+          <button type="button" class="btn btn--secondary" data-abrir>Poner mesa</button>
+        </li>
+      </ul>
+      <p class="small nota">toBook da a cada reserva la mesa libre más pequeña donde caben. Si pone «terraza» en la nota, busca primero en la terraza. Si mueves una reserva, toBook ya no la cambia.</p>
+    </section>
+  </div>
+
+  <!-- ===================== Dibujar plano (solo el dueño) ===================== -->
+  <div class="variant variant--editar">
+    <p class="sub">Escribe cada mesa y cuántas personas caben. En el plano la colocas arrastrándola.</p>
+
+    <div class="ed-zona"><h2 class="section-title">Sala</h2><button type="button" class="btn btn--text">Cambiar nombre</button></div>
+    <ul class="group">
+      <li class="ed-mesa"><span class="ed-mesa__n">Mesa 1</span><span class="stepper"><button type="button" aria-label="Una plaza menos">−</button><output>2 plazas</output><button type="button" aria-label="Una plaza más">+</button></span></li>
+      <li class="ed-mesa"><span class="ed-mesa__n">Mesa 2</span><span class="stepper"><button type="button" aria-label="Una plaza menos">−</button><output>2 plazas</output><button type="button" aria-label="Una plaza más">+</button></span></li>
+      <li class="ed-mesa"><span class="ed-mesa__n">Mesa 3</span><span class="stepper"><button type="button" aria-label="Una plaza menos">−</button><output>4 plazas</output><button type="button" aria-label="Una plaza más">+</button></span></li>
+      <li class="ed-mesa"><span class="ed-mesa__n">Mesa 7</span><span class="stepper"><button type="button" aria-label="Una plaza menos">−</button><output>10 plazas</output><button type="button" aria-label="Una plaza más">+</button></span></li>
+      <li><button type="button" class="add"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Añadir mesa</button></li>
+    </ul>
+
+    <div class="ed-zona"><h2 class="section-title">Terraza</h2><button type="button" class="btn btn--text">Cambiar nombre</button></div>
+    <ul class="group">
+      <li class="ed-mesa"><span class="ed-mesa__n">T1</span><span class="stepper"><button type="button" aria-label="Una plaza menos">−</button><output>4 plazas</output><button type="button" aria-label="Una plaza más">+</button></span></li>
+      <li class="ed-mesa"><span class="ed-mesa__n">T2</span><span class="stepper"><button type="button" aria-label="Una plaza menos">−</button><output>4 plazas</output><button type="button" aria-label="Una plaza más">+</button></span></li>
+      <li><button type="button" class="add"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Añadir mesa</button></li>
+    </ul>
+    <button type="button" class="add" style="border:0;padding-left:0"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Añadir zona</button>
+
+    <button type="button" class="btn btn--primary btn--block guardar">Guardar plano</button>
+    <p class="small nota">Al guardar, toBook vuelve a colocar las reservas que se quedan sin sitio. Las que ya han pasado no se tocan.</p>
+  </div>
+
+  <!-- ===================== Sin plano ===================== -->
+  <div class="variant variant--vacio">
+    <div class="vacio">
+      <svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg>
+      <h2>Aún no hay plano</h2>
+      <p class="sub">Dibuja la sala y la terraza con sus mesas. Desde ese momento toBook dará mesa a cada reserva, también a las que ya tienes.</p>
+      <button type="button" class="btn btn--primary">Dibujar el plano</button>
+    </div>
+  </div>
+</main>
+
+<!-- Hoja: tocar una mesa ocupada -->
+<div class="sheet-backdrop" id="fondo" hidden></div>
+<section class="sheet" id="hoja" role="dialog" aria-modal="true" aria-labelledby="hoja-t" hidden>
+  <h2 class="large-title" id="hoja-t">Mesa 6 · Sala</h2>
+  <p class="sub">6 plazas</p>
+  <ul class="group">
+    <li class="row-res">
+      <time class="row-res__time">21:30</time>
+      <div class="row-res__body">
+        <p class="row-res__name">Diego Romero</p>
+        <p class="row-res__meta">6 personas</p>
+        <div class="row-foot"><span class="row-res__src"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Agente · mesa puesta por toBook</span></div>
+      </div>
+    </li>
+  </ul>
+  <h3 class="section-title" style="margin-top:var(--sp-5)">Pasar a otra mesa</h3>
+  <div class="elegir">
+    <button type="button">T2<small>6 pl.</small></button>
+    <button type="button" disabled aria-label="Mesa T3, ocupada">T3<small>Ocupada</small></button>
+    <button type="button">T4<small>6 pl.</small></button>
+    <button type="button">T5<small>8 pl.</small></button>
+  </div>
+  <div class="sheet__acciones">
+    <button type="button" class="btn btn--secondary btn--block" id="cerrar">Listo</button>
+    <button type="button" class="btn btn--text">Dejar sin mesa</button>
+  </div>
+</section>
+
+<nav class="tabbar" aria-label="Secciones">
+  <a class="tabbar__item" href="hoy.html" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-today"/></svg>Hoy</a>
+  <a class="tabbar__item" href="#"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>Reservas</a>
+  <a class="tabbar__item" href="#"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg>Llamadas</a>
+  <a class="tabbar__item" href="#"><svg class="icon" aria-hidden="true"><use href="#i-people"/></svg>Contactos</a>
+  <a class="tabbar__item" href="#"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg>Más</a>
+</nav>
+
+<aside class="refs small">
+  <p><strong>De dónde sale.</strong> No hay apps de sala de restaurante en Mobbin; se toma de:</p>
+  <ul>
+    <li><a href="https://mobbin.com/screens/5976d567-9e3f-4a6a-bf57-27104eb65aa2">ZARA, plano de tienda</a>: plano arriba y leyenda debajo. Se toma el orden; no los iconos ni el color azul de zona.</li>
+    <li>hoy.html (aprobada): fila de reserva, hoja que sube y barra de pestañas, tal cual.</li>
+  </ul>
+  <p>Datos de ejemplo inventados.</p>
+</aside>
+
+<script>
+  // Solo para la maqueta: tocar una mesa ocupada o «Poner mesa» abre la hoja.
+  const hoja = document.getElementById('hoja'), fondo = document.getElementById('fondo')
+  const abrir = () => { hoja.hidden = false; fondo.hidden = false }
+  const cerrar = () => { hoja.hidden = true; fondo.hidden = true }
+  document.querySelectorAll('.mesa.is-ocupada, [data-abrir]').forEach((b) => b.addEventListener('click', abrir))
+  fondo.addEventListener('click', cerrar)
+  document.getElementById('cerrar').addEventListener('click', cerrar)
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrar() })
+</script>
+</body>
+</html>
