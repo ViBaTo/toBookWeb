@@ -105,7 +105,7 @@ describe('fichaDeLocal', () => {
       horario_hablado: '',
       extras: '',
       modo: 'sin_local',
-      saludo: 'Buenas, le atiende el asistente virtual del restaurante. La llamada se graba. ¿En qué le ayudo?',
+      saludo: 'Buenas, le atiende el asistente virtual del restaurante. ¿En qué le ayudo?',
     })
   })
 
@@ -133,7 +133,7 @@ describe('fichaDeLocal', () => {
       horario_hablado: horarioHablado(demo),
       extras: 'Tenemos terraza, pero no se puede garantizar mesa fuera.',
       modo: 'normal',
-      saludo: 'Buenas, le atiende el asistente virtual de La Demo. La llamada se graba. ¿En qué le ayudo?',
+      saludo: 'Buenas, le atiende el asistente virtual de La Demo. ¿En qué le ayudo?',
     })
     for (const v of Object.values(f)) expect(typeof v).toBe('string')
   })
@@ -177,24 +177,24 @@ describe('SALUDO y saludo de la ficha', () => {
 
   it('La Demo -> «…asistente virtual de La Demo…»', () => {
     expect(fichaDeLocal({ id: 'a', nombre: 'La Demo', nombre_hablado: 'La Demo' }).saludo).toBe(
-      'Buenas, le atiende el asistente virtual de La Demo. La llamada se graba. ¿En qué le ayudo?',
+      'Buenas, le atiende el asistente virtual de La Demo. ¿En qué le ayudo?',
     )
   })
 
   it('Pato con nombre_hablado «el Pato Mareao» -> «…del Pato Mareao…»', () => {
     expect(fichaDeLocal({ id: 'p', nombre: 'El Pato Mareao', nombre_hablado: 'el Pato Mareao' }).saludo).toBe(
-      'Buenas, le atiende el asistente virtual del Pato Mareao. La llamada se graba. ¿En qué le ayudo?',
+      'Buenas, le atiende el asistente virtual del Pato Mareao. ¿En qué le ayudo?',
     )
   })
 
   it('nombre que empieza por «El » también se contrae: «de El Pato» -> «del Pato»', () => {
     expect(fichaDeLocal({ id: 'p', nombre: 'El Pato Mareao', nombre_hablado: null }).saludo).toBe(
-      'Buenas, le atiende el asistente virtual del Pato Mareao. La llamada se graba. ¿En qué le ayudo?',
+      'Buenas, le atiende el asistente virtual del Pato Mareao. ¿En qué le ayudo?',
     )
   })
 
   it('sin datos y sin local -> «…del restaurante…»', () => {
-    const t = 'Buenas, le atiende el asistente virtual del restaurante. La llamada se graba. ¿En qué le ayudo?'
+    const t = 'Buenas, le atiende el asistente virtual del restaurante. ¿En qué le ayudo?'
     expect(fichaSinDatos().saludo).toBe(t)
     expect(fichaDeLocal(null).saludo).toBe(t)
   })
