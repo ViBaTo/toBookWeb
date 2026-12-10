@@ -136,9 +136,12 @@ export async function sembrar() {
     { ...base, local_id: IDS.lolaPlaya, fecha: '2026-12-12', hora: '21:00', comensales: 30, nombre: 'Grupo Ana Ruiz', telefono: '600000050' },
     { ...base, local_id: IDS.lolaPlaya, fecha: '2026-12-12', hora: '14:00', comensales: 12, nombre: 'Pedro Sanz', telefono: '600000051' },
     { ...base, local_id: IDS.lolaMercado, fecha: '2026-12-12', hora: '13:30', comensales: 4, nombre: 'Laura Gil', telefono: '600000052' },
-    { ...base, local_id: IDS.barOtro, id: IDS.reservaOtro, fecha: '2026-12-12', hora: '21:00', comensales: 2, nombre: 'Cliente de otro bar', telefono: '600000060' },
   ]
+  // PostgREST exige las mismas columnas en todas las filas de una inserción.
   await insertar('tobook_reservas', filas)
+  await insertar('tobook_reservas', [
+    { ...base, local_id: IDS.barOtro, id: IDS.reservaOtro, fecha: '2026-12-12', hora: '21:00', comensales: 2, nombre: 'Cliente de otro bar', telefono: '600000060' },
+  ])
 
   await insertar('tobook_pendientes', [
     { local_id: IDS.casaLola, tipo: 'sin_confirmar', nombre: 'Diego Romero', telefono: '600000010', texto: 'Pidió terraza y el agente no pudo cerrarla: está casi llena; llámale y ofrécele sala', creado_en: '2026-12-12T16:23:00Z' },
@@ -148,7 +151,7 @@ export async function sembrar() {
   await insertar('tobook_llamadas', [
     { call_id: 'e2e-llamada-21', local_id: IDS.casaLola, tipo: 'phone_call', desde: '+34600000021', inicio: '2026-12-12T11:00:00Z', duracion_s: 92, acciones: ['reserva'], resumen: 'Reserva para 4 el sábado a las 21:00.' },
     { call_id: 'e2e-llamada-recado', local_id: IDS.casaLola, tipo: 'phone_call', desde: '+34600000009', inicio: '2026-12-12T15:57:00Z', duracion_s: 61, acciones: ['recado'], resumen: 'Pregunta por tronas.' },
-    { call_id: 'e2e-llamada-curso', local_id: IDS.casaLola, tipo: 'phone_call', desde: '+34600000070', inicio: '2026-12-12T16:59:00Z', duracion_s: null, acciones: [] },
-    { call_id: 'e2e-llamada-web', local_id: IDS.casaLola, tipo: 'web_call', inicio: '2026-12-12T10:00:00Z', duracion_s: 300, acciones: [] },
+    { call_id: 'e2e-llamada-curso', local_id: IDS.casaLola, tipo: 'phone_call', desde: '+34600000070', inicio: '2026-12-12T16:59:00Z', duracion_s: null, acciones: [], resumen: null },
+    { call_id: 'e2e-llamada-web', local_id: IDS.casaLola, tipo: 'web_call', desde: null, inicio: '2026-12-12T10:00:00Z', duracion_s: 300, acciones: [], resumen: null },
   ])
 }
