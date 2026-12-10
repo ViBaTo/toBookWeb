@@ -179,6 +179,8 @@ jobs:
           if ! diff -q "$RUNNER_TEMP/tipos/base.tipos.ts" aplicacion/src/lib/base.tipos.ts >/dev/null; then
             echo "::error::base.tipos.ts no coincide con la base: baja el artefacto «tipos» y súbelo"
             echo "tipos_distintos=1" >> "$GITHUB_ENV"
+            # También en el registro, entre marcas, por si el artefacto no se puede bajar.
+            echo "=== INICIO base.tipos.ts ==="; cat "$RUNNER_TEMP/tipos/base.tipos.ts"; echo "=== FIN base.tipos.ts ==="
           fi
       - name: Subir los tipos generados
         if: env.tipos_distintos == '1'
