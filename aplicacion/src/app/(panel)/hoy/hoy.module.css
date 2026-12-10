@@ -1,0 +1,13 @@
+.dia { margin-top: calc(-1 * var(--sp-1)); }
+.titulo { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-2); }
+.titulo :global(.large-title) { margin-bottom: 0; }
+.resumen { margin-top: var(--sp-2); font-variant-numeric: tabular-nums; }
+.enlace { color: var(--brand); font-weight: 600; display: inline-flex; align-items: center; min-height: var(--tap); }
+.proxima { position: relative; display: block; padding: var(--sp-3) 0 var(--sp-4); border-block: 0.5px solid var(--line); }
+.proximaArriba { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.proximaMedio { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3); margin-top: var(--sp-1); }
+.proximaHora { font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.3px; font-variant-numeric: tabular-nums; }
+.proximaNombre { font-size: var(--fs-section); line-height: var(--lh-section); font-weight: 600; overflow-wrap: anywhere; }
+.proximaMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-3); }
+.proximaMeta :global(.row-res__src) { margin-top: 0; }
+.proximaNota { display: block; }

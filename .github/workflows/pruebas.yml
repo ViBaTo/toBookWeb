@@ -6,10 +6,11 @@
 # y tirar en el Docker propio del corredor, se le aplica el SQL del repo en orden y se borra al acabar.
 name: pruebas
 
+# push solo en la rama principal de trabajo; el resto por su PR (se acaban las ejecuciones dobles).
 on:
   pull_request:
   push:
-    branches: ['tobook/**']
+    branches: ['tobook/fase-0']
 
 concurrency:
   group: pruebas-${{ github.ref }}
@@ -84,3 +85,154 @@ jobs:
       - name: Parar el Supabase local
         if: always()
         run: npx -y "$SUPABASE_CLI" stop --workdir "$RUNNER_TEMP/sb" --no-backup || true
+
+  # ── Aplicación del panel (aplicacion/, Next.js): lint, tipos, pruebas y construcción ─────────────
+  aplicacion:
+    runs-on: [self-hosted, gcp-tobook]
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: aplicacion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: aplicacion/package-lock.json
+      - name: npm ci (si el lock no cuadra, se sube el bueno como artefacto)
+        run: |
+          if [ -f package-lock.json ] && npm ci; then exit 0; fi
+          npm install --package-lock-only --ignore-scripts
+          mkdir -p "$RUNNER_TEMP/lock" && cp package-lock.json "$RUNNER_TEMP/lock/"
+          echo "::error::aplicacion/package-lock.json no cuadra con package.json: baja el artefacto «package-lock» y súbelo"
+          exit 1
+      - name: Subir el package-lock.json bueno
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-lock
+          path: ${{ runner.temp }}/lock/package-lock.json
+          if-no-files-found: ignore
+      - run: npm run lint
+      - run: npm run tipos
+      - run: npm test
+      - name: npm run build (variables de relleno)
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: relleno
+          SERVIDOR_VOZ_URL: http://127.0.0.1:8787
+          NEXT_TELEMETRY_DISABLED: '1'
+
+  # ── Pruebas de navegador: Supabase local (con tiempo real y buzón), servidor de voz de pruebas
+  #    con reloj fijo, la aplicación construida y Playwright. ─────────────────────────────────────
+  navegador:
+    runs-on: [self-hosted, gcp-tobook]
+    timeout-minutes: 40
+    env:
+      TOBOOK_AHORA_PRUEBAS: '2026-12-12T17:00:00Z'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: aplicacion/package-lock.json
+
+      - name: Supabase local de usar y tirar (con tiempo real y buzón)
+        run: |
+          D="$RUNNER_TEMP/sbn"
+          rm -rf "$D" && mkdir -p "$D"
+          npx -y "$SUPABASE_CLI" init --workdir "$D" --yes </dev/null
+          # Los dos corredores comparten la máquina y su Docker: este Supabase va en los puertos 553xx
+          # para no chocar con el del trabajo «vitest» (543xx), que puede correr a la vez.
+          sed -i -E 's/"(port|shadow_port)": 543([0-9]{2})/"\1": 553\2/' "$D/supabase/config.jsonc"
+          grep -E '"(port|shadow_port)": 5[45]3' "$D/supabase/config.jsonc"
+          npx -y "$SUPABASE_CLI" start --workdir "$D" \
+            -x storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          npx -y "$SUPABASE_CLI" status --workdir "$D" -o env > "$D/estado.env"
+          cut -d= -f1 "$D/estado.env"
+
+      - name: Esperar al tiempo real y aplicar el SQL del repo
+        run: |
+          set -a; . "$RUNNER_TEMP/sbn/estado.env"; set +a
+          ok=""
+          for i in $(seq 1 30); do
+            r=$(docker run --rm --network host postgres:17-alpine psql "$DB_URL" -tA -c \
+              "select to_regclass('realtime.messages') is not null and to_regprocedure('realtime.send(jsonb, text, text, boolean)') is not null" 2>/dev/null || true)
+            if [ "$r" = "t" ]; then ok=1; break; fi
+            sleep 2
+          done
+          [ -n "$ok" ] || { echo "::error::realtime.messages no aparece tras 60 s"; exit 1; }
+          for f in supabase/tobook_fase0.sql supabase/tobook_pieza1.sql supabase/tobook_pieza1_funciones.sql supabase/tobook_pieza3.sql; do
+            echo "== $f"
+            docker run --rm -i --network host postgres:17-alpine psql "$DB_URL" -v ON_ERROR_STOP=1 -q < "$f"
+          done
+          docker run --rm -i --network host postgres:17-alpine psql "$DB_URL" -v ON_ERROR_STOP=1 -q -c "notify pgrst, 'reload schema';"
+          sleep 2
+
+      - name: Los tipos de la base coinciden con aplicacion/src/lib/base.tipos.ts
+        run: |
+          mkdir -p "$RUNNER_TEMP/tipos"
+          npx -y "$SUPABASE_CLI" gen types typescript --local --workdir "$RUNNER_TEMP/sbn" --schema public > "$RUNNER_TEMP/tipos/base.tipos.ts"
+          if ! diff -q "$RUNNER_TEMP/tipos/base.tipos.ts" aplicacion/src/lib/base.tipos.ts >/dev/null; then
+            echo "::error::base.tipos.ts no coincide con la base: baja el artefacto «tipos» y súbelo"
+            echo "tipos_distintos=1" >> "$GITHUB_ENV"
+            # También en el registro, entre marcas, por si el artefacto no se puede bajar.
+            echo "=== INICIO base.tipos.ts ==="; cat "$RUNNER_TEMP/tipos/base.tipos.ts"; echo "=== FIN base.tipos.ts ==="
+          fi
+      - name: Subir los tipos generados
+        if: env.tipos_distintos == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tipos
+          path: ${{ runner.temp }}/tipos/base.tipos.ts
+
+      - name: Construir la aplicación contra el Supabase local
+        working-directory: aplicacion
+        run: |
+          set -a; . "$RUNNER_TEMP/sbn/estado.env"; set +a
+          npm ci
+          NEXT_PUBLIC_SUPABASE_URL="$API_URL" \
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}" \
+          SERVIDOR_VOZ_URL=http://127.0.0.1:8787 \
+          NEXT_TELEMETRY_DISABLED=1 npm run build
+
+      - name: Navegador de Playwright
+        working-directory: aplicacion
+        run: npx playwright install --with-deps chromium
+
+      - name: Pruebas de navegador
+        working-directory: aplicacion
+        run: |
+          set -a; . "$RUNNER_TEMP/sbn/estado.env"; set +a
+          # PORT solo para el servidor de voz: la aplicación (next start) va en el 3000.
+          SUPABASE_URL="$API_URL" SUPABASE_SECRET_KEY="${SECRET_KEY:-$SERVICE_ROLE_KEY}" PORT=8787 \
+            node e2e/servidor-pruebas.mjs > "$RUNNER_TEMP/voz.log" 2>&1 &
+          export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}" SERVIDOR_VOZ_URL=http://127.0.0.1:8787
+          export SUPABASE_PRUEBAS_URL="$API_URL" SUPABASE_PRUEBAS_SECRET_KEY="${SECRET_KEY:-$SERVICE_ROLE_KEY}"
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8787/salud >/dev/null && break; sleep 1; done
+          CI=1 npm run e2e || {
+            echo "== registro del servidor de voz"; tail -50 "$RUNNER_TEMP/voz.log"
+            # Lo que veía la página al fallar (por si el artefacto no se puede bajar).
+            find test-results -name error-context.md ! -path '*retry*' | while read -r f; do
+              echo "=== $f"; head -c 6000 "$f"; echo
+            done
+            exit 1
+          }
+      - name: Subir el informe y las capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: navegador
+          path: |
+            aplicacion/playwright-report/
+            aplicacion/test-results/
+          if-no-files-found: ignore
+      - name: Fallar si los tipos no coinciden
+        if: env.tipos_distintos == '1'
+        run: exit 1
+      - name: Parar el Supabase local
+        if: always()
+        run: npx -y "$SUPABASE_CLI" stop --workdir "$RUNNER_TEMP/sbn" --no-backup || true

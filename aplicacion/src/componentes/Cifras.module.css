@@ -1,0 +1,21 @@
+.numeros { display: grid; margin: 0; }
+.numero { padding: var(--sp-3) var(--sp-4); }
+.numero + .numero { border-left: 0.5px solid var(--line); }
+.numero dd { margin: 0; }
+.valor { font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.3px; font-variant-numeric: tabular-nums; }
+.dia {
+  position: relative;
+  display: grid; grid-template-columns: 84px 1fr auto auto; column-gap: var(--sp-3); align-items: center;
+  min-height: var(--tap); padding: var(--sp-3) var(--sp-4);
+}
+li + li .dia::before { content: ""; position: absolute; top: 0; left: var(--sp-4); right: 0; border-top: 0.5px solid var(--line); }
+a.dia:active { background: var(--bg-soft); }
+.dia > svg { color: var(--ink-2); }
+.diaNombre { font-weight: 600; overflow-wrap: anywhere; }
+.diaDatos { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.diaDatos :global(.sub) { font-variant-numeric: tabular-nums; }
+.barra { display: block; height: 3px; background: var(--line); overflow: hidden; }
+.barra span { display: block; height: 100%; background: var(--ink); }
+.barra span[data-lleno] { background: var(--wait); }
+.diaPct { display: flex; flex-direction: column; align-items: flex-end; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.palabra { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--wait); }

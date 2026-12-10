@@ -1,0 +1,5 @@
+/* La etiqueta baja a la última línea: el nombre y la nota usan todo el ancho a 360 px (hoy.html). */
+.fila { grid-template-columns: var(--col-time) 1fr; }
+.enlace::after { content: ""; position: absolute; inset: 0; }
+.enlace:focus-visible { outline: none; }
+.enlace:focus-visible::after { outline: 3px solid var(--brand); outline-offset: -3px; }
