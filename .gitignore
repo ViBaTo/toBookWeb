@@ -30,3 +30,11 @@ dist-ssr
 !.env.example
 servidor/.env*
 !servidor/.env.example
+
+# Aplicación del panel (aplicacion/, Next.js)
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/
