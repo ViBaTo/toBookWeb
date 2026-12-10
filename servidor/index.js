@@ -34,6 +34,7 @@ import { panelAjustes, panelUsuarios } from './rutas/panel-ajustes.js'
 import { llamadaWeb } from './rutas/llamada-web.js'
 import { crearDb } from './lib/db.js'
 import { avisar as avisarReal } from './lib/aviso.js'
+import { confirmarPorWhatsapp } from './lib/whatsapp.js'
 import { apurar, esperarPendientes, cuantosPendientes } from './lib/pendientes.js'
 import { tieneFirmaConForma } from './lib/retell.js'
 
@@ -363,6 +364,10 @@ if (ejecutadoDirectamente) {
   if (panelSinConfigurar.length) {
     console.error(JSON.stringify({ nivel: 'aviso', fase: 'arranque', panel_sin_configurar: panelSinConfigurar }))
   }
+  // WhatsApp al cliente: apagado salvo que se encienda; si está encendido y falta algo, que se vea.
+  const modoWhatsapp = String(env.WHATSAPP_MODO ?? '').trim().toLowerCase() || 'apagado'
+  const whatsappSinConfigurar = ['WHATSAPP_FROM', 'WHATSAPP_PLANTILLA_CONFIRMACION'].filter((k) => !env[k])
+  console.error(JSON.stringify({ nivel: 'aviso', fase: 'arranque', whatsapp: modoWhatsapp, ...(modoWhatsapp !== 'apagado' && whatsappSinConfigurar.length ? { whatsapp_sin_configurar: whatsappSinConfigurar } : {}) }))
   // Sin LOCALES_RESPALDO, con la base caída y el proceso recién arrancado no hay a quién avisar.
   if (!env.LOCALES_RESPALDO) {
     console.error(JSON.stringify({ nivel: 'aviso', fase: 'arranque', falta_respaldo: 'LOCALES_RESPALDO' }))
@@ -371,6 +376,7 @@ if (ejecutadoDirectamente) {
   const deps = {
     db: crearDb({ url: env.SUPABASE_URL, clave: env.SUPABASE_SECRET_KEY, timeoutMs: TIMEOUT_DB_MS }),
     avisar: (local, reserva, tipo) => avisarReal(local, reserva, tipo, { env }),
+    whatsapp: (local, reserva) => confirmarPorWhatsapp(local, reserva, { env }),
     env,
     ahora: () => new Date(),
   }
