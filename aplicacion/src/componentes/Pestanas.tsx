@@ -20,7 +20,7 @@ export function Pestanas({ pendientes }: { pendientes: number }) {
 
 /** La barra sin leer la dirección (para lo que se pinta antes de tener la sesión). */
 export function BarraPestanas({ pendientes, ruta }: { pendientes: number; ruta: string | null }) {
-  const activa = (href: string) => !!ruta && (ruta === href || ruta.startsWith(`${href}/`) || (href === '/mas' && ruta.startsWith('/cifras')))
+  const activa = (href: string) => !!ruta && (ruta === href || ruta.startsWith(`${href}/`) || (href === '/mas' && ruta.startsWith('/cifras')) || (href === '/hoy' && ruta.startsWith('/mesas')))
   return (
     <nav className="tabbar" aria-label="Secciones">
       {PESTANAS.map((p) => (

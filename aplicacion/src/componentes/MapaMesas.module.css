@@ -1,0 +1,56 @@
+/* El plano: la cuadrícula se escala al ancho; cada mesa ocupa sus casillas */
+.plano { display: grid; gap: var(--sp-2); margin: var(--sp-4) 0 var(--sp-3); padding: var(--sp-3); background: var(--bg-soft); border-radius: var(--r-card); overflow-x: auto; }
+.vacia { margin: var(--sp-4) 0; }
+
+.mesa {
+  position: relative;
+  display: flex; flex-direction: column; justify-content: center; gap: 1px;
+  min-width: 0; padding: var(--sp-1) 6px;
+  border-radius: var(--r-field);
+  background: var(--surface);
+  border: 1px dashed var(--line-strong);
+  color: var(--ink);
+  text-align: left;
+  font-size: var(--fs-small); line-height: var(--lh-small);
+}
+.mesa:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.redonda { border-radius: var(--r-sheet); text-align: center; align-items: center; }
+.n { font-size: var(--fs-sub); line-height: var(--lh-sub); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.n small { font-weight: 400; color: var(--ink-2); font-size: var(--fs-small); }
+.q { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* Ocupada: borde lleno y la hora; libre: borde de puntos y «Libre» */
+.ocupada { border: 1.5px solid var(--ink); }
+.ocupada .q { color: var(--ink); }
+.ocupada .q time { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mano::after {
+  content: ""; position: absolute; top: 4px; right: 4px;
+  width: 12px; height: 12px;
+  background: var(--ink-2);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='3.5'/%3E%3Cpath d='M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='3.5'/%3E%3Cpath d='M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.leyenda { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin-bottom: var(--sp-5); color: var(--ink-2); }
+.leyenda span { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.leyenda i { display: inline-block; width: 16px; height: 12px; border-radius: 3px; background: var(--surface); }
+.lOcupada { border: 1.5px solid var(--ink); }
+.lLibre { border: 1px dashed var(--line-strong); }
+
+.sin { grid-template-columns: var(--col-time) 1fr auto; align-items: center; }
+.sin :global(.btn) { height: var(--tap); padding: 0 var(--sp-3); font-size: var(--fs-sub); }
+
+.nota { margin: var(--sp-3) 0 0; color: var(--ink-2); }
+
+/* Hoja */
+.grupo { margin-top: var(--sp-3); }
+.subtitulo { margin-top: var(--sp-5); }
+.elegir { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); margin-top: var(--sp-3); }
+.elegir button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: var(--tap); border-radius: var(--r-field); border: 1px solid var(--line-strong);
+  color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.elegir button small { font-weight: 400; color: var(--ink-2); font-size: var(--fs-small); }
+.elegir button[disabled] { opacity: 0.4; }
+.acciones { display: grid; gap: var(--sp-2); margin-top: var(--sp-4); }

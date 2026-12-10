@@ -99,6 +99,18 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"tobook_mesas": {
+                  Row: {
+                    "activa": boolean,"creado_en": string,"forma": string,"id": string,"local_id": string,"nombre": string,"orden": number,"plazas": number,"x": number,"y": number,"zona_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activa"?: boolean,"creado_en"?: string,"forma"?: string,"id"?: string,"local_id": string,"nombre": string,"orden"?: number,"plazas": number,"x"?: number,"y"?: number,"zona_id": string
+                  }
+                  Update: {
+                    "activa"?: boolean,"creado_en"?: string,"forma"?: string,"id"?: string,"local_id"?: string,"nombre"?: string,"orden"?: number,"plazas"?: number,"x"?: number,"y"?: number,"zona_id"?: string
+                  }
+                  Relationships: []
                 },"tobook_miembros": {
                   Row: {
                     "creado_en": string,"cuenta_id": string,"email": string | null,"id": string,"local_id": string | null,"papel": string,"usuario_id": string
@@ -167,7 +179,7 @@ isOneToOne: false
                   ]
                 },"tobook_reservas": {
                   Row: {
-                    "call_id": string | null,"cancelada_en": string | null,"comensales": number,"creada_por": string | null,"creado_en": string,"estado": string,"fecha": string,"hora": string,"id": string,"local_id": string,"no_presentado": boolean,"nombre": string,"notas": string | null,"origen": string,"sustituye_a": string | null,"telefono": string | null
+                    "call_id": string | null,"cancelada_en": string | null,"comensales": number,"creada_por": string | null,"creado_en": string,"estado": string,"fecha": string,"hora": string,"id": string,"local_id": string,"mesa_a_mano": boolean,"mesa_id": string | null,"no_presentado": boolean,"nombre": string,"notas": string | null,"origen": string,"sustituye_a": string | null,"telefono": string | null
                   }
                   ComputedFields: never
                   Insert: {
@@ -191,6 +203,18 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"tobook_zonas": {
+                  Row: {
+                    "activa": boolean,"creado_en": string,"id": string,"local_id": string,"nombre": string,"orden": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activa"?: boolean,"creado_en"?: string,"id"?: string,"local_id": string,"nombre": string,"orden"?: number
+                  }
+                  Update: {
+                    "activa"?: boolean,"creado_en"?: string,"id"?: string,"local_id"?: string,"nombre"?: string,"orden"?: number
+                  }
+                  Relationships: []
                 }
           }
           Views: {

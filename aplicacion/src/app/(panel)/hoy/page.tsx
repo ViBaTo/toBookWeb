@@ -76,6 +76,10 @@ async function ContenidoHoy() {
                 <Link href="/cifras" className={estilos.enlace}>
                   Ver cifras
                 </Link>
+                {' · '}
+                <Link href="/mesas" className={estilos.enlace}>
+                  Ver mesas
+                </Link>
               </p>
             </section>
           )}
