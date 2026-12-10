@@ -28,6 +28,6 @@ export default defineConfig({
         url: 'http://localhost:3000/entrar',
         reuseExistingServer: true,
         timeout: 120_000,
-        env: { TOBOOK_AHORA_PRUEBAS: AHORA_PRUEBAS },
+        env: { TOBOOK_AHORA_PRUEBAS: AHORA_PRUEBAS, PORT: '3000' },
       },
 })

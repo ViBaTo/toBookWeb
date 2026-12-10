@@ -207,12 +207,13 @@ jobs:
         working-directory: aplicacion
         run: |
           set -a; . "$RUNNER_TEMP/sbn/estado.env"; set +a
-          export SUPABASE_URL="$API_URL" SUPABASE_SECRET_KEY="${SECRET_KEY:-$SERVICE_ROLE_KEY}" PORT=8787
-          node e2e/servidor-pruebas.mjs > "$RUNNER_TEMP/voz.log" 2>&1 &
+          # PORT solo para el servidor de voz: la aplicación (next start) va en el 3000.
+          SUPABASE_URL="$API_URL" SUPABASE_SECRET_KEY="${SECRET_KEY:-$SERVICE_ROLE_KEY}" PORT=8787 \
+            node e2e/servidor-pruebas.mjs > "$RUNNER_TEMP/voz.log" 2>&1 &
           export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}" SERVIDOR_VOZ_URL=http://127.0.0.1:8787
           export SUPABASE_PRUEBAS_URL="$API_URL" SUPABASE_PRUEBAS_SECRET_KEY="${SECRET_KEY:-$SERVICE_ROLE_KEY}"
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8787/salud >/dev/null && break; sleep 1; done
-          CI=1 npm run e2e
+          CI=1 npm run e2e || { echo "== registro del servidor de voz"; tail -50 "$RUNNER_TEMP/voz.log"; exit 1; }
       - name: Subir el informe y las capturas
         if: always()
         uses: actions/upload-artifact@v4
