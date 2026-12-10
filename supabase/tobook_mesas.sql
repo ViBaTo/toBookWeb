@@ -165,6 +165,17 @@ as $$
        and r.id is distinct from p_excluir)
 $$;
 
+-- Texto en minúsculas, solo letras y cifras separadas por un espacio («¡Terraza, por favor!»
+-- -> 'terraza por favor'). Para buscar el nombre de una zona como palabra entera en la nota.
+create or replace function public.tobook_solo_palabras(p_texto text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select pg_catalog.btrim(pg_catalog.regexp_replace(pg_catalog.lower(coalesce(p_texto, '')), '[^[:alnum:]]+', ' ', 'g'))
+$$;
+
 -- La mejor mesa libre para una reserva, o null si ninguna sirve.
 --   1) la preferida (la que ya tenía antes de un cambio), si sigue activa, libre y caben;
 --   2) si no, entre las activas, libres y donde caben: primero las de la zona que nombre
@@ -187,10 +198,13 @@ declare
   v_desde time;
   v_hasta time;
   v_mesa  uuid;
-  v_notas text := pg_catalog.lower(coalesce(p_notas, ''));
+  v_notas text := ' ' || public.tobook_solo_palabras(p_notas) || ' ';
 begin
   if p_local is null or p_fecha is null or p_hora is null or coalesce(p_comensales, 0) <= 0 then
     return null;
+  end if;
+  if v_notas = '  ' then
+    v_notas := '';
   end if;
 
   select t.desde, t.hasta into v_desde, v_hasta
@@ -222,7 +236,8 @@ begin
      and m.activa and z.activa
      and m.plazas >= p_comensales
      and public.tobook_mesa_libre(m.id, p_fecha, v_desde, v_hasta, p_excluir)
-   order by (v_notas <> '' and strpos(v_notas, pg_catalog.lower(pg_catalog.btrim(z.nombre))) > 0) desc,
+   -- Zona nombrada en la nota como palabra entera («terraza» sí; «ensalada» no es «sala»).
+   order by (v_notas <> '' and strpos(v_notas, ' ' || public.tobook_solo_palabras(z.nombre) || ' ') > 0) desc,
             m.plazas, z.orden, m.orden, m.nombre, m.id
    limit 1;
   return v_mesa;
@@ -248,6 +263,7 @@ declare
   v_mesa      uuid;
   v_desde     time;
   v_hasta     time;
+  v_mano      boolean;
 begin
   if NEW.estado is distinct from 'confirmada' then
     return NEW;
@@ -256,8 +272,21 @@ begin
     return NEW;
   end if;
   begin
-    -- El personal la dejó a mano: no se toca, salvo que al deshacer una cancelación su
-    -- mesa la tenga ya otra reserva (entonces vuelve a decidir toBook).
+    -- Un cambio de reserva hereda la decisión del personal: si la vieja estaba puesta a mano
+    -- (en una mesa, aunque sea pequeña, o sin mesa a propósito), la nueva también.
+    if TG_OP = 'INSERT' and NEW.sustituye_a is not null and NEW.mesa_id is null and not NEW.mesa_a_mano then
+      select r.mesa_id, r.mesa_a_mano into v_mesa, v_mano
+        from public.tobook_reservas r
+       where r.id = NEW.sustituye_a and r.local_id = NEW.local_id;
+      if coalesce(v_mano, false) then
+        NEW.mesa_a_mano := true;
+        NEW.mesa_id := v_mesa;
+      end if;
+      v_mesa := null;
+    end if;
+
+    -- El personal la dejó a mano: no se toca, salvo que su mesa la tenga ya otra reserva
+    -- (al deshacer una cancelación o al cambiar de hora): entonces vuelve a decidir toBook.
     if NEW.mesa_a_mano then
       if NEW.mesa_id is null then
         return NEW;
@@ -392,6 +421,20 @@ end;
 $$;
 
 
+-- ¿Ya terminó el turno de esa reserva? (p_ahora: hora de Madrid sin zona). Un plano nuevo no
+-- mueve las reservas de un turno que ya acabó: esa gente ya se sentó donde se sentó.
+create or replace function public.tobook_turno_pasado(p_local uuid, p_fecha date, p_hora time, p_ahora timestamp)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce((select p_fecha + t.hasta <= p_ahora
+                     from public.tobook_locales l,
+                          lateral public.tobook_turno_de_hora(l.turnos, p_fecha, p_hora) as t
+                    where l.id = p_local), false)
+$$;
+
 -- -----------------------------------------------------------------------------
 -- 6. tobook_guardar_plano: el plano entero de un local, de una vez
 --    p_plano = { "zonas": [ { "id"?: uuid, "nombre": "Terraza",
@@ -400,7 +443,7 @@ $$;
 --    El orden de la lista es el orden del plano. Una zona o mesa con id se actualiza
 --    (si es de este local); sin id, se crea. Lo que no viene se apaga (activa=false),
 --    no se borra.
---    Después: las reservas confirmadas de hoy en adelante (hora de Madrid) que se
+--    Después: las reservas confirmadas cuyo turno no ha terminado (hora de Madrid) que se
 --    quedaron en una mesa apagada o que ya no caben, y las que no tenían mesa, se
 --    recolocan (salvo las puestas a mano en una mesa que sigue valiendo).
 --    Devuelve:
@@ -427,6 +470,7 @@ declare
   v_nzonas   int := 0;
   v_nmesas   int := 0;
   v_rep      text;
+  v_ahora    timestamp := now() at time zone 'Europe/Madrid';
   v_hoy      date := (now() at time zone 'Europe/Madrid')::date;
   v_res      record;
   v_sin_mesa int;
@@ -520,9 +564,10 @@ begin
     end loop;
   end loop;
 
-  -- Recolocar las reservas de hoy en adelante, por orden de llegada.
+  -- Recolocar las reservas cuyo turno no ha terminado, por orden de llegada.
   for v_res in
     select r.id, r.fecha, r.hora, r.comensales, r.notas, r.mesa_id, r.mesa_a_mano,
+           (m.id is not null and m.activa and z.activa) as mesa_activa,
            (m.id is not null and m.activa and z.activa and m.plazas >= r.comensales) as mesa_vale
       from public.tobook_reservas r
       left join public.tobook_mesas m on m.id = r.mesa_id
@@ -530,11 +575,13 @@ begin
      where r.local_id = p_local
        and r.estado = 'confirmada'
        and r.fecha >= v_hoy
+       and not public.tobook_turno_pasado(p_local, r.fecha, r.hora, v_ahora)
      order by r.fecha, r.hora, r.creado_en, r.id
      for update of r
   loop
-    -- Puesta a mano: se respeta si su mesa sigue valiendo, o si a propósito no tiene mesa.
-    continue when v_res.mesa_a_mano and (v_res.mesa_id is null or v_res.mesa_vale);
+    -- Puesta a mano: se respeta si su mesa sigue en el plano (aunque sea pequeña: el personal
+    -- juntó a propósito), o si a propósito no tiene mesa.
+    continue when v_res.mesa_a_mano and (v_res.mesa_id is null or v_res.mesa_activa);
     continue when v_res.mesa_id is not null and v_res.mesa_vale;
     update public.tobook_reservas r
        set mesa_id = public.tobook_elegir_mesa(p_local, v_res.fecha, v_res.hora, v_res.comensales,
@@ -545,7 +592,8 @@ begin
 
   select count(*)::int into v_sin_mesa
     from public.tobook_reservas r
-   where r.local_id = p_local and r.estado = 'confirmada' and r.fecha >= v_hoy and r.mesa_id is null;
+   where r.local_id = p_local and r.estado = 'confirmada' and r.fecha >= v_hoy and r.mesa_id is null
+     and not public.tobook_turno_pasado(p_local, r.fecha, r.hora, v_ahora);
 
   return jsonb_build_object('ok', true, 'zonas', v_nzonas, 'mesas', v_nmesas,
                             'sin_mesa', case when v_nmesas = 0 then 0 else v_sin_mesa end);
@@ -598,6 +646,8 @@ grant select on table public.tobook_zonas to authenticated;
 grant select on table public.tobook_mesas to authenticated;
 
 revoke execute on function public.tobook_turno_de_hora(jsonb, date, time) from public, anon, authenticated;
+revoke execute on function public.tobook_solo_palabras(text) from public, anon, authenticated;
+revoke execute on function public.tobook_turno_pasado(uuid, date, time, timestamp) from public, anon, authenticated;
 revoke execute on function public.tobook_mesa_libre(uuid, date, time, time, uuid) from public, anon, authenticated;
 revoke execute on function public.tobook_elegir_mesa(uuid, date, time, int, text, uuid, uuid) from public, anon, authenticated;
 revoke execute on function public.tobook_reservas_asignar_mesa() from public, anon, authenticated;
@@ -605,6 +655,8 @@ revoke execute on function public.tobook_poner_mesa(uuid, uuid, uuid, boolean) f
 revoke execute on function public.tobook_guardar_plano(uuid, jsonb) from public, anon, authenticated;
 
 grant execute on function public.tobook_turno_de_hora(jsonb, date, time) to service_role;
+grant execute on function public.tobook_solo_palabras(text) to service_role;
+grant execute on function public.tobook_turno_pasado(uuid, date, time, timestamp) to service_role;
 grant execute on function public.tobook_mesa_libre(uuid, date, time, time, uuid) to service_role;
 grant execute on function public.tobook_elegir_mesa(uuid, date, time, int, text, uuid, uuid) to service_role;
 grant execute on function public.tobook_poner_mesa(uuid, uuid, uuid, boolean) to service_role;
@@ -646,7 +698,7 @@ begin
       from pg_catalog.pg_proc p2
       join pg_catalog.pg_namespace n on n.oid = p2.pronamespace
      where n.nspname = 'public'
-       and p2.proname in ('tobook_turno_de_hora', 'tobook_mesa_libre', 'tobook_elegir_mesa',
+       and p2.proname in ('tobook_turno_de_hora', 'tobook_solo_palabras', 'tobook_turno_pasado', 'tobook_mesa_libre', 'tobook_elegir_mesa',
                           'tobook_reservas_asignar_mesa', 'tobook_poner_mesa', 'tobook_guardar_plano')
   loop
     if pg_catalog.has_function_privilege('anon', f.oid, 'execute')

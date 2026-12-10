@@ -212,6 +212,33 @@ if (ES_LA_DE_VERDAD) {
       expect(fila).toEqual({ mesa_id: null, mesa_a_mano: true })
     }, TIEMPO)
 
+    it('una reserva puesta a mano lo sigue estando tras un cambio de hora', async () => {
+      const m = await mesas()
+      // Comida: forzada a la mesa 2 (4 plazas) aunque son 5.
+      const r = await reservar('13:30', 5)
+      expect((await rpcAdmin('tobook_poner_mesa', { p_local: LA, p_reserva: r.reserva_id, p_mesa: m['2'].id, p_forzar: true })).ok).toBe(true)
+      const [vieja] = await admin(`/rest/v1/tobook_reservas?select=telefono,call_id&id=eq.${r.reserva_id}`)
+      const c = await rpcAdmin('tobook_cambiar', {
+        p_local: LA, p_call_id: vieja.call_id, p_telefono: vieja.telefono,
+        p_fecha_original: DIA, p_hora_original: '13:30', p_fecha: DIA, p_hora: '15:00', p_comensales: 5,
+        p_nombre: null, p_telefono_nuevo: null, p_notas: null, p_aforo: 40, p_desde: '13:00', p_hasta: '16:00',
+      })
+      expect(c).toMatchObject({ ok: true })
+      const [fila] = await admin(`/rest/v1/tobook_reservas?select=mesa_id,mesa_a_mano&id=eq.${c.reserva_id}`)
+      expect(fila).toEqual({ mesa_id: m['2'].id, mesa_a_mano: true })
+      ids.comidaMano = c.reserva_id
+    }, TIEMPO)
+
+    it('la zona de la nota cuenta solo como palabra entera («ensalada» no es «sala»)', async () => {
+      const palabras = await rpcAdmin('tobook_solo_palabras', { p_texto: '¡Terraza, por favor!' })
+      expect(palabras).toBe('terraza por favor')
+      const otroDia = '2030-06-05'
+      const r = await reservar('21:00', 2, { p_fecha: otroDia, p_notas: 'Sin ensalada' })
+      expect(await mesaDe(r.reserva_id)).toBe('1') // la más pequeña, no por «sala»
+      const t = await reservar('21:00', 2, { p_fecha: otroDia, p_notas: 'En la terraza, por favor' })
+      expect(await mesaDe(t.reserva_id)).toBe('T1')
+    }, TIEMPO)
+
     it('tobook_poner_mesa no usa una mesa ni una reserva de otro local', async () => {
       await rpcAdmin('tobook_guardar_plano', { p_local: LB, p_plano: { zonas: [{ nombre: 'Sala', mesas: [{ nombre: 'B1', plazas: 8 }] }] } })
       const [mb] = await admin(`/rest/v1/tobook_mesas?select=id&local_id=eq.${LB}`)
@@ -248,6 +275,8 @@ if (ES_LA_DE_VERDAD) {
       expect(r).toMatchObject({ ok: true, zonas: 2, mesas: 4 })
       const conMesa = [await mesaDe(ids.grande), await mesaDe(ids.grande2)].filter(Boolean)
       expect(conMesa).toEqual(['4'])
+      // La de la comida puesta a mano en una mesa pequeña sigue donde la puso el personal.
+      expect(await mesaDe(ids.comidaMano)).toBe('2')
 
       const repetido = await rpcAdmin('tobook_guardar_plano', {
         p_local: LA, p_plano: { zonas: [{ nombre: 'Sala', mesas: [{ nombre: 'A', plazas: 2 }, { nombre: ' a ', plazas: 2 }] }] },
