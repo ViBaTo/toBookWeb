@@ -88,8 +88,15 @@ async function Dia({ localId, dia, hoy }: { localId: string; dia: string; hoy: s
         <time dateTime={dia}>{formatearDia(dia, 'largo')}</time>
         {hay ? ` · ${cifras.reservas === 1 ? '1 reserva' : `${cifras.reservas} reservas`} · ${personas(cifras.personas)}` : ''}
       </p>
-      {cifras.cerrado ? (
+      {cifras.cerrado && !hay ? (
         <Vacio icono="calendar" titulo="Ese día está cerrado." />
+      ) : cifras.cerrado ? (
+        <>
+          <p className="sub" role="status">
+            Ese día está cerrado, pero hay reservas apuntadas.
+          </p>
+          <ListaDelDia grupos={grupos} />
+        </>
       ) : (
         <>
           <Medidor turnos={cifras.turnos} />

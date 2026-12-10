@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from 'react'
 import { redirect } from 'next/navigation'
-import { sesionActual } from '@/lib/sesion'
+import { localesDelGrupo, sesionActual } from '@/lib/sesion'
 import { contarPendientes } from '@/lib/lecturas/dia'
 import { SelectorLocal } from '@/componentes/SelectorLocal'
 import { BarraPestanas, Pestanas } from '@/componentes/Pestanas'
@@ -30,11 +30,7 @@ async function Cabecera() {
   return (
     <>
       <header className="topbar">
-        <SelectorLocal
-          activo={sesion.activo.id}
-          locales={sesion.locales.map((l) => ({ id: l.id, nombre: l.nombre }))}
-          verGrupo={sesion.locales.length > 1 && Object.values(sesion.papeles).includes('dueno')}
-        />
+        <SelectorLocal activo={sesion.activo.id} locales={sesion.locales.map((l) => ({ id: l.id, nombre: l.nombre }))} verGrupo={localesDelGrupo(sesion).length > 1} />
       </header>
       {parado ? (
         <p className={estilos.parado} role="status">

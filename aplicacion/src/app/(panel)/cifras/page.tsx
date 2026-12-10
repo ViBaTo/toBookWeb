@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { sesionActual } from '@/lib/sesion'
+import { localesDelGrupo, sesionActual } from '@/lib/sesion'
 import { leerCifras, DIAS_ADELANTE, DIAS_ATRAS } from '@/lib/lecturas/cifras'
 import { ahora } from '@/lib/dominio/reloj'
 import { diaRelativo, formatearDia, sumarDias } from '@/lib/dominio/fechas'
@@ -37,7 +37,7 @@ async function ContenidoCifras() {
   const pasados = cifrasDeDias(local, sumarDias(hoy, -DIAS_ATRAS), DIAS_ATRAS, datos.reservas, bloqueos)
   const semana = sumarCifras(pasados)
   const llamadasSemana = cifrasDeLlamadas(datos.llamadas, sumarDias(hoy, -DIAS_ATRAS), sumarDias(hoy, -1))
-  const grupo = sesion.locales.length > 1 && sesion.papel === 'dueno'
+  const grupo = localesDelGrupo(sesion).length > 1
 
   return (
     <>

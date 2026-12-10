@@ -3,12 +3,7 @@ import type { Bloqueo, LocalReglas, Reserva } from './tipos'
 
 export type Turno = { desde: string; hasta: string; aforo: number; nombre: string }
 
-export type Ocupacion = {
-  ocupados: number
-  aforo: number
-  quedan: number
-  estado: 'libre' | 'casi_lleno' | 'lleno' | 'bloqueado'
-}
+export type Ocupacion = { ocupados: number; aforo: number; quedan: number; estado: 'libre' | 'casi_lleno' | 'lleno' | 'bloqueado' }
 
 /** Turnos de ese día, en orden. Día cerrado o sin turnos -> []. */
 export function turnosDelDia(local: LocalReglas, fecha: string): Turno[] {
@@ -18,10 +13,10 @@ export function turnosDelDia(local: LocalReglas, fecha: string): Turno[] {
     .filter((t) => t && Array.isArray(t.dias) && t.dias.includes(dow))
     .map((t) => ({ desde: hhmm(t.desde), hasta: hhmm(t.hasta), aforo: Number(t.aforo) }))
     .sort((a, b) => a.desde.localeCompare(b.desde))
-  return delDia.map((t) => ({
-    ...t,
-    nombre: delDia.length > 2 ? `Turno de ${t.desde}` : t.desde < '17:00' ? 'Comida' : 'Cena',
-  }))
+  // «Comida» y «Cena» solo si hay una de cada; si no (tres turnos, dos comidas…), por su hora.
+  const comidaOCena = (t: { desde: string }) => (t.desde < '17:00' ? 'Comida' : 'Cena')
+  const porNombre = delDia.length <= 2 && new Set(delDia.map(comidaOCena)).size === delDia.length
+  return delDia.map((t) => ({ ...t, nombre: porNombre ? comidaOCena(t) : `Turno de ${t.desde}` }))
 }
 
 /** Cada 15 minutos desde `desde` hasta la última anterior a `hasta`. */

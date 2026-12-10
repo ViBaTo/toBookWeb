@@ -1,7 +1,7 @@
 import 'server-only'
 import { crearClienteServidor } from '../supabase/servidor'
 import type { Bloqueo, Local, Pendiente, Reserva } from '../dominio/tipos'
-import { aLocal, COLUMNAS_LOCAL, COLUMNAS_RESERVA, leerTodo } from './comun'
+import { aLocal, COLUMNAS_LOCAL, COLUMNAS_RESERVA, leerTodo, sustitutasDe } from './comun'
 
 export type DatosDia = { local: Local; reservas: Reserva[]; bloqueos: Bloqueo[]; pendientes: Pendiente[] }
 
@@ -16,7 +16,11 @@ export async function leerDia(localId: string, fecha: string): Promise<DatosDia 
   ])
   if (loc.error || bloq.error || pend.error) throw new Error('No se ha podido leer el día')
   if (!loc.data) return null
-  return { local: aLocal(loc.data), reservas: reservas as Reserva[], bloqueos: bloq.data ?? [], pendientes: (pend.data ?? []) as Pendiente[] }
+  // Las que se pasaron a otro día no son canceladas de este: se trae su sustituta (de otra fecha) para saberlo.
+  const delDia = reservas as Reserva[]
+  const ya = new Set(delDia.map((r) => r.id))
+  const otras = (await sustitutasDe(s, delDia)).filter((r) => !ya.has(r.id))
+  return { local: aLocal(loc.data), reservas: [...delDia, ...otras], bloqueos: bloq.data ?? [], pendientes: (pend.data ?? []) as Pendiente[] }
 }
 
 /** Pendientes sin atender (el número rojo de la barra). */

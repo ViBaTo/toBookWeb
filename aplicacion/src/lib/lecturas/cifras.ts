@@ -2,7 +2,7 @@ import 'server-only'
 import { crearClienteServidor } from '../supabase/servidor'
 import { hoyEnMadrid, instanteMadrid, sumarDias } from '../dominio/fechas'
 import type { Bloqueo, Llamada, Local, Reserva } from '../dominio/tipos'
-import { aLlamada, aLocal, COLUMNAS_LOCAL, COLUMNAS_RESERVA, leerTodo } from './comun'
+import { aLlamada, aLocal, COLUMNAS_LOCAL, COLUMNAS_RESERVA, leerTodo, sustitutasDe } from './comun'
 
 export const DIAS_ATRAS = 7
 export const DIAS_ADELANTE = 7
@@ -28,9 +28,7 @@ export async function leerCifras(localIds: string[], ahora: Date): Promise<Datos
 
   const [loc, enRango, apuntadasHoy, bloq, llam, pend] = await Promise.all([
     s.from('tobook_locales').select(COLUMNAS_LOCAL).in('id', localIds).order('nombre'),
-    leerTodo((a, b) =>
-      s.from('tobook_reservas').select(COLUMNAS_RESERVA).in('local_id', localIds).gte('fecha', desde).lte('fecha', hasta).order('id').range(a, b),
-    ),
+    leerTodo((a, b) => s.from('tobook_reservas').select(COLUMNAS_RESERVA).in('local_id', localIds).gte('fecha', desde).lte('fecha', hasta).order('id').range(a, b)),
     leerTodo((a, b) => s.from('tobook_reservas').select(COLUMNAS_RESERVA).in('local_id', localIds).gte('creado_en', inicioHoy).order('id').range(a, b)),
     s.from('tobook_bloqueos').select('local_id, fecha, desde, hasta').in('local_id', localIds).gte('fecha', desde).lte('fecha', hasta),
     leerTodo((a, b) =>
@@ -42,6 +40,10 @@ export async function leerCifras(localIds: string[], ahora: Date): Promise<Datos
 
   const porId = new Map<string, Reserva>()
   for (const r of [...(enRango as Reserva[]), ...(apuntadasHoy as Reserva[])]) porId.set(r.id, r)
+  // Las pasadas a un día fuera de la ventana: su sustituta dice que no son canceladas.
+  const sustituidas = new Set([...porId.values()].map((r) => r.sustituye_a).filter(Boolean))
+  const sinSustituta = [...porId.values()].filter((r) => r.estado === 'cancelada' && !sustituidas.has(r.id))
+  for (const r of await sustitutasDe(s, sinSustituta)) if (!porId.has(r.id)) porId.set(r.id, r)
   const pendientes: Record<string, number> = {}
   for (const p of pend as { local_id: string }[]) pendientes[p.local_id] = (pendientes[p.local_id] ?? 0) + 1
 

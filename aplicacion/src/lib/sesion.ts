@@ -34,6 +34,11 @@ export function papelesDe(locales: LocalResumen[], miembros: Miembro[]): Record<
   return p
 }
 
+/** Los locales de los que es dueño: la vista «Todos los locales» sale solo con dos o más. */
+export function localesDelGrupo(sesion: Pick<Sesion, 'locales' | 'papeles'>): LocalResumen[] {
+  return sesion.locales.filter((l) => sesion.papeles[l.id] === 'dueno')
+}
+
 /** Usuario, sus locales, su papel y el local activo. null sin sesión o sin locales. */
 export const sesionActual = cache(async (): Promise<Sesion | null> => {
   const supabase = await crearClienteServidor()
@@ -51,12 +56,5 @@ export const sesionActual = cache(async (): Promise<Sesion | null> => {
   const activo = elegirActivo(locales, almacen.get(COOKIE_LOCAL)?.value)
   if (!activo) return null
   const papeles = papelesDe(locales, miem.data ?? [])
-  return {
-    usuarioId: claims.sub,
-    email: typeof claims.email === 'string' ? claims.email : '',
-    locales,
-    activo,
-    papel: papeles[activo.id],
-    papeles,
-  }
+  return { usuarioId: claims.sub, email: typeof claims.email === 'string' ? claims.email : '', locales, activo, papel: papeles[activo.id], papeles }
 })

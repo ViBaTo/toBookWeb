@@ -36,6 +36,17 @@ describe('turnos y ocupación', () => {
     expect(cena.nombre).toBe('Cena')
     expect(turnosDelDia({ ...casaLola, dias_cerrados: ['2026-12-12'] }, '2026-12-12')).toEqual([])
   })
+  it('dos cenas no se llaman igual', () => {
+    const dias = [0, 1, 2, 3, 4, 5, 6]
+    const dosPases = {
+      ...casaLola,
+      turnos: [
+        { dias, desde: '20:00', hasta: '22:00', aforo: 30 },
+        { dias, desde: '22:00', hasta: '23:59', aforo: 30 },
+      ],
+    }
+    expect(turnosDelDia(dosPases, '2026-12-12').map((t) => t.nombre)).toEqual(['Turno de 20:00', 'Turno de 22:00'])
+  })
   it('comida 26 de 40 y cena 38 de 40 con la siembra de la maqueta', () => {
     const rs = sabado()
     expect(ocupacionDeTurno(rs, { ...comida, fecha: '2026-12-12' })).toEqual({ ocupados: 26, aforo: 40, quedan: 14, estado: 'libre' })
@@ -88,11 +99,7 @@ describe('textos', () => {
   it('aviso de aforo literal', () => {
     expect(avisoDeAforo({ ocupados: 38, aforo: 40, comensales: 6, turno: 'cena' })).toEqual({
       titulo: 'Pasa del aforo',
-      lineas: [
-        'Con esta mesa, la cena queda en 44 de 40',
-        'En la cena ya hay 38 de 40; con estas 6 personas se pasa en 4.',
-        'Tú conoces tu sala: si te cabe, guárdala igualmente.',
-      ],
+      lineas: ['Con esta mesa, la cena queda en 44 de 40', 'En la cena ya hay 38 de 40; con estas 6 personas se pasa en 4.', 'Tú conoces tu sala: si te cabe, guárdala igualmente.'],
     })
     expect(avisoDeAforo({ ocupados: 38, aforo: 40, comensales: 6, turno: 'cena', bloqueado: true }).titulo).toBe('Turno bloqueado')
   })

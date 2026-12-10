@@ -52,26 +52,33 @@ async function ContenidoHoy() {
         {hayReservas && !cifras.cerrado ? <BotonReservaNueva hoy={hoy} horaAhora={horaAhora} dia={hoy} /> : null}
       </div>
 
-      {cifras.cerrado ? (
+      {cifras.cerrado && !hayReservas ? (
         <>
           <Vacio icono="calendar" titulo="Hoy está cerrado." texto="No hay turnos hoy. El agente ofrece otro día a quien llame." />
           <Pendientes pendientes={datos.pendientes} />
         </>
       ) : (
         <>
-          <section aria-labelledby="ocupacion-t">
-            <h2 className="visually-hidden" id="ocupacion-t">
-              Ocupación
-            </h2>
-            <Medidor turnos={cifras.turnos} />
-            <p className={`small ${estilos.resumen}`}>
-              {cifras.reservas === 1 ? '1 reserva' : `${cifras.reservas} reservas`} · {personas(cifras.personas)}
-              {' · '}
-              <Link href="/cifras" className={estilos.enlace}>
-                Ver cifras
-              </Link>
+          {cifras.cerrado ? (
+            // Cerrado, pero con reservas de antes del cierre: se enseñan para poder llamar y moverlas.
+            <p className={`small ${estilos.resumen}`} role="status">
+              Hoy está cerrado, pero hay reservas apuntadas.
             </p>
-          </section>
+          ) : (
+            <section aria-labelledby="ocupacion-t">
+              <h2 className="visually-hidden" id="ocupacion-t">
+                Ocupación
+              </h2>
+              <Medidor turnos={cifras.turnos} />
+              <p className={`small ${estilos.resumen}`}>
+                {cifras.reservas === 1 ? '1 reserva' : `${cifras.reservas} reservas`} · {personas(cifras.personas)}
+                {' · '}
+                <Link href="/cifras" className={estilos.enlace}>
+                  Ver cifras
+                </Link>
+              </p>
+            </section>
+          )}
 
           <Pendientes pendientes={datos.pendientes} />
 

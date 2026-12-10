@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { sesionActual } from '@/lib/sesion'
+import { localesDelGrupo, sesionActual } from '@/lib/sesion'
 import { leerCifras, DIAS_ADELANTE, DIAS_ATRAS } from '@/lib/lecturas/cifras'
 import { ahora } from '@/lib/dominio/reloj'
 import { diaRelativo, formatearDia, sumarDias } from '@/lib/dominio/fechas'
@@ -25,7 +25,7 @@ export default function Grupo() {
 async function ContenidoGrupo() {
   const sesion = await sesionActual()
   if (!sesion) redirect('/entrar')
-  const ids = sesion.locales.filter((l) => sesion.papeles[l.id] === 'dueno').map((l) => l.id)
+  const ids = localesDelGrupo(sesion).map((l) => l.id)
   if (ids.length < 2) redirect('/cifras')
   const datos = await leerCifras(ids, ahora())
   const { hoy } = datos

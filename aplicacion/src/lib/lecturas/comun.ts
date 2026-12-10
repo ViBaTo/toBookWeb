@@ -26,3 +26,20 @@ export const aReserva = (f: Reserva): Reserva => f
 export const aBloqueo = (f: Bloqueo): Bloqueo => f
 export const aPendiente = (f: Pendiente): Pendiente => f
 export const aLlamada = (f: Llamada): Llamada => ({ ...f, acciones: f.acciones ?? [] })
+
+type ClienteLectura = Awaited<ReturnType<typeof import('../supabase/servidor').crearClienteServidor>>
+
+/**
+ * Las filas que sustituyen a estas canceladas (un cambio de día deja la vieja en su fecha y la nueva en otra).
+ * Sin ellas, la fila vieja se vería como «Cancelada» en su día. Se piden por tandas para no alargar la dirección.
+ */
+export async function sustitutasDe<T extends { id: string; estado: string }>(s: ClienteLectura, filas: T[]): Promise<T[]> {
+  const ids = filas.filter((r) => r.estado === 'cancelada').map((r) => r.id)
+  const r: T[] = []
+  for (let i = 0; i < ids.length; i += 100) {
+    const tanda = ids.slice(i, i + 100)
+    const parte = await leerTodo((a, b) => s.from('tobook_reservas').select(COLUMNAS_RESERVA).in('sustituye_a', tanda).order('id').range(a, b))
+    r.push(...(parte as unknown as T[]))
+  }
+  return r
+}
