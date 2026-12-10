@@ -169,7 +169,7 @@ jobs:
             sleep 2
           done
           [ -n "$ok" ] || { echo "::error::realtime.messages no aparece tras 60 s"; exit 1; }
-          for f in supabase/tobook_fase0.sql supabase/tobook_pieza1.sql supabase/tobook_pieza1_funciones.sql supabase/tobook_pieza3.sql; do
+          for f in supabase/tobook_fase0.sql supabase/tobook_pieza1.sql supabase/tobook_pieza1_funciones.sql supabase/tobook_pieza3.sql supabase/tobook_mesas.sql; do
             echo "== $f"
             docker run --rm -i --network host postgres:17-alpine psql "$DB_URL" -v ON_ERROR_STOP=1 -q < "$f"
           done
