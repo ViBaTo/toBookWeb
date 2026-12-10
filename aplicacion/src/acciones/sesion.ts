@@ -4,6 +4,7 @@ import { crearClienteServidor } from '@/lib/supabase/servidor'
 
 export async function cerrarSesion() {
   const supabase = await crearClienteServidor()
-  await supabase.auth.signOut()
+  // Solo este aparato: el móvil de la barra sigue dentro aunque se cierre en el ordenador.
+  await supabase.auth.signOut({ scope: 'local' })
   redirect('/entrar')
 }

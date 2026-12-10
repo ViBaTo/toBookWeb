@@ -1,6 +1,7 @@
 import 'server-only'
 import { cache } from 'react'
 import { cookies } from 'next/headers'
+import { io } from 'next/cache'
 import { crearClienteServidor } from './supabase/servidor'
 
 export const COOKIE_LOCAL = 'tb_local'
@@ -37,6 +38,8 @@ export function papelesDe(locales: LocalResumen[], miembros: Miembro[]): Record<
 /** Usuario, sus locales, su papel y el local activo. null sin sesión o sin locales. */
 export const sesionActual = cache(async (): Promise<Sesion | null> => {
   const supabase = await crearClienteServidor()
+  // getClaims mira la hora (Date.now): en la precarga parcial eso no se puede, así que se deja para la petición.
+  await io()
   const { data } = await supabase.auth.getClaims()
   const claims = data?.claims
   if (!claims?.sub) return null

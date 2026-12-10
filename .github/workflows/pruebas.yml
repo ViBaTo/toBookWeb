@@ -213,7 +213,14 @@ jobs:
           export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}" SERVIDOR_VOZ_URL=http://127.0.0.1:8787
           export SUPABASE_PRUEBAS_URL="$API_URL" SUPABASE_PRUEBAS_SECRET_KEY="${SECRET_KEY:-$SERVICE_ROLE_KEY}"
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8787/salud >/dev/null && break; sleep 1; done
-          CI=1 npm run e2e || { echo "== registro del servidor de voz"; tail -50 "$RUNNER_TEMP/voz.log"; exit 1; }
+          CI=1 npm run e2e || {
+            echo "== registro del servidor de voz"; tail -50 "$RUNNER_TEMP/voz.log"
+            # Lo que veía la página al fallar (por si el artefacto no se puede bajar).
+            find test-results -name error-context.md ! -path '*retry*' | while read -r f; do
+              echo "=== $f"; head -c 6000 "$f"; echo
+            done
+            exit 1
+          }
       - name: Subir el informe y las capturas
         if: always()
         uses: actions/upload-artifact@v4

@@ -24,6 +24,15 @@ test.describe('sin sesión', () => {
     await entrarComo(page, CORREOS.encargado)
     await expect(page.locator('.topbar')).toContainText('Casa Lola')
   })
+
+  test('«Cerrar sesión» vuelve a /entrar y /hoy ya no abre', async ({ page }) => {
+    await entrarComo(page, CORREOS.encargado)
+    await page.goto('/mas')
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+    await expect(page).toHaveURL(/\/entrar$/)
+    await page.goto('/hoy')
+    await expect(page).toHaveURL(/\/entrar$/)
+  })
 })
 
 test.describe('dueño', () => {
@@ -40,19 +49,5 @@ test.describe('encargado', () => {
   test('no ve la flecha de cambio de local', async ({ page }) => {
     await page.goto('/hoy')
     await expect(page.getByRole('button', { name: /Cambiar de local/ })).toHaveCount(0)
-  })
-
-  test('«Cerrar sesión» vuelve a /entrar y /hoy ya no abre', async ({ page, browser }) => {
-    // Sesión propia para no cerrar la guardada.
-    const ctx = await browser.newContext()
-    const p = await ctx.newPage()
-    await entrarComo(p, CORREOS.encargado)
-    await p.goto('/mas')
-    await p.getByRole('button', { name: 'Cerrar sesión' }).click()
-    await expect(p).toHaveURL(/\/entrar$/)
-    await p.goto('/hoy')
-    await expect(p).toHaveURL(/\/entrar$/)
-    await ctx.close()
-    void page
   })
 })

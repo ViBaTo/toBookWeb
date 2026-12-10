@@ -56,7 +56,7 @@ test('«10+» y 14 personas: aviso de grupo y se guarda igualmente', async ({ pa
 
 test('cancelar y deshacer: vuelve a «Confirmada» con el mismo origen', async ({ page }) => {
   await page.goto('/hoy')
-  await page.getByRole('link', { name: 'Irene Castro' }).click()
+  await page.getByRole('link', { name: 'Irene Castro', exact: true }).click()
   await page.getByRole('button', { name: 'Cancelar reserva' }).click()
   await expect(page.getByText('Reserva cancelada')).toBeVisible()
   await expect(page.locator('.tag').first()).toContainText('Cancelada')
