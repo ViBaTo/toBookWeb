@@ -17,15 +17,15 @@ import { esHoraValida, normalizarHora, horaAMinutos, minutosAHora } from './fech
 export const SALUDO = '{{saludo}}'
 
 /**
- * Saludo único (diseño 4.8): dice que es un asistente virtual (Reglamento europeo de IA, art. 50.1) y
- * que la llamada se graba. «de» + artículo «el» se contrae: «de el Pato Mareao» -> «del Pato Mareao»,
+ * Saludo único (diseño 4.8): dice que es un asistente virtual (Reglamento europeo de IA, art. 50.1).
+ * Sin aviso de grabación (decisión de Vicente, 10-dic). «de» + artículo «el» se contrae: «de el Pato Mareao» -> «del Pato Mareao»,
  * «de El Pato» -> «del Pato», «de el restaurante» -> «del restaurante». Sin llaves.
  */
 export function saludoPara(nombreHablado) {
   const nombre = limpio(nombreHablado, 200) || 'el restaurante'
   const m = /^el\s+(\S.*)$/i.exec(nombre)
   const tras = m ? `del ${m[1]}` : `de ${nombre}`
-  return `Buenas, le atiende el asistente virtual ${tras}. La llamada se graba. ¿En qué le ayudo?`
+  return `Buenas, le atiende el asistente virtual ${tras}. ¿En qué le ayudo?`
 }
 
 const DIAS = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']

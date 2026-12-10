@@ -171,7 +171,7 @@ Primero, el «mensaje_para_agente» (regla 2). Además:
 
 `start_speaker`: `agent`.
 
-Es el `SALUDO` de `servidor/lib/ficha.js`. El texto entero lo pone el servidor en la variable `saludo` de la ficha (`saludoPara`): «Buenas, le atiende el asistente virtual de {nombre}. La llamada se graba. ¿En qué le ayudo?» (diseño 4.8, decisión del 7-dic por la tarde): dice que es un asistente virtual (Reglamento europeo de IA, art. 50.1) y que la llamada se graba. El agente nunca niega que lo es.
+Es el `SALUDO` de `servidor/lib/ficha.js`. El texto entero lo pone el servidor en la variable `saludo` de la ficha (`saludoPara`): «Buenas, le atiende el asistente virtual de {nombre}. ¿En qué le ayudo?» (diseño 4.8, decisión del 7-dic por la tarde): dice que es un asistente virtual (Reglamento europeo de IA, art. 50.1). Sin aviso de grabación (decisión de Vicente, 10-dic). El agente nunca niega que lo es.
 
 **Por qué el saludo entero es una variable.** Retell dice el `begin_message` tal cual, sin pasar por el modelo: con `nombre_hablado` = «el Pato Mareao» sonaba «de el Pato Mareao» (y sin local, «de el restaurante»). El servidor ya manda la contracción hecha: «del Pato Mareao», «del restaurante», «de La Demo». Sin aviso de entrada, el valor por defecto del LLM es el de `fichaSinDatos()` («…del restaurante…»).
 
@@ -454,7 +454,7 @@ Sacadas del código de `servidor/rutas/*.js` (argumentos que leen y lo que devue
     "horario_hablado": "",
     "extras": "",
     "modo": "normal",
-    "saludo": "Buenas, le atiende el asistente virtual del restaurante. La llamada se graba. ¿En qué le ayudo?"
+    "saludo": "Buenas, le atiende el asistente virtual del restaurante. ¿En qué le ayudo?"
   }
 }
 ```

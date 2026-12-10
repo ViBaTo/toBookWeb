@@ -287,7 +287,7 @@ describe('POST /retell/entrante: la ficha del local al entrar la llamada', () =>
     for (const v of Object.values(r.body.call_inbound.dynamic_variables)) expect(typeof v).toBe('string')
     expect(r.body.call_inbound.dynamic_variables.nombre_hablado).toBe('el Pato Mareao')
     expect(r.body.call_inbound.dynamic_variables.saludo).toBe(
-      'Buenas, le atiende el asistente virtual del Pato Mareao. La llamada se graba. ¿En qué le ayudo?',
+      'Buenas, le atiende el asistente virtual del Pato Mareao. ¿En qué le ayudo?',
     )
   })
 
