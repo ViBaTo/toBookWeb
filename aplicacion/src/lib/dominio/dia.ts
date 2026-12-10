@@ -26,7 +26,8 @@ export function agruparDia(local: LocalReglas, fecha: string, reservas: Reserva[
     filas: filas.filter((f) => enTurno(f.reserva.hora, t)),
   }))
   const fuera = filas.filter((f) => !turnos.some((t) => enTurno(f.reserva.hora, t)))
-  if (fuera.length) grupos.push({ nombre: 'Fuera de turno', desde: '', hasta: '', ocupacion: null, filas: fuera })
+  // Día cerrado con reservas de antes del cierre: no están «fuera de turno», es que hoy no hay turnos.
+  if (fuera.length) grupos.push({ nombre: turnos.length ? 'Fuera de turno' : 'Apuntadas antes del cierre', desde: '', hasta: '', ocupacion: null, filas: fuera })
   return grupos
 }
 
