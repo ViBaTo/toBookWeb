@@ -1,9 +1,12 @@
 import { test as base, expect } from '@playwright/test'
-import { AHORA_PRUEBAS } from '../playwright.config'
 import { SESIONES } from './global.setup'
 import { sembrar } from './siembra'
 
-/** Cada prueba empieza con los datos recién sembrados y el reloj del navegador en el sábado 12, 18:00. */
+/**
+ * Cada prueba empieza con los datos recién sembrados. La hora fija (sábado 12, 18:00) la pone el servidor
+ * (TOBOOK_AHORA_PRUEBAS). El reloj del navegador NO se toca: con él adelantado, Supabase cree caducada
+ * la sesión, la renueva y gasta la renovación que comparten todas las pruebas, y las siguientes se quedan sin sesión.
+ */
 export const test = base.extend<{ papel: 'dueno' | 'encargado' | null }>({
   papel: ['encargado', { option: true }],
   storageState: async ({ papel }, usar) => {
@@ -11,7 +14,6 @@ export const test = base.extend<{ papel: 'dueno' | 'encargado' | null }>({
   },
   page: async ({ page }, usar) => {
     await sembrar()
-    await page.clock.setFixedTime(new Date(AHORA_PRUEBAS))
     await usar(page)
   },
 })
