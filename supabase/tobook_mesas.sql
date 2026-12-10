@@ -285,8 +285,9 @@ begin
       v_mesa := null;
     end if;
 
-    -- El personal la dejó a mano: no se toca, salvo que su mesa la tenga ya otra reserva
-    -- (al deshacer una cancelación o al cambiar de hora): entonces vuelve a decidir toBook.
+    -- El personal la dejó a mano: no se toca, salvo que su mesa ya no esté en el plano o la
+    -- tenga otra reserva (al deshacer una cancelación o al cambiar de hora): entonces vuelve
+    -- a decidir toBook.
     if NEW.mesa_a_mano then
       if NEW.mesa_id is null then
         return NEW;
@@ -295,7 +296,12 @@ begin
         from public.tobook_locales l,
              lateral public.tobook_turno_de_hora(l.turnos, NEW.fecha, NEW.hora) as t
        where l.id = NEW.local_id;
-      if public.tobook_mesa_libre(NEW.mesa_id, NEW.fecha, v_desde, v_hasta, NEW.id) then
+      -- Sigue en el plano (mesa y zona activas) y libre: se queda donde la puso el personal.
+      if exists (select 1
+                   from public.tobook_mesas m
+                   join public.tobook_zonas z on z.id = m.zona_id
+                  where m.id = NEW.mesa_id and m.activa and z.activa)
+         and public.tobook_mesa_libre(NEW.mesa_id, NEW.fecha, v_desde, v_hasta, NEW.id) then
         return NEW;
       end if;
       NEW.mesa_a_mano := false;
