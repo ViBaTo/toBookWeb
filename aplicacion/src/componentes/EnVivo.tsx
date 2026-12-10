@@ -28,6 +28,8 @@ export function EnVivo({ localId }: { localId: string }) {
         .channel(`local:${localId}`, { config: { private: true } })
         .on('broadcast', { event: 'cambio' }, releer)
         .subscribe((estado) => {
+          // Estado del canal a la vista (las pruebas esperan a «SUBSCRIBED» antes de escribir).
+          document.documentElement.dataset.envivo = estado
           if (estado === 'SUBSCRIBED') {
             if (antes) releer()
             antes = true

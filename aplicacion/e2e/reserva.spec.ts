@@ -62,7 +62,7 @@ test('cancelar y deshacer: vuelve a «Confirmada» con el mismo origen', async (
   await expect(page.locator('.tag').first()).toContainText('Cancelada')
   await page.getByRole('button', { name: 'Deshacer' }).click()
   await expect(page.locator('.tag').first()).toContainText('Confirmada')
-  await expect(page.getByText('Agente')).toBeVisible()
+  await expect(page.locator('.field', { hasText: 'Origen' })).toContainText('Agente')
 })
 
 test('cambiar de 21:00 a 22:15: una fila a las 22:15 y ninguna cancelada a las 21:00', async ({ page }) => {
@@ -72,6 +72,7 @@ test('cambiar de 21:00 a 22:15: una fila a las 22:15 y ninguna cancelada a las 2
   const hoja = page.getByRole('dialog', { name: 'Cambiar reserva' })
   await hoja.getByRole('button', { name: /^22:15/ }).click()
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(page.getByText('Reserva cambiada')).toBeVisible()
   await page.goto('/hoy')
   const filas = page.locator('li.row-res', { hasText: 'Lucía Martín' })
   await expect(filas).toHaveCount(1)
@@ -82,7 +83,7 @@ test('editar la nota de una reserva de ayer deja solo la nota nueva', async ({ p
   await page.goto('/reservas?dia=2026-12-11')
   await page.getByRole('link', { name: 'Lucía Martín' }).click()
   await page.getByRole('button', { name: 'Editar nota' }).click()
-  await page.getByLabel('Nota').fill('Prefiere sala.')
+  await page.getByRole('textbox', { name: 'Nota' }).fill('Prefiere sala.')
   await page.getByRole('button', { name: 'Guardar nota' }).click()
   await expect(page.getByText('Nota guardada')).toBeVisible()
   await page.reload()

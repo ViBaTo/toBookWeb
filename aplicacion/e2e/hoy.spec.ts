@@ -43,6 +43,8 @@ test('el filtro «Canceladas» deja 2 filas', async ({ page }) => {
 test('otra sesión apunta una reserva y aparece sin recargar (riesgo 4)', async ({ page }) => {
   await page.goto('/hoy')
   await expect(page.locator('li.row-res')).toHaveCount(15)
+  // Lo que llega antes de estar unido al canal se pierde: primero, unido.
+  await expect(page.locator('html')).toHaveAttribute('data-envivo', 'SUBSCRIBED', { timeout: 15_000 })
   // Escribe directamente en la base, como haría el agente por su lado.
   const r = await fetch(`${URL_BASE}/rest/v1/tobook_reservas`, {
     method: 'POST',
