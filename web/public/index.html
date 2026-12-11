@@ -37,7 +37,7 @@
       <a href="#precio">Precio</a>
       <a href="#preguntas">Preguntas</a>
       <a href="https://panel.tobook.ai">Entrar</a>
-      <a class="btn btn--light btn--sm" href="mailto:info@tobook.ai?subject=Quiero%20probar%20toBook">Prueba toBook</a>
+      <a class="btn btn--light btn--sm" href="#contacto">Prueba toBook</a>
     </div>
   </div>
 </nav>
@@ -52,7 +52,7 @@
       <h1>Cuando no puedes coger el teléfono, toBook apunta la reserva.</h1>
       <p class="hero__lead">Un asistente de voz contesta las llamadas que se te escapan en pleno servicio, da mesa según tus turnos y te deja la reserva en el móvil.</p>
       <div class="hero__actions">
-        <a class="btn btn--light" href="mailto:info@tobook.ai?subject=Quiero%20probar%20toBook">Prueba toBook con tu restaurante</a>
+        <a class="btn btn--light" href="#contacto">Prueba toBook con tu restaurante</a>
         <a class="hero__call" href="tel:+34960322413">
           <svg class="icon" aria-hidden="true"><use href="#i-tel"/></svg>
           O llama y pide mesa: <span class="num">960 32 24 13</span>
@@ -232,7 +232,7 @@
           <li><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>Mapa de mesas de sala y terraza</li>
           <li><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>Grabación y texto de cada llamada</li>
         </ul>
-        <a class="btn btn--primary btn--block" href="mailto:info@tobook.ai?subject=Quiero%20probar%20toBook">Prueba toBook con tu restaurante</a>
+        <a class="btn btn--primary btn--block" href="#contacto">Prueba toBook con tu restaurante</a>
         <p class="price__setup num">Y 300 € de alta, una sola vez</p>
       </div>
     </div>
@@ -273,12 +273,45 @@
     </div>
   </section>
 
-  <section class="close" aria-labelledby="cierre-t">
+  <section id="contacto" class="close" aria-labelledby="cierre-t">
     <img class="close__img" src="/img/photo-f86312672-960.jpg" width="960" height="722" alt="" loading="lazy" decoding="async">
-    <div class="wrap reveal">
-      <h2 id="cierre-t">El sábado a las nueve, que no se te escape ninguna mesa.</h2>
-      <a class="btn btn--light" href="mailto:info@tobook.ai?subject=Quiero%20probar%20toBook">Prueba toBook con tu restaurante</a>
-      <p class="close__call">O llama ahora y pide mesa: <a class="num" href="tel:+34960322413">960 32 24 13</a></p>
+    <div class="wrap close__grid">
+      <div class="reveal">
+        <p class="kicker">Pruébalo con tu restaurante</p>
+        <h2 id="cierre-t">El sábado a las nueve, que no se te escape ninguna mesa.</h2>
+        <p class="close__lead">Déjanos tu teléfono y te llamamos nosotros. En diez minutos te contamos cómo quedaría en tu local, sin compromiso.</p>
+        <p class="close__call">¿Prefieres oírlo antes? Llama y pide mesa: <a class="num" href="tel:+34960322413">960 32 24 13</a></p>
+      </div>
+
+      <div class="lead-box reveal" style="--d:.1s">
+        <form id="form-contacto" class="lead-form" novalidate>
+          <p class="lead-form__title">Te llamamos</p>
+          <div class="field">
+            <label for="c-nombre">Tu nombre</label>
+            <input id="c-nombre" name="nombre" type="text" autocomplete="name" required minlength="2" maxlength="80">
+          </div>
+          <div class="field">
+            <label for="c-restaurante">Tu restaurante</label>
+            <input id="c-restaurante" name="restaurante" type="text" autocomplete="organization" required minlength="2" maxlength="120">
+          </div>
+          <div class="field">
+            <label for="c-telefono">Tu teléfono</label>
+            <input id="c-telefono" name="telefono" type="tel" inputmode="tel" autocomplete="tel" required maxlength="30" placeholder="600 000 000">
+          </div>
+          <div class="field field--trampa" aria-hidden="true">
+            <label for="c-web">No rellenes este campo</label>
+            <input id="c-web" name="web" type="text" tabindex="-1" autocomplete="off">
+          </div>
+          <p class="lead-form__error" id="c-error" role="alert" hidden></p>
+          <button class="btn btn--primary btn--block" type="submit">Que me llamen</button>
+          <p class="lead-form__legal">Solo usamos tus datos para llamarte. <a href="/privacidad">Privacidad</a></p>
+        </form>
+        <div class="lead-ok" id="c-ok" role="status" tabindex="-1" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>
+          <p class="lead-ok__title">Hecho. Te llamamos.</p>
+          <p>Hemos recibido tus datos. Te llamamos en menos de un día laborable.</p>
+        </div>
+      </div>
     </div>
   </section>
 </main>
@@ -303,6 +336,44 @@
   function alDesplazar() { nav.classList.toggle('nav--solid', window.scrollY > 24); }
   alDesplazar();
   window.addEventListener('scroll', alDesplazar, { passive: true });
+
+  var form = document.getElementById('form-contacto');
+  var aviso = document.getElementById('c-error');
+  var hecho = document.getElementById('c-ok');
+  var MENSAJES = {
+    nombre: 'Escribe tu nombre.',
+    restaurante: 'Escribe el nombre de tu restaurante.',
+    telefono: 'Escribe un teléfono al que podamos llamarte, por ejemplo 600 000 000.',
+    demasiados: 'Ya hemos recibido tus datos. Si quieres, llámanos al 960 32 24 13.'
+  };
+  var FALLO = 'No se ha podido enviar. Inténtalo otra vez o escríbenos a info@tobook.ai.';
+  function decir(texto, campo) {
+    aviso.textContent = texto; aviso.hidden = false;
+    if (campo && form.elements[campo]) form.elements[campo].focus();
+  }
+  document.querySelectorAll('a[href="#contacto"]').forEach(function (a) {
+    a.addEventListener('click', function () {
+      setTimeout(function () { if (!form.hidden) form.elements.nombre.focus({ preventScroll: true }); }, 50);
+    });
+  });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    aviso.hidden = true;
+    var d = { nombre: form.elements.nombre.value.trim(), restaurante: form.elements.restaurante.value.trim(), telefono: form.elements.telefono.value.trim(), web: form.elements.web.value };
+    if (d.nombre.length < 2) return decir(MENSAJES.nombre, 'nombre');
+    if (d.restaurante.length < 2) return decir(MENSAJES.restaurante, 'restaurante');
+    if (d.telefono.replace(/\D/g, '').length < 9) return decir(MENSAJES.telefono, 'telefono');
+    var boton = form.querySelector('button[type="submit"]');
+    boton.disabled = true; boton.textContent = 'Enviando…';
+    fetch('/contacto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok && j.ok === true, error: j.error }; }); })
+      .then(function (r) {
+        if (r.ok) { form.hidden = true; hecho.hidden = false; hecho.focus(); return; }
+        decir(MENSAJES[r.error] || FALLO, MENSAJES[r.error] && r.error !== 'demasiados' ? r.error : null);
+      })
+      .catch(function () { decir(FALLO); })
+      .then(function () { boton.disabled = false; boton.textContent = 'Que me llamen'; });
+  });
 
   var llamada = document.getElementById('llamada');
   var piezas = document.querySelectorAll('.reveal');

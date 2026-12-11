@@ -185,14 +185,35 @@ img { max-width: 100%; }
 .faq summary:hover { color: var(--brand); }
 .faq details p { padding: 0 0 20px; max-width: 62ch; font-size: 15px; line-height: 23px; color: var(--ink-2); }
 
-/* ---------- Cierre ---------- */
-.close { position: relative; isolation: isolate; padding-block: 104px; color: #fff; background: var(--night); text-align: center; overflow: hidden; }
+/* ---------- Cierre con el formulario «Te llamamos» ---------- */
+.close { position: relative; isolation: isolate; padding-block: 72px; color: #fff; background: var(--night); overflow: hidden; }
 .close__img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
-.close::after { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(14,12,10,.8); }
-.close h2 { max-width: 17ch; margin: 0 auto; font-size: clamp(32px, 5.2vw, 60px); line-height: 1.04; font-weight: 700; letter-spacing: -0.035em; text-wrap: balance; }
-.close .btn { margin-top: 32px; }
-.close__call { margin-top: 16px; font-size: 14px; line-height: 20px; color: var(--on-night-2); }
-.close__call a { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.close::after { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(14,12,10,.82); }
+.close__grid { display: grid; gap: 40px; }
+.close .kicker { color: var(--on-night-2); }
+.close h2 { margin-top: 12px; max-width: 16ch; font-size: clamp(32px, 4.8vw, 56px); line-height: 1.04; font-weight: 700; letter-spacing: -0.035em; text-wrap: balance; }
+.close__lead { margin-top: 20px; max-width: 40ch; font-size: 17px; line-height: 26px; color: rgba(255,255,255,.88); }
+.close__call { margin-top: 20px; font-size: 15px; line-height: 22px; color: var(--on-night-2); }
+.close__call a { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.lead-box { width: 100%; max-width: 440px; padding: 24px; background: #fff; color: var(--ink); border-radius: 10px; box-shadow: 0 30px 70px rgba(0,0,0,.45); }
+.lead-box :focus-visible { outline-color: var(--brand); }
+.lead-form__title { font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.field { margin-top: 16px; }
+.field label { display: block; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink-2); }
+.field input { display: block; width: 100%; height: 48px; margin-top: 6px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+.field input::placeholder { color: #9A9A9E; }
+.field input:focus { outline: 2px solid var(--brand); outline-offset: 0; border-color: var(--brand); }
+.field--trampa { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.lead-form__error { margin-top: 14px; padding-left: 10px; border-left: 2px solid var(--bad); font-size: 14px; line-height: 20px; color: var(--bad); }
+.lead-form .btn { margin-top: 20px; }
+.lead-form .btn[disabled] { opacity: .6; cursor: default; }
+.lead-form__legal { margin-top: 12px; font-size: 12px; line-height: 16px; color: var(--ink-2); text-align: center; }
+.lead-form__legal a { text-decoration: underline; text-underline-offset: 2px; }
+.lead-ok { padding: 24px 0; outline: none; }
+.lead-ok .icon { width: 32px; height: 32px; color: var(--ok); stroke-width: 2; }
+.lead-ok__title { margin-top: 12px; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.lead-ok p:last-child { margin-top: 8px; font-size: 15px; line-height: 22px; color: var(--ink-2); }
+[hidden] { display: none !important; }
 
 /* ---------- Pie ---------- */
 .foot { background: var(--night); color: var(--on-night-2); border-top: 0.5px solid var(--night-line); font-size: 13px; line-height: 18px; }
@@ -236,6 +257,8 @@ img { max-width: 100%; }
   .how__stage { height: 100%; min-height: 420px; }
   .price__grid { grid-template-columns: 1fr 1fr; gap: 64px; }
   .faq__grid { grid-template-columns: 4fr 7fr; gap: 64px; }
+  .close { padding-block: 112px; }
+  .close__grid { grid-template-columns: minmax(0, 1fr) 440px; gap: 64px; align-items: center; }
 }
 @media (min-width: 900px) {
   .nav__links a:not(.btn) { display: inline-flex; }
