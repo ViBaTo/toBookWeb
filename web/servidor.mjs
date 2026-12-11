@@ -37,7 +37,11 @@ export function validarContacto(datos) {
   if (nombre.length < 2) return { error: 'nombre' }
   if (restaurante.length < 2) return { error: 'restaurante' }
   if (cifras.length < 9 || cifras.length > 15 || !/^[+\d][\d\s().-]*$/.test(telefonoEscrito)) return { error: 'telefono' }
-  return { nombre, restaurante, telefono: telefonoEscrito }
+  const cp = limpio(datos.cp, 10)
+  if (!/^(0[1-9]|[1-4]\d|5[0-2])\d{3}$/.test(cp)) return { error: 'cp' }
+  const email = limpio(datos.email, 120)
+  if (!/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]{2,}$/.test(email)) return { error: 'email' }
+  return { nombre, restaurante, telefono: telefonoEscrito, cp, email }
 }
 
 function destinos(texto) {
@@ -158,7 +162,8 @@ export function crearManejador(deps = {}) {
           from: env.AVISO_EMAIL_FROM?.trim() || FROM_POR_DEFECTO,
           to,
           subject: `Quiere probar toBook: ${v.restaurante}`,
-          text: `Alguien ha dejado sus datos en tobook.ai para que le llames.\n\nNombre: ${v.nombre}\nRestaurante: ${v.restaurante}\nTeléfono: ${v.telefono}\n`,
+          text: `Alguien ha dejado sus datos en tobook.ai para que le llames.\n\nNombre: ${v.nombre}\nRestaurante: ${v.restaurante}\nTeléfono: ${v.telefono}\nCorreo: ${v.email}\nCódigo postal: ${v.cp}\n`,
+          reply_to: v.email,
         }),
         signal: control.signal,
       })

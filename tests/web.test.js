@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 import http from 'node:http'
 import { crearManejador, validarContacto, MAX_POR_IP, MAX_CUERPO } from '../web/servidor.mjs'
 
-const BUENO = { nombre: 'Lucía Martín', restaurante: 'Casa Lola', telefono: '600 000 012' }
+const BUENO = { nombre: 'Lucía Martín', restaurante: 'Casa Lola', telefono: '600 000 012', cp: '46001', email: 'lucia@example.com' }
 
 function arrancar(deps) {
   return new Promise((resolve) => {
@@ -16,10 +16,12 @@ const enviar = (url, cuerpo, cabeceras = {}) =>
 
 describe('validarContacto', () => {
   it('acepta lo normal y limpia espacios y saltos de línea', () => {
-    expect(validarContacto({ nombre: '  Lucía \n Martín ', restaurante: 'Casa  Lola', telefono: '+34 600 000 012' })).toEqual({
+    expect(validarContacto({ nombre: '  Lucía \n Martín ', restaurante: 'Casa  Lola', telefono: '+34 600 000 012', cp: ' 46001 ', email: ' lucia@example.com ' })).toEqual({
       nombre: 'Lucía Martín',
       restaurante: 'Casa Lola',
       telefono: '+34 600 000 012',
+      cp: '46001',
+      email: 'lucia@example.com',
     })
   })
   it.each([
@@ -28,6 +30,12 @@ describe('validarContacto', () => {
     [{ ...BUENO, telefono: '12345' }, 'telefono'],
     [{ ...BUENO, telefono: 'llámame 600000012' }, 'telefono'],
     [{ ...BUENO, telefono: 600000012 }, 'telefono'],
+    [{ ...BUENO, cp: '4600' }, 'cp'],
+    [{ ...BUENO, cp: '99001' }, 'cp'],
+    [{ ...BUENO, cp: undefined }, 'cp'],
+    [{ ...BUENO, email: 'lucia@' }, 'email'],
+    [{ ...BUENO, email: 'a@b.com, c@d.com' }, 'email'],
+    [{ ...BUENO, email: '' }, 'email'],
     [null, 'cuerpo'],
     [[], 'cuerpo'],
   ])('rechaza %j por %s', (datos, campo) => {
@@ -80,6 +88,9 @@ describe('servidor de la web', () => {
     expect(correo.to).toEqual(['dueno@example.com', 'otro@example.com'])
     expect(correo.subject).toBe('Quiere probar toBook: Casa Lola')
     expect(correo.text).toContain('Teléfono: 600 000 012')
+    expect(correo.text).toContain('Correo: lucia@example.com')
+    expect(correo.text).toContain('Código postal: 46001')
+    expect(correo.reply_to).toBe('lucia@example.com')
   })
 
   it('no manda nada si faltan datos, si el cuerpo no es JSON, si es enorme o si cae el campo trampa', async () => {

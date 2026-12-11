@@ -279,7 +279,7 @@
       <div class="reveal">
         <p class="kicker">Pruébalo con tu restaurante</p>
         <h2 id="cierre-t">El sábado a las nueve, que no se te escape ninguna mesa.</h2>
-        <p class="close__lead">Déjanos tu teléfono y te llamamos nosotros. En diez minutos te contamos cómo quedaría en tu local, sin compromiso.</p>
+        <p class="close__lead">Déjanos tus datos y te llamamos nosotros. En diez minutos te contamos cómo quedaría en tu local, sin compromiso.</p>
         <p class="close__call">¿Prefieres oírlo antes? Llama y pide mesa: <a class="num" href="tel:+34960322413">960 32 24 13</a></p>
       </div>
 
@@ -294,9 +294,19 @@
             <label for="c-restaurante">Tu restaurante</label>
             <input id="c-restaurante" name="restaurante" type="text" autocomplete="organization" required minlength="2" maxlength="120">
           </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="c-telefono">Tu teléfono</label>
+              <input id="c-telefono" name="telefono" type="tel" inputmode="tel" autocomplete="tel" required maxlength="30" placeholder="600 000 000">
+            </div>
+            <div class="field field--cp">
+              <label for="c-cp">Código postal</label>
+              <input id="c-cp" name="cp" type="text" inputmode="numeric" autocomplete="postal-code" required pattern="[0-9]{5}" maxlength="5" placeholder="46001">
+            </div>
+          </div>
           <div class="field">
-            <label for="c-telefono">Tu teléfono</label>
-            <input id="c-telefono" name="telefono" type="tel" inputmode="tel" autocomplete="tel" required maxlength="30" placeholder="600 000 000">
+            <label for="c-email">Tu correo</label>
+            <input id="c-email" name="email" type="email" inputmode="email" autocomplete="email" required maxlength="120" placeholder="tu@restaurante.com">
           </div>
           <div class="field field--trampa" aria-hidden="true">
             <label for="c-web">No rellenes este campo</label>
@@ -304,7 +314,7 @@
           </div>
           <p class="lead-form__error" id="c-error" role="alert" hidden></p>
           <button class="btn btn--primary btn--block" type="submit">Que me llamen</button>
-          <p class="lead-form__legal">Solo usamos tus datos para llamarte. <a href="/privacidad">Privacidad</a></p>
+          <p class="lead-form__legal">Solo usamos tus datos para contactar contigo. <a href="/privacidad">Privacidad</a></p>
         </form>
         <div class="lead-ok" id="c-ok" role="status" tabindex="-1" hidden>
           <svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>
@@ -344,6 +354,8 @@
     nombre: 'Escribe tu nombre.',
     restaurante: 'Escribe el nombre de tu restaurante.',
     telefono: 'Escribe un teléfono al que podamos llamarte, por ejemplo 600 000 000.',
+    cp: 'Escribe el código postal de tu restaurante: son cinco cifras.',
+    email: 'Escribe un correo válido, por ejemplo tu@restaurante.com.',
     demasiados: 'Ahora mismo no podemos recibir más envíos. Prueba dentro de un rato o escríbenos a info@tobook.ai.'
   };
   var FALLO = 'No se ha podido enviar. Inténtalo otra vez o escríbenos a info@tobook.ai.';
@@ -359,10 +371,12 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     aviso.hidden = true;
-    var d = { nombre: form.elements.nombre.value.trim(), restaurante: form.elements.restaurante.value.trim(), telefono: form.elements.telefono.value.trim(), web: form.elements.web.value };
+    var d = { nombre: form.elements.nombre.value.trim(), restaurante: form.elements.restaurante.value.trim(), telefono: form.elements.telefono.value.trim(), cp: form.elements.cp.value.trim(), email: form.elements.email.value.trim(), web: form.elements.web.value };
     if (d.nombre.length < 2) return decir(MENSAJES.nombre, 'nombre');
     if (d.restaurante.length < 2) return decir(MENSAJES.restaurante, 'restaurante');
     if (d.telefono.replace(/\D/g, '').length < 9) return decir(MENSAJES.telefono, 'telefono');
+    if (!/^\d{5}$/.test(d.cp)) return decir(MENSAJES.cp, 'cp');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) return decir(MENSAJES.email, 'email');
     var boton = form.querySelector('button[type="submit"]');
     boton.disabled = true; boton.textContent = 'Enviando…';
     fetch('/contacto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) })
