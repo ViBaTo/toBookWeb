@@ -301,7 +301,7 @@
             </div>
             <div class="field field--cp">
               <label for="c-cp">Código postal</label>
-              <input id="c-cp" name="cp" type="text" inputmode="numeric" autocomplete="postal-code" required pattern="[0-9]{5}" maxlength="5" placeholder="46001">
+              <input id="c-cp" name="cp" type="text" inputmode="numeric" autocomplete="postal-code" required pattern="(0[1-9]|[1-4][0-9]|5[0-2])[0-9]{3}" maxlength="5" placeholder="46001">
             </div>
           </div>
           <div class="field">
@@ -354,7 +354,7 @@
     nombre: 'Escribe tu nombre.',
     restaurante: 'Escribe el nombre de tu restaurante.',
     telefono: 'Escribe un teléfono al que podamos llamarte, por ejemplo 600 000 000.',
-    cp: 'Escribe el código postal de tu restaurante: son cinco cifras.',
+    cp: 'Ese código postal no nos sale. Escribe el de tu restaurante, con sus cinco cifras.',
     email: 'Escribe un correo válido, por ejemplo tu@restaurante.com.',
     demasiados: 'Ahora mismo no podemos recibir más envíos. Prueba dentro de un rato o escríbenos a info@tobook.ai.'
   };
@@ -375,7 +375,7 @@
     if (d.nombre.length < 2) return decir(MENSAJES.nombre, 'nombre');
     if (d.restaurante.length < 2) return decir(MENSAJES.restaurante, 'restaurante');
     if (d.telefono.replace(/\D/g, '').length < 9) return decir(MENSAJES.telefono, 'telefono');
-    if (!/^\d{5}$/.test(d.cp)) return decir(MENSAJES.cp, 'cp');
+    if (!/^(0[1-9]|[1-4]\d|5[0-2])\d{3}$/.test(d.cp)) return decir(MENSAJES.cp, 'cp');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) return decir(MENSAJES.email, 'email');
     var boton = form.querySelector('button[type="submit"]');
     boton.disabled = true; boton.textContent = 'Enviando…';
