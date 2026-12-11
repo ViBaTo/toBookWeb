@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>toBook · Alta: una pregunta</title>
+<meta name="claude:search" content="Maqueta estática del cuestionario de alta de toBook, con una pregunta por pantalla. Muestra dos estados: la pregunta del horario de comidas y la pantalla final, en la que el dueño prueba su agente llamándole desde el navegador.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  /* --- Franja de maqueta (fuera de la pantalla) --- */
+  .mq {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: var(--sp-2) var(--sp-4);
+    padding: var(--sp-1) var(--gutter);
+    border-bottom: 0.5px solid var(--line-strong);
+    font-size: var(--fs-small); line-height: var(--lh-small);
+    color: var(--ink-2);
+  }
+  .mq a { display: inline-flex; align-items: center; min-height: var(--tap); }
+  .mq a:hover { color: var(--ink); }
+  .mq__switch { display: inline-flex; align-items: center; gap: var(--sp-2); }
+  /* fondo --bg (no --line) para que la opción no marcada, en --ink-2, quede a 5,37:1 */
+  .mq__seg { display: inline-flex; flex-wrap: wrap; padding: 2px; border-radius: var(--r-pill); background: var(--bg-soft); border: 0.5px solid var(--line-strong); }
+  .mq__seg button {
+    min-height: var(--tap); padding: 0 var(--sp-3);
+    border-radius: var(--r-pill);
+    font-size: var(--fs-small); line-height: var(--lh-small); color: var(--ink-2);
+  }
+  .mq__seg button:hover { color: var(--ink); }
+  .mq__seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 0.5px var(--line-strong); }
+  .mq-refs {
+    max-width: var(--app-max); margin: 0 auto;
+    padding: var(--sp-6) var(--gutter) var(--sp-8);
+    font-size: var(--fs-small); line-height: var(--lh-small); color: var(--ink-2);
+  }
+  .mq-refs a { text-decoration: underline; text-underline-offset: 2px; }
+
+  /* --- Pantalla del alta: blanca y plana, listas de borde a borde --- */
+  .ask {
+    display: flex; flex-direction: column;
+    padding-bottom: 0;
+    background: var(--surface);
+  }
+  @media (min-width: 600px) {
+    .ask {
+      min-height: min(760px, calc(100dvh - 2 * var(--sp-6) - 56px));
+      margin: var(--sp-6) auto;
+      border-radius: var(--r-sheet);
+      overflow: clip;
+    }
+  }
+
+  .ask__top {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+    padding-top: calc(var(--sp-2) + env(safe-area-inset-top, 0px));
+  }
+  .ask__back {
+    display: inline-flex; align-items: center; gap: 2px;
+    min-height: var(--tap); margin-left: -6px; padding-right: var(--sp-2);
+    font-size: var(--fs-body); line-height: var(--lh-body); color: var(--ink);
+  }
+  .ask__count { font-size: var(--fs-sub); line-height: var(--lh-sub); color: var(--ink-2); }
+
+  /* barra de avance fina: relleno en negro, el azul queda solo para «Siguiente» */
+  .ask__bar { height: 3px; margin-top: var(--sp-1); background: var(--line); overflow: hidden; }
+  .ask__bar span { display: block; height: 100%; background: var(--ink); }
+
+  .ask__q { margin-top: var(--sp-7); }
+  .ask__help { margin: 0 0 var(--sp-6); font-size: var(--fs-body); line-height: var(--lh-body); color: var(--ink-2); }
+
+  /* selector de hora en pastilla: lista de horas (siempre 13:00, nunca «01:00 PM») */
+  .field--time { padding-block: var(--sp-2); }
+  .field--time .field__label { flex: 1; align-self: stretch; display: flex; align-items: center; cursor: pointer; }
+  .time-pill {
+    -webkit-appearance: none; appearance: none;
+    flex: none;
+    min-width: 112px; min-height: var(--tap);
+    padding: 0 var(--sp-4);
+    border: 0; border-radius: var(--r-field);
+    background: var(--bg-soft); color: var(--ink);
+    font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center; text-align-last: center;
+    cursor: pointer;
+  }
+  .time-pill:focus-visible { outline: none; } /* el anillo lo pone la fila (.field:focus-within) */
+  .time-pill:disabled { color: var(--ink-2); cursor: not-allowed; }
+  .group.is-off .field { opacity: .45; }
+
+  /* «No damos comidas»: interruptor, como en Ajustes del iPhone */
+  .opt {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+    min-height: var(--tap); padding: var(--sp-3) var(--sp-4);
+    cursor: pointer;
+  }
+  .switch {
+    -webkit-appearance: none; appearance: none; margin: 0; flex: none;
+    position: relative;
+    width: 52px; height: 32px;
+    border-radius: 16px;
+    background: var(--line-strong);
+    cursor: pointer;
+    transition: background-color .2s ease;
+  }
+  .switch::before {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgba(0,0,0,.2);
+    transition: transform .2s ease;
+  }
+  .switch:checked { background: var(--ink); }
+  .switch:checked::before { transform: translateX(20px); }
+  .switch:focus-visible { outline: none; }
+  .opt__title { display: block; font-size: var(--fs-body); line-height: var(--lh-body); }
+  .opt__sub { display: block; font-size: var(--fs-sub); line-height: var(--lh-sub); color: var(--ink-2); }
+  .opt + .opt { border-top: 0.5px solid var(--line); }
+  .opt:has(input:focus-visible) { box-shadow: inset 0 0 0 3px var(--brand); border-radius: var(--r-card); }
+
+  .ask__note { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
+  .ask__note .icon { margin-top: 1px; }
+  .ask__err { color: var(--bad); }
+
+  /* pie fijo abajo, donde llega el pulgar; la raya fina avisa de que hay más debajo */
+  .ask__foot {
+    position: sticky; bottom: 0;
+    margin: auto calc(-1 * var(--gutter)) 0;
+    padding: var(--sp-3) var(--gutter) calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+    border-top: 0.5px solid var(--line);
+    background: var(--surface);
+  }
+  .ask__spacer { height: var(--sp-6); }
+  .ask__saved { display: flex; align-items: center; justify-content: center; gap: var(--sp-1); margin-bottom: var(--sp-3); text-align: center; }
+  .ask__foot .small.after { margin-top: var(--sp-3); text-align: center; }
+
+  /* respuesta recordada al volver atrás */
+  .ask__kept { display: flex; align-items: center; gap: var(--sp-1); margin: calc(-1 * var(--sp-3)) 0 var(--sp-4); color: var(--ink-2); }
+
+  /* final: sin «Atrás» ni contador; solo un «Listo» discreto arriba */
+  .ask__done { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: var(--tap); font-size: var(--fs-sub); line-height: var(--lh-sub); color: var(--ink-2); }
+  .done .large-title { margin-top: var(--sp-5); }
+  .know { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--sp-3); min-height: var(--tap); padding: var(--sp-3) var(--sp-4); }
+  .know + .know::before { content: ""; position: absolute; top: 0; left: var(--sp-4); right: 0; border-top: 0.5px solid var(--line); }
+  .know__label { font-size: var(--fs-body); line-height: var(--lh-body); }
+  .know__value { font-size: var(--fs-sub); line-height: var(--lh-sub); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .know__edit {
+    min-height: var(--tap); padding: 0 var(--sp-2); margin-right: calc(-1 * var(--sp-2));
+    border-radius: var(--r-pill);
+    font-size: var(--fs-sub); line-height: var(--lh-sub); font-weight: 600; color: var(--brand);
+  }
+  .know__edit:hover { background: var(--brand-soft); }
+</style>
+</head>
+<body>
+
+<!-- Franja de maqueta: no forma parte de la pantalla -->
+<header class="mq" aria-label="Controles de la maqueta">
+  <a href="index.html">← Pantallas</a>
+  <div class="mq__switch" role="group" aria-label="Estado de la maqueta">
+    <span>Ver:</span>
+    <span class="mq__seg">
+      <button type="button" data-ver="anterior" aria-pressed="false">Atrás</button>
+      <button type="button" data-ver="pregunta" aria-pressed="true">Pregunta</button>
+      <button type="button" data-ver="final" aria-pressed="false">Final</button>
+    </span>
+  </div>
+</header>
+
+<!-- (0) Al pulsar «Atrás»: la pregunta 4, con lo que ya respondió -->
+<main class="screen ask" id="v-anterior" aria-labelledby="a-title" hidden>
+  <div class="ask__top">
+    <button type="button" class="ask__back" aria-label="Atrás, a la pregunta 3. Tus respuestas siguen guardadas.">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+      Atrás
+    </button>
+    <span class="ask__count num">4 de 12</span>
+  </div>
+  <div class="ask__bar" role="progressbar" aria-label="Avance del alta" aria-valuemin="0" aria-valuemax="12" aria-valuenow="4" aria-valuetext="Pregunta 4 de 12">
+    <span style="width: 33.33%"></span>
+  </div>
+
+  <form id="form-dias" novalidate>
+    <h1 class="large-title ask__q" id="a-title">¿Qué días abres?</h1>
+    <p class="ask__help" id="a-help">Marca los días en que aceptas reservas.</p>
+    <p class="small ask__kept">
+      <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4 4L18.5 7.5"/></svg>
+      <span>Guardado: lo que pusiste sigue aquí. Puedes cambiarlo.</span>
+    </p>
+
+    <div class="group" role="group" aria-labelledby="a-title" aria-describedby="a-help">
+      <label class="opt" for="d-lun"><span class="opt__title">Lunes</span><input class="switch" type="checkbox" role="switch" id="d-lun" name="dias" value="lunes"></label>
+      <label class="opt" for="d-mar"><span class="opt__title">Martes</span><input class="switch" type="checkbox" role="switch" id="d-mar" name="dias" value="martes" checked></label>
+      <label class="opt" for="d-mie"><span class="opt__title">Miércoles</span><input class="switch" type="checkbox" role="switch" id="d-mie" name="dias" value="miercoles" checked></label>
+      <label class="opt" for="d-jue"><span class="opt__title">Jueves</span><input class="switch" type="checkbox" role="switch" id="d-jue" name="dias" value="jueves" checked></label>
+      <label class="opt" for="d-vie"><span class="opt__title">Viernes</span><input class="switch" type="checkbox" role="switch" id="d-vie" name="dias" value="viernes" checked></label>
+      <label class="opt" for="d-sab"><span class="opt__title">Sábado</span><input class="switch" type="checkbox" role="switch" id="d-sab" name="dias" value="sabado" checked></label>
+      <label class="opt" for="d-dom"><span class="opt__title">Domingo</span><input class="switch" type="checkbox" role="switch" id="d-dom" name="dias" value="domingo" checked></label>
+    </div>
+    <p class="group__footer" id="dias-resumen" aria-live="polite">Abres de martes a domingo. Cierras los lunes.</p>
+
+    <div class="ask__spacer"></div>
+  </form>
+
+  <div class="ask__foot">
+    <p class="small ask__saved">
+      <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4 4L18.5 7.5"/></svg>
+      Se guarda solo. Si vuelves atrás, no pierdes nada.
+    </p>
+    <button type="submit" form="form-dias" class="btn btn--primary btn--block">Siguiente</button>
+  </div>
+</main>
+
+<!-- (a) Pregunta de turnos -->
+<main class="screen ask" id="v-pregunta" aria-labelledby="q-title">
+  <div class="ask__top">
+    <button type="button" class="ask__back" data-ir="anterior" aria-label="Atrás, a la pregunta 4: qué días abres. Tu respuesta, de martes a domingo, sigue guardada.">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+      Atrás
+    </button>
+    <span class="ask__count num">5 de 12</span>
+  </div>
+  <div class="ask__bar" role="progressbar" aria-label="Avance del alta" aria-valuemin="0" aria-valuemax="12" aria-valuenow="5" aria-valuetext="Pregunta 5 de 12">
+    <span style="width: 41.67%"></span>
+  </div>
+
+  <form id="form-turno" novalidate>
+    <h1 class="large-title ask__q" id="q-title">¿A qué horas se puede reservar para comer?</h1>
+    <p class="ask__help" id="q-help">La primera y la última hora a la que aceptas una mesa. Luego te preguntamos por la cena.</p>
+
+    <div class="group" id="horas" role="group" aria-labelledby="q-title" aria-describedby="q-help">
+      <div class="field field--time">
+        <label class="field__label" for="desde">Desde</label>
+        <select class="time-pill" id="desde" name="desde" data-hora="13:00"><option selected>13:00</option></select>
+      </div>
+      <div class="field field--time">
+        <label class="field__label" for="hasta">Hasta</label>
+        <select class="time-pill" id="hasta" name="hasta" data-hora="15:30"><option selected>15:30</option></select>
+      </div>
+    </div>
+    <p class="small ask__note" id="horas-nota">
+      <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+      <span>Puedes poner medias horas y cuartos.</span>
+    </p>
+    <p class="small ask__note ask__err" id="horas-error" role="alert" hidden>
+      <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
+      <span>«Hasta» tiene que ir después de «Desde».</span>
+    </p>
+
+    <div class="group" style="margin-top: var(--sp-6)">
+      <label class="opt" for="sin-comidas">
+        <span>
+          <span class="opt__title">No damos comidas</span>
+          <span class="opt__sub">Si solo abres para cenar.</span>
+        </span>
+        <input class="switch" type="checkbox" role="switch" id="sin-comidas" name="sin-comidas">
+      </label>
+    </div>
+
+    <div class="ask__spacer"></div>
+  </form>
+
+  <div class="ask__foot">
+    <p class="small ask__saved">
+      <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4 4L18.5 7.5"/></svg>
+      Se guarda solo. Si vuelves atrás, no pierdes nada.
+    </p>
+    <button type="submit" form="form-turno" class="btn btn--primary btn--block" id="siguiente">Siguiente</button>
+  </div>
+</main>
+
+<!-- (b) Final -->
+<main class="screen ask done" id="v-final" aria-labelledby="f-title" hidden>
+  <div class="ask__top">
+    <span class="ask__done">
+      <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4 4L18.5 7.5"/></svg>
+      Listo
+    </span>
+  </div>
+
+  <h1 class="large-title" id="f-title">Tu agente ya está listo</h1>
+  <p class="ask__help">Contesta como Casa Lola y conoce tu horario. Llámale desde aquí y pruébalo: reserva una mesa como si fueras un cliente.</p>
+
+  <h2 class="section-title" id="sabe">Lo que sabe</h2>
+  <ul class="group" aria-labelledby="sabe">
+    <li class="know">
+      <div><div class="know__label">Comidas</div><div class="know__value">De 13:00 a 15:30</div></div>
+      <button type="button" class="know__edit">Cambiar<span class="visually-hidden"> comidas</span></button>
+    </li>
+    <li class="know">
+      <div><div class="know__label">Cenas</div><div class="know__value">De 20:30 a 23:00</div></div>
+      <button type="button" class="know__edit">Cambiar<span class="visually-hidden"> cenas</span></button>
+    </li>
+    <li class="know">
+      <div><div class="know__label">Aforo</div><div class="know__value">40 personas por turno</div></div>
+      <button type="button" class="know__edit">Cambiar<span class="visually-hidden"> aforo</span></button>
+    </li>
+    <li class="know">
+      <div><div class="know__label">Cierra</div><div class="know__value">Los lunes</div></div>
+      <button type="button" class="know__edit">Cambiar<span class="visually-hidden"> día de cierre</span></button>
+    </li>
+  </ul>
+  <p class="group__footer">Todo esto se puede cambiar luego en Ajustes.</p>
+
+  <div class="ask__spacer"></div>
+
+  <div class="ask__foot">
+    <button type="button" class="btn btn--primary btn--block">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.75h2.6l1.5 4-2.1 1.5a11.5 11.5 0 0 0 6.15 6.15l1.5-2.1 4 1.5v2.6a2 2 0 0 1-2.15 2A16.25 16.25 0 0 1 4.6 5.9a2 2 0 0 1 2-2.15z"/></svg>
+      Llamar a mi agente
+    </button>
+    <p class="small after">Usa el micrófono del móvil. La llamada dura como mucho 10 minutos.</p>
+  </div>
+</main>
+
+<!-- Fuera de la pantalla -->
+<footer class="mq-refs">
+  Referencias:
+  <a href="https://mobbin.com/flows/ac0a721e-274d-4b18-97eb-403b4c59b394?tab=screens&amp;utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Airbnb</a> (una pregunta por pantalla, título grande a la izquierda, avance, «Siguiente» abajo) ·
+  <a href="https://mobbin.com/screens/7c27d1e5-e5dc-4310-a583-decd5ed6cba1?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Beside, horario</a> (tarjeta gris con «Desde» y «Hasta» en pastillas, frase de ayuda gris) ·
+  <a href="https://mobbin.com/screens/b44821d0-d700-476c-9021-aa42964b091a?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Beside, pruébalo</a> (final con un solo botón de llamada) ·
+  <a href="https://mobbin.com/flows/fc7b54bc-18d1-4755-94eb-e81914511561?tab=screens&amp;utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">N26</a> (resumen al estilo Ajustes con lo ya respondido).
+</footer>
+
+<script>
+{
+  /* Las pantallas llevan id «v-…» para que el #final / #anterior de la dirección
+     no coincida con ningún id: así el navegador no baja la página al cargar. */
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  const pantallas = {
+    anterior: document.getElementById('v-anterior'),
+    pregunta: document.getElementById('v-pregunta'),
+    final: document.getElementById('v-final'),
+  };
+  const botones = document.querySelectorAll('[data-ver]');
+  const ver = (nombre) => {
+    Object.entries(pantallas).forEach(([k, el]) => { el.hidden = k !== nombre; });
+    botones.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ver === nombre)));
+    history.replaceState(null, '', '#' + nombre);
+  };
+  const ir = (nombre) => { ver(nombre); window.scrollTo(0, 0); };
+  botones.forEach((b) => b.addEventListener('click', () => ver(b.dataset.ver)));
+  document.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => ir(b.dataset.ir)));
+  const inicial = location.hash.slice(1);
+  ver(inicial in pantallas ? inicial : 'pregunta');
+  window.scrollTo(0, 0);
+
+  /* horas de 11:00 a 18:00 de cuarto en cuarto, siempre en formato de 24 horas */
+  document.querySelectorAll('select.time-pill').forEach((sel) => {
+    const elegida = sel.dataset.hora;
+    sel.textContent = '';
+    for (let m = 11 * 60; m <= 18 * 60; m += 15) {
+      const v = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+      sel.add(new Option(v, v, v === elegida, v === elegida));
+    }
+  });
+
+  const desde = document.getElementById('desde');
+  const hasta = document.getElementById('hasta');
+  const sin = document.getElementById('sin-comidas');
+  const horas = document.getElementById('horas');
+  const nota = document.querySelector('#horas-nota span');
+  const error = document.getElementById('horas-error');
+  const siguiente = document.getElementById('siguiente');
+
+  const revisar = () => {
+    const off = sin.checked;
+    desde.disabled = hasta.disabled = off;
+    horas.classList.toggle('is-off', off);
+    nota.textContent = off ? 'Sin comidas. Pasamos directamente a la cena.' : 'Puedes poner medias horas y cuartos.';
+    const mal = !off && desde.value && hasta.value && hasta.value <= desde.value;
+    error.hidden = !mal;
+    siguiente.disabled = mal;
+  };
+  [desde, hasta, sin].forEach((el) => el.addEventListener('change', revisar));
+  document.getElementById('form-turno').addEventListener('submit', (e) => { e.preventDefault(); ir('final'); });
+  /* en la pregunta 4, «Siguiente» vuelve a la de turnos con las horas tal como estaban */
+  document.getElementById('form-dias').addEventListener('submit', (e) => { e.preventDefault(); ir('pregunta'); });
+  revisar();
+
+  /* resumen de la pregunta 4: se reescribe al tocar un día */
+  const dias = [...document.querySelectorAll('#form-dias input[name="dias"]')];
+  const resumen = document.getElementById('dias-resumen');
+  const nombreDe = (i) => document.querySelector('label[for="' + i.id + '"] .opt__title').textContent.toLowerCase();
+  const resumir = () => {
+    const abre = dias.filter((i) => i.checked).map(nombreDe);
+    const cierra = dias.filter((i) => !i.checked).map(nombreDe);
+    const lista = (a) => a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : a[0];
+    if (!abre.length) { resumen.textContent = 'Marca al menos un día.'; return; }
+    resumen.textContent = 'Abres: ' + lista(abre) + '.' + (cierra.length ? ' Cierras: ' + lista(cierra) + '.' : '');
+  };
+  dias.forEach((i) => i.addEventListener('change', resumir));
+  resumir();
+}
+</script>
+</body>
+</html>

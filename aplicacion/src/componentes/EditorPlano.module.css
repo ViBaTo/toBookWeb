@@ -1,0 +1,23 @@
+.editor { padding-bottom: var(--sp-6); }
+.zona { margin-top: var(--sp-5); }
+.cabeza { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-2); }
+.nombreZona { flex: 1; }
+.nombreZona :global(.field__input) { font-weight: 700; font-size: var(--fs-section); }
+.quitar { color: var(--bad); }
+
+.mesa { display: grid; grid-template-columns: minmax(48px, 1fr) auto auto auto; align-items: center; gap: var(--sp-2); min-height: 52px; padding: var(--sp-1) var(--sp-3); }
+.mesa + .mesa { border-top: 0.5px solid var(--line); }
+.nombreMesa :global(.field__input) { font-weight: 600; width: 100%; min-width: 0; }
+.forma :global(.field__input) { width: auto; }
+
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--r-pill); }
+.stepper button { width: var(--tap); height: 36px; font-size: 20px; color: var(--ink); }
+.stepper button[disabled] { opacity: 0.35; }
+.stepper output { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; font-size: var(--fs-sub); }
+
+.borrar { display: inline-flex; align-items: center; justify-content: center; width: var(--tap); height: var(--tap); color: var(--ink-2); }
+.anadir { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--tap); padding: 0 var(--sp-4); color: var(--brand); font-weight: 600; border-top: 0.5px solid var(--line); }
+.otraZona { display: inline-flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-4); }
+
+.aviso { margin: var(--sp-5) 0 var(--sp-3); color: var(--ink-2); }
+.error { margin-bottom: var(--sp-3); color: var(--bad); font-weight: 600; }

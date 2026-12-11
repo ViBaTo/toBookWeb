@@ -23,3 +23,18 @@ dist-ssr
 *.sln
 *.sw?
 .vercel
+
+# Secretos (claves de Supabase, Retell, avisos): nunca al repo
+.env
+.env.*
+!.env.example
+servidor/.env*
+!servidor/.env.example
+
+# Aplicación del panel (aplicacion/, Next.js)
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/

@@ -1,0 +1,54 @@
+import { Suspense } from 'react'
+import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { sesionActual } from '@/lib/sesion'
+import { leerMesas } from '@/lib/lecturas/mesas'
+import { ahora } from '@/lib/dominio/reloj'
+import { hoyEnMadrid } from '@/lib/dominio/fechas'
+import { borradorDelPlano } from '@/lib/dominio/mesas'
+import { Cargando } from '@/componentes/Cargando'
+import { Icono } from '@/componentes/Icono'
+import { Vacio } from '@/componentes/Vacio'
+import { EditorPlano } from '@/componentes/EditorPlano'
+import estilos from '../mesas.module.css'
+
+export const metadata = { title: 'Plano · toBook' }
+
+export default function Plano() {
+  return (
+    <Suspense fallback={<Cargando />}>
+      <ContenidoPlano />
+    </Suspense>
+  )
+}
+
+async function ContenidoPlano() {
+  const sesion = await sesionActual()
+  if (!sesion) redirect('/entrar')
+  const datos = await leerMesas(sesion.activo.id, hoyEnMadrid(ahora()))
+  if (!datos) redirect('/entrar')
+  const cabecera = (
+    <p className={`topbar__day ${estilos.dia}`}>
+      <Link href="/mesas" className={estilos.volver}>
+        <Icono nombre="chev-left" pequeno />
+        Mesas
+      </Link>
+    </p>
+  )
+  if (sesion.papel !== 'dueno') {
+    return (
+      <>
+        {cabecera}
+        <Vacio icono="lock" titulo="Solo el dueño cambia el plano" texto="Pídeselo al dueño del local." />
+      </>
+    )
+  }
+  return (
+    <>
+      {cabecera}
+      <h1 className="large-title">{datos.mesas.length > 0 ? 'Cambiar plano' : 'Dibujar el plano'}</h1>
+      <p className="sub">Escribe cada mesa y cuántas personas caben. Las mesas salen en el plano en el mismo orden que aquí.</p>
+      <EditorPlano inicial={borradorDelPlano(datos.zonas, datos.mesas)} />
+    </>
+  )
+}

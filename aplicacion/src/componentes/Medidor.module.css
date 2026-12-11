@@ -1,0 +1,10 @@
+.occ { display: grid; }
+.turno { padding: var(--sp-3) var(--sp-4); }
+.turno + .turno { border-left: 0.5px solid var(--line); }
+.cabeza { display: flex; align-items: baseline; gap: var(--sp-2); white-space: nowrap; }
+.valor { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; font-variant-numeric: tabular-nums; }
+.barra { height: 3px; margin: var(--sp-2) 0 var(--sp-1); background: var(--line); overflow: hidden; }
+.barra span { display: block; height: 100%; background: var(--ink); }
+.lleno .barra span { background: var(--wait); }
+.estado { display: flex; align-items: center; gap: var(--sp-1); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lleno .estado { color: var(--wait); font-weight: 600; }
