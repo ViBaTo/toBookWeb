@@ -258,9 +258,9 @@ img { max-width: 100%; }
   .price__grid { grid-template-columns: 1fr 1fr; gap: 64px; }
   .faq__grid { grid-template-columns: 4fr 7fr; gap: 64px; }
   .close { padding-block: 112px; }
-  .close__grid { grid-template-columns: minmax(0, 1fr) 440px; gap: 64px; align-items: center; }
 }
 @media (min-width: 900px) {
+  .close__grid { grid-template-columns: minmax(0, 1fr) 440px; gap: 64px; align-items: center; }
   .nav__links a:not(.btn) { display: inline-flex; }
 }
 @media (min-width: 1000px) {

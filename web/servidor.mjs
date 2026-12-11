@@ -141,7 +141,13 @@ export function crearManejador(deps = {}) {
       console.error('[contacto] sin configurar: falta RESEND_API_KEY o CONTACTO_EMAIL_A')
       return json(res, 503, { ok: false, error: 'no_disponible' })
     }
-    envios.push({ t, ip })
+    // Solo cuentan los que salen bien: si el correo falla, la persona puede volver a intentarlo.
+    const envio = { t, ip }
+    envios.push(envio)
+    const descontar = () => {
+      const i = envios.indexOf(envio)
+      if (i !== -1) envios.splice(i, 1)
+    }
     const control = new AbortController()
     const reloj = setTimeout(() => control.abort(), 8000)
     try {
@@ -157,12 +163,14 @@ export function crearManejador(deps = {}) {
         signal: control.signal,
       })
       if (!r.ok) {
+        descontar()
         console.error('[contacto] el correo no ha salido', { status: r.status })
         return json(res, 502, { ok: false, error: 'no_disponible' })
       }
       console.log('[contacto] recibido y avisado')
       return json(res, 200, { ok: true })
     } catch (e) {
+      descontar()
       console.error('[contacto] el correo no ha salido', { error: e?.name === 'AbortError' ? 'timeout' : e?.name || 'error' })
       return json(res, 502, { ok: false, error: 'no_disponible' })
     } finally {

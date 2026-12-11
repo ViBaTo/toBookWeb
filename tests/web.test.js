@@ -111,6 +111,16 @@ describe('servidor de la web', () => {
     expect((await enviar(url, BUENO)).status).toBe(502)
   })
 
+  it('los envíos que fallan no gastan el cupo: se puede volver a intentar', async () => {
+    reloj += 60 * 60 * 1000 + 1
+    const ip = { 'X-Forwarded-For': '10.0.0.9' }
+    for (let i = 0; i < MAX_POR_IP + 2; i++) {
+      fetchFalso.mockResolvedValueOnce({ ok: false, status: 500 })
+      expect((await enviar(url, BUENO, ip)).status).toBe(502)
+    }
+    expect((await enviar(url, BUENO, ip)).status).toBe(200)
+  })
+
   it('sin clave o sin destino contesta 503 y no intenta mandar', async () => {
     const f = vi.fn()
     const otro = await arrancar({ env: { RESEND_API_KEY: 're_prueba', CONTACTO_EMAIL_A: 'no-es-correo' }, fetch: f })
