@@ -456,6 +456,18 @@ body {
   .sheet { left: 50%; right: auto; width: var(--app-max); transform: translateX(-50%); }
 }
 .sheet-backdrop { position: fixed; inset: 0; z-index: 29; background: rgba(0,0,0,.25); }
+/* Ordenador e iPad en horizontal: la hoja entra por la derecha a toda la altura, como un panel */
+@media (min-width: 1024px) {
+  .sheet {
+    top: 0; bottom: 0; left: auto; right: 0;
+    width: 440px; max-height: none; height: 100vh; height: 100dvh;
+    padding-top: calc(var(--sp-5) + env(safe-area-inset-top, 0px));
+    border-radius: 0; transform: none;
+    animation: entrar-derecha .2s ease;
+  }
+  .sheet::before { display: none; }
+}
+@keyframes entrar-derecha { from { transform: translateX(24px); opacity: 0; } }
 
 /* ---------- Web (contenedor ancho) ---------- */
 /* .web pone solo el margen lateral. Una sección con class="web …" pone su relleno

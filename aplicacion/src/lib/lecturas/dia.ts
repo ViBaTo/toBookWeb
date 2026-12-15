@@ -23,6 +23,19 @@ export async function leerDia(localId: string, fecha: string): Promise<DatosDia 
   return { local: aLocal(loc.data), reservas: [...delDia, ...otras], bloqueos: bloq.data ?? [], pendientes: (pend.data ?? []) as Pendiente[] }
 }
 
+/** Varios días seguidos de un local (para la vista de semana): local, reservas y bloqueos de [desde, hasta]. */
+export async function leerDias(localId: string, desde: string, hasta: string): Promise<Omit<DatosDia, 'pendientes'> | null> {
+  const s = await crearClienteServidor()
+  const [loc, reservas, bloq] = await Promise.all([
+    s.from('tobook_locales').select(COLUMNAS_LOCAL).eq('id', localId).maybeSingle(),
+    leerTodo((a, b) => s.from('tobook_reservas').select(COLUMNAS_RESERVA).eq('local_id', localId).gte('fecha', desde).lte('fecha', hasta).order('fecha').order('hora').range(a, b)),
+    s.from('tobook_bloqueos').select('fecha, desde, hasta').eq('local_id', localId).gte('fecha', desde).lte('fecha', hasta),
+  ])
+  if (loc.error || bloq.error) throw new Error('No se han podido leer los días')
+  if (!loc.data) return null
+  return { local: aLocal(loc.data), reservas: reservas as Reserva[], bloqueos: bloq.data ?? [] }
+}
+
 /** Las últimas reservas que han entrado (de cualquier día), la más nueva primero: «Acaba de entrar». */
 export async function leerRecientes(localId: string, desde: string, cuantas = 6): Promise<Reserva[]> {
   const s = await crearClienteServidor()
