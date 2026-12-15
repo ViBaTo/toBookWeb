@@ -43,6 +43,11 @@ async function ContenidoPlano() {
       </>
     )
   }
+  const borrador = borradorDelPlano(datos.zonas, datos.mesas)
+  // Sin plano se enseña uno de ejemplo, y un plano viejo puede abrirse con mesas recolocadas: eso aún no está guardado.
+  const pendiente =
+    datos.zonas.length === 0 ||
+    borrador.some((z) => z.mesas.some((m) => datos.mesas.some((o) => o.id === m.id && (o.x !== m.x || o.y !== m.y))))
   return (
     <div className={estilos.ancho}>
       {cabecera}
@@ -50,7 +55,7 @@ async function ContenidoPlano() {
       <p className="sub">
         Dibuja {datos.local.nombre} como es: pon las mesas, arrástralas a su sitio y dile a cada una cuántas sillas tiene. Una zona por sala o terraza.
       </p>
-      <EditorPlano inicial={borradorDelPlano(datos.zonas, datos.mesas)} />
+      <EditorPlano inicial={borrador} pendiente={pendiente} />
     </div>
   )
 }

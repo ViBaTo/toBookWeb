@@ -40,14 +40,14 @@ const ZONAS_TIPICAS = ['Sala', 'Terraza', 'Salón', 'Reservado', 'Barra', 'Comed
 const plazasTexto = (n: number) => (n === 1 ? '1 plaza' : `${n} plazas`)
 
 type Arrastre = { clave: string; dx: number; dy: number; x: number; y: number; valido: boolean }
-type Inicio = { clave: string; px: number; py: number; x: number; y: number; celda: number; moviendo: boolean }
+type Inicio = { dedo: number; clave: string; px: number; py: number; x: number; y: number; celda: number; moviendo: boolean }
 type Abierta = { tipo: 'mesa'; clave: string } | { tipo: 'zona'; nueva: boolean } | null
 
 /**
  * El dueño dibuja su local con el dedo: zonas (sala, terraza…), mesas que se arrastran por el
  * plano y sillas que se ven alrededor. Al guardar, toBook vuelve a dar mesa a las reservas que vienen.
  */
-export function EditorPlano({ inicial }: { inicial: ZonaBorrador[] }) {
+export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorrador[]; pendiente?: boolean }) {
   const router = useRouter()
   const [zonas, setZonas] = useState<ZonaBorrador[]>(inicial)
   const [activa, setActiva] = useState<string>(inicial[0]?.clave ?? '')
@@ -60,7 +60,8 @@ export function EditorPlano({ inicial }: { inicial: ZonaBorrador[] }) {
     ponerArrastre(a)
   }
   const [recien, setRecien] = useState<string | null>(null)
-  const [cambiado, setCambiado] = useState(false)
+  // «pendiente»: lo que se ve aún no está guardado (plano de ejemplo o mesas recolocadas al abrir).
+  const [cambiado, setCambiado] = useState(pendiente)
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [guardando, empezar] = useTransition()
@@ -72,7 +73,11 @@ export function EditorPlano({ inicial }: { inicial: ZonaBorrador[] }) {
   const zona = zonas.find((z) => z.clave === activa) ?? zonas[0]
   const mesas = zona?.mesas ?? []
   const fantasma = arrastre ? mesas.map((m) => (m.clave === arrastre.clave ? { ...m, x: arrastre.x, y: arrastre.y } : m)) : mesas
-  const { columnas, filas } = tamanoVisible(fantasma)
+  // Mientras se arrastra, el plano puede crecer pero no encoger: si encogiera, la mesa saltaría bajo el dedo.
+  const quieto = tamanoVisible(mesas)
+  const movido = tamanoVisible(fantasma)
+  const columnas = Math.max(quieto.columnas, movido.columnas)
+  const filas = Math.max(quieto.filas, movido.filas)
   const totalMesas = zonas.reduce((s, z) => s + z.mesas.length, 0)
   const totalPlazas = zonas.reduce((s, z) => s + z.mesas.reduce((t, m) => t + m.plazas, 0), 0)
 
@@ -98,16 +103,17 @@ export function EditorPlano({ inicial }: { inicial: ZonaBorrador[] }) {
   const cambiarMesas = (fn: (ms: MesaBorrador[]) => MesaBorrador[]) => cambiar((zs) => zs.map((z) => (z.clave === zona.clave ? { ...z, mesas: fn(z.mesas) } : z)))
 
   /** Cambia una mesa; si al crecer pisa a otra, se aparta al hueco más cercano. */
-  const cambiarMesa = (clave: string, cambio: Partial<MesaBorrador>) =>
-    cambiarMesas((ms) =>
-      ms.map((m) => {
-        if (m.clave !== clave) return m
-        const nueva = { ...m, ...cambio }
-        if (dentro(nueva, nueva.x, nueva.y) && !choca(ms, nueva, nueva.x, nueva.y)) return nueva
-        const sitio = huecoCerca(ms, nueva, nueva.x, nueva.y)
-        return sitio ? { ...nueva, ...sitio } : m
-      }),
-    )
+  const cambiarMesa = (clave: string, cambio: Partial<MesaBorrador>) => {
+    const m = mesas.find((x) => x.clave === clave)
+    if (!m) return
+    let nueva = { ...m, ...cambio }
+    if (!dentro(nueva, nueva.x, nueva.y) || choca(mesas, nueva, nueva.x, nueva.y)) {
+      const sitio = huecoCerca(mesas, nueva, nueva.x, nueva.y)
+      if (!sitio) return setAviso('Así no cabe: no queda hueco en el plano.')
+      nueva = { ...nueva, ...sitio }
+    }
+    cambiarMesas((ms) => ms.map((x) => (x.clave === clave ? nueva : x)))
+  }
 
   /** Lado de una casilla en píxeles (lo fija el CSS: 52 en el móvil, 64 en el iPad). */
   const celda = () => {
@@ -131,14 +137,15 @@ export function EditorPlano({ inicial }: { inicial: ZonaBorrador[] }) {
 
   // ─── Arrastrar con el dedo (o el ratón) ─────────────────────────────────────────────
   const alPulsar = (e: PointerEvent<HTMLButtonElement>, m: MesaBorrador) => {
-    if (e.button !== 0) return
+    // Un solo dedo a la vez: un segundo toque no roba el arrastre que ya hay.
+    if (e.button !== 0 || !e.isPrimary || inicio.current) return
     trasArrastre.current = false
     e.currentTarget.setPointerCapture(e.pointerId)
-    inicio.current = { clave: m.clave, px: e.clientX, py: e.clientY, x: m.x, y: m.y, celda: celda(), moviendo: false }
+    inicio.current = { dedo: e.pointerId, clave: m.clave, px: e.clientX, py: e.clientY, x: m.x, y: m.y, celda: celda(), moviendo: false }
   }
   const alMover = (e: PointerEvent<HTMLButtonElement>, m: MesaBorrador) => {
     const i = inicio.current
-    if (!i || i.clave !== m.clave) return
+    if (!i || i.clave !== m.clave || i.dedo !== e.pointerId) return
     const dx = e.clientX - i.px
     const dy = e.clientY - i.py
     if (!i.moviendo && Math.hypot(dx, dy) < 6) return
@@ -149,8 +156,9 @@ export function EditorPlano({ inicial }: { inicial: ZonaBorrador[] }) {
     setArrastre({ clave: m.clave, dx, dy, x, y, valido: !choca(mesas, m, x, y) })
     setElegida(m.clave)
   }
-  const alSoltar = () => {
+  const alSoltar = (e: PointerEvent<HTMLButtonElement>) => {
     const i = inicio.current
+    if (i && i.dedo !== e.pointerId) return
     inicio.current = null
     if (!i?.moviendo) return
     trasArrastre.current = true
@@ -159,7 +167,8 @@ export function EditorPlano({ inicial }: { inicial: ZonaBorrador[] }) {
     if (a?.valido && (a.x !== i.x || a.y !== i.y)) cambiarMesa(a.clave, { x: a.x, y: a.y })
     else if (a && !a.valido) setAviso('Ahí ya hay otra mesa.')
   }
-  const alCancelar = () => {
+  const alCancelar = (e: PointerEvent<HTMLButtonElement>) => {
+    if (inicio.current && inicio.current.dedo !== e.pointerId) return
     inicio.current = null
     setArrastre(null)
   }
@@ -341,7 +350,10 @@ export function EditorPlano({ inicial }: { inicial: ZonaBorrador[] }) {
           alDuplicar={() => {
             const copia = { ...mesaAbierta, id: undefined, clave: claveNueva(), nombre: siguienteNombre(zonas) }
             const sitio = huecoCerca(mesas, copia, mesaAbierta.x + anchoDe(mesaAbierta), mesaAbierta.y)
-            if (!sitio) return setAviso('Ya no cabe otra mesa.')
+            if (!sitio) {
+              setAbierta(null)
+              return setAviso('Ya no cabe otra mesa.')
+            }
             cambiarMesas((ms) => [...ms, { ...copia, ...sitio }])
             setRecien(copia.clave)
             setElegida(copia.clave)
@@ -493,14 +505,14 @@ function HojaZona({
       if (n) alCrear(n)
       else alCerrar()
     } else {
-      alRenombrar(nombre)
+      if (nombre !== zona?.nombre) alRenombrar(nombre)
       alCerrar()
     }
   }
   return (
     <Hoja
       titulo={nueva ? 'Zona nueva' : 'Zona'}
-      alCerrar={listo}
+      alCerrar={nueva ? alCerrar : listo}
       cerrarTexto={nueva ? 'Cancelar' : 'Listo'}
       pie={
         nueva ? (
