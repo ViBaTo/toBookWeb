@@ -45,8 +45,8 @@ const plazasTexto = (n: number) => (n === 1 ? '1 plaza' : `${n} plazas`)
 /** Tamaños a los que se puede ver el plano: de lejos para verlo entero, de cerca para afinar. */
 const ZOOMS = [0.6, 0.8, 1, 1.25]
 const PASOS_ATRAS = 50
-/** Lo más lejos que llega «ver el plano entero»: las 24 casillas caben en un móvil. */
-const ZOOM_ENTERO_MIN = 0.28
+/** Lo más lejos que llega «ver el plano entero»: las 24 casillas caben hasta en un móvil de 320 px. */
+const ZOOM_ENTERO_MIN = 0.2
 
 type Arrastre = { clave: string; dx: number; dy: number; x: number; y: number; valido: boolean }
 type Inicio = { dedo: number; clave: string; px: number; py: number; x: number; y: number; celda: number; moviendo: boolean }
@@ -78,6 +78,8 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
   const [pasado, setPasado] = useState<ZonaBorrador[][]>([])
   const [futuro, setFuturo] = useState<ZonaBorrador[][]>([])
   const fusion = useRef<string | null>(null)
+  // El plano tal como se abrió (la página puede volver a mandar otro «inicial» igual pero distinto objeto).
+  const abierto = useRef(inicial)
   const [zoom, setZoom] = useState(1)
   // Lado de una casilla sin zoom: lo fija el CSS (52 en el móvil, 64 desde el iPad) y aquí se lee.
   const [base, setBase] = useState(52)
@@ -149,7 +151,7 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
     fusion.current = null
     setZonas(otro)
     // Deshecho todo hasta el plano tal como se abrió, ya no queda nada que guardar.
-    setCambiado(pendiente || otro !== inicial)
+    setCambiado(pendiente || otro !== abierto.current)
     setError(null)
     setAbierta(null)
     setArrastre(null)
