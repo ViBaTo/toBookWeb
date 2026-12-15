@@ -71,6 +71,8 @@ test('el tablero: cifras del día y «Acaba de entrar»', async ({ page }) => {
 test('en el iPad en horizontal, lo de hoy y lo que entra van lado a lado', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 })
   await page.goto('/hoy')
+  await expect(page.locator('li.row-res').first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Acaba de entrar' })).toBeVisible()
   const lista = await page.locator('li.row-res').first().boundingBox()
   const recien = await page.getByRole('heading', { name: 'Acaba de entrar' }).boundingBox()
   expect(recien!.x).toBeGreaterThan(lista!.x + lista!.width - 1)

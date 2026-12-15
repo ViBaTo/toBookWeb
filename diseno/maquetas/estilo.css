@@ -63,6 +63,10 @@
   --tap: 44px;
   --btn-h: 44px;
   --app-max: 460px;
+  --lateral: 88px;        /* menú lateral en el iPad */
+  --lectura: 720px;       /* columna de lectura en pantalla grande */
+  --ancho-max: 1280px;    /* tableros y mapas */
+  --gutter-ancho: 24px;
   --web-max: 1120px;
 }
 
@@ -452,10 +456,29 @@ body {
   .sheet { left: 50%; right: auto; width: var(--app-max); transform: translateX(-50%); }
 }
 .sheet-backdrop { position: fixed; inset: 0; z-index: 29; background: rgba(0,0,0,.25); }
+/* Ordenador e iPad en horizontal: la hoja entra por la derecha a toda la altura, como un panel */
+@media (min-width: 1024px) {
+  .sheet {
+    top: 0; bottom: 0; left: auto; right: 0;
+    width: 440px; max-height: none; height: 100vh; height: 100dvh;
+    padding-top: calc(var(--sp-5) + env(safe-area-inset-top, 0px));
+    border-radius: 0; transform: none;
+    animation: entrar-derecha .2s ease;
+  }
+  .sheet::before { display: none; }
+}
+@keyframes entrar-derecha { from { transform: translateX(24px); opacity: 0; } }
 
 /* ---------- Web (contenedor ancho) ---------- */
 /* .web pone solo el margen lateral. Una sección con class="web …" pone su relleno
    con padding-block (nunca el atajo padding: … 0, que borra el margen lateral) */
+@media (min-width: 1200px) {
+  :root { --lateral: 232px; --gutter-ancho: 40px; }
+}
+
+/* Marca una pantalla del panel que necesita todo el ancho (tableros, mapas, lista con ficha al lado). */
+.ancho { width: 100%; }
+
 .web { max-width: var(--web-max); margin: 0 auto; padding-inline: var(--gutter-web); }
 .web-title {
   font-size: var(--fs-web-title);

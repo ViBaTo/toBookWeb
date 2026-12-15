@@ -28,7 +28,7 @@ test('en el ordenador: la semana al lado y, en la ficha, el resto del día', asy
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/reservas')
   await expect(page.getByRole('heading', { name: 'La semana' })).toBeVisible()
-  await expect(page.locator('a[aria-current="date"]')).toHaveCount(1)
+  await expect(page.getByRole('region', { name: 'La semana' }).locator('a[aria-current="date"]')).toHaveCount(1)
   await page.locator('li.row-res').getByRole('link', { name: /Lucía Martín/ }).first().click()
   await expect(page.getByRole('heading', { name: 'Lucía Martín', level: 1 })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Ese día' })).toBeVisible()
