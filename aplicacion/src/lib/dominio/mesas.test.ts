@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   anchoDe,
   borradorDelPlano,
+  choca,
+  dentro,
+  huecoCerca,
+  separar,
+  sillasDe,
+  tamanoVisible,
   colocar,
   mapaDelTurno,
   mesasParaPasar,
@@ -94,20 +100,48 @@ describe('editar el plano', () => {
       [3, 1],
     ])
   })
-  it('el plano para el servidor lleva los ids que existen y los nombres sin espacios', () => {
-    const p = planoParaGuardar([{ id: 'zs', clave: 'zs', nombre: ' Sala ', mesas: [{ ...m(' 1 '), id: 'm1' }, m('2')] }])
+  it('el plano para el servidor lleva los ids que existen, los nombres sin espacios y cada mesa donde se dejó', () => {
+    const p = planoParaGuardar([{ id: 'zs', clave: 'zs', nombre: ' Sala ', mesas: [{ ...m('2'), x: 5, y: 3 }, { ...m(' 1 '), id: 'm1', x: 2, y: 1 }] }])
     expect(p).toEqual({
       zonas: [
         {
           id: 'zs',
           nombre: 'Sala',
           mesas: [
-            { id: 'm1', nombre: '1', plazas: 4, x: 0, y: 0, forma: 'cuadrada' },
-            { nombre: '2', plazas: 4, x: 1, y: 0, forma: 'cuadrada' },
+            { id: 'm1', nombre: '1', plazas: 4, x: 2, y: 1, forma: 'cuadrada' },
+            { nombre: '2', plazas: 4, x: 5, y: 3, forma: 'cuadrada' },
           ],
         },
       ],
     })
+  })
+  it('choques y huecos: una mesa no pisa a otra y se aparta al sitio libre más cercano', () => {
+    const larga = { ...m('L', 10, 'larga'), x: 2, y: 0 }
+    const otra = { ...m('A'), x: 0, y: 0 }
+    expect(choca([larga], otra, 4, 0)).toBe(true)
+    expect(choca([larga], otra, 5, 0)).toBe(false)
+    expect(choca([larga], otra, 3, 1)).toBe(false)
+    expect(choca([larga], larga, 2, 0)).toBe(false)
+    expect(dentro(larga, 22, 0)).toBe(false)
+    expect(dentro(larga, 21, 23)).toBe(true)
+    expect(huecoCerca([larga], otra, 3, 0)).toEqual({ x: 3, y: 1 })
+    const sep = separar([m('1'), m('2'), m('3')])
+    expect(new Set(sep.map((x) => `${x.x},${x.y}`)).size).toBe(3)
+    expect(sep[0]).toMatchObject({ x: 9, y: 9 })
+  })
+  it('sillas: tantas como plazas (hasta 16) y dentro de la caja de la mesa', () => {
+    for (const forma of ['cuadrada', 'redonda', 'larga'] as const) {
+      for (const plazas of [1, 2, 4, 5, 8, 12, 30]) {
+        const s = sillasDe({ forma, plazas })
+        expect(s).toHaveLength(Math.min(plazas, 16))
+        expect(s.every((c) => c.x >= 0 && c.x <= 1 && c.y >= 0 && c.y <= 1)).toBe(true)
+      }
+    }
+  })
+  it('lo que se ve del plano crece con las mesas, sin pasar de 24', () => {
+    expect(tamanoVisible([])).toEqual({ columnas: 8, filas: 6 })
+    expect(tamanoVisible([{ ...m('1'), x: 10, y: 7 }])).toEqual({ columnas: 13, filas: 10 })
+    expect(tamanoVisible([{ ...m('1'), x: 23, y: 23 }])).toEqual({ columnas: 24, filas: 24 })
   })
   it('avisa de nombres vacíos, repetidos o largos y de plazas fuera de rango', () => {
     const z = (nombre: string, ms: MesaBorrador[]): ZonaBorrador => ({ clave: nombre + ms.length, nombre, mesas: ms })

@@ -9,7 +9,7 @@ export type Mesa = { id: string; zona_id: string; nombre: string; plazas: number
 export type ReservaConMesa = Reserva & { mesa_id: string | null; mesa_a_mano: boolean }
 
 export type MesaEnMapa = Mesa & { reservas: ReservaConMesa[] }
-export type ZonaEnMapa = Zona & { mesas: MesaEnMapa[]; ocupadas: number; columnas: number; filas: number }
+export type ZonaEnMapa = Zona & { mesas: MesaEnMapa[]; ocupadas: number; columnas: number; filas: number; desdeX: number; desdeY: number }
 export type Mapa = { zonas: ZonaEnMapa[]; sinMesa: ReservaConMesa[]; ocupadas: number; total: number }
 
 const porOrden = <T extends { orden: number; nombre: string }>(a: T, b: T) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, 'es', { numeric: true })
@@ -31,12 +31,17 @@ export function mapaDelTurno(turno: Pick<Turno, 'desde' | 'hasta'>, zonas: Zona[
       .filter((m) => m.zona_id === z.id)
       .sort(porOrden)
       .map((m) => ({ ...m, reservas: porMesa.get(m.id) ?? [] }))
+    const desdeX = deZona.length ? Math.min(...deZona.map((m) => m.x)) : 0
+    const desdeY = deZona.length ? Math.min(...deZona.map((m) => m.y)) : 0
     return {
       ...z,
       mesas: deZona,
       ocupadas: deZona.filter((m) => m.reservas.length > 0).length,
-      columnas: Math.max(COLUMNAS_PLANO, ...deZona.map((m) => m.x + anchoDe(m))),
-      filas: Math.max(1, ...deZona.map((m) => m.y + 1)),
+      // El plano se pinta sin el margen vacío de arriba y de la izquierda: lo dibujado, pegado al borde.
+      desdeX,
+      desdeY,
+      columnas: Math.max(COLUMNAS_PLANO, ...deZona.map((m) => m.x - desdeX + anchoDe(m))),
+      filas: Math.max(1, ...deZona.map((m) => m.y - desdeY + 1)),
     }
   })
   const todas = zonasEnMapa.flatMap((z) => z.mesas)
@@ -72,7 +77,7 @@ export type MesaBorrador = { id?: string; clave: string; nombre: string; plazas:
 export type ZonaBorrador = { id?: string; clave: string; nombre: string; mesas: MesaBorrador[] }
 export const COLUMNAS_PLANO = 5
 
-/** Coloca las mesas de una zona en filas, en el orden de la lista (el plano real es de 24 × 24). */
+/** Coloca las mesas de una zona en filas, en el orden de la lista (para el plano de ejemplo). */
 export function colocar(mesas: MesaBorrador[]): MesaBorrador[] {
   let x = 0
   let y = 0
@@ -88,15 +93,94 @@ export function colocar(mesas: MesaBorrador[]): MesaBorrador[] {
   })
 }
 
-/** El plano tal como lo espera POST /panel/plano. */
+/** El plano tal como lo espera POST /panel/plano: cada mesa donde la dejó el dueño, en orden de lectura. */
 export function planoParaGuardar(zonas: ZonaBorrador[]) {
   return {
     zonas: zonas.map((z) => ({
       ...(z.id ? { id: z.id } : {}),
       nombre: z.nombre.trim(),
-      mesas: colocar(z.mesas).map((m) => ({ ...(m.id ? { id: m.id } : {}), nombre: m.nombre.trim(), plazas: m.plazas, x: m.x, y: m.y, forma: m.forma })),
+      mesas: [...z.mesas]
+        .sort((a, b) => a.y - b.y || a.x - b.x)
+        .map((m) => ({ ...(m.id ? { id: m.id } : {}), nombre: m.nombre.trim(), plazas: m.plazas, x: m.x, y: m.y, forma: m.forma })),
     })),
   }
+}
+
+// ─── El plano dibujado con el dedo: casillas, choques y huecos ─────────────────────────
+
+/** El plano guardado es de 24 × 24 casillas; cada mesa ocupa una fila y una, dos o tres columnas. */
+export const LADO_PLANO = 24
+
+/** ¿Cabe la mesa en (x, y) dentro del plano? */
+export const dentro = (m: Pick<MesaBorrador, 'forma' | 'plazas'>, x: number, y: number) =>
+  x >= 0 && y >= 0 && y < LADO_PLANO && x + anchoDe(m) <= LADO_PLANO
+
+/** ¿Pisa la mesa, puesta en (x, y), a otra de la zona? (se ignora a sí misma por su clave) */
+export function choca(mesas: MesaBorrador[], m: Pick<MesaBorrador, 'clave' | 'forma' | 'plazas'>, x: number, y: number): boolean {
+  const ancho = anchoDe(m)
+  return mesas.some((o) => o.clave !== m.clave && o.y === y && x < o.x + anchoDe(o) && o.x < x + ancho)
+}
+
+/** El sitio libre más cercano a (x, y) donde cabe la mesa; null si el plano está lleno. */
+export function huecoCerca(mesas: MesaBorrador[], m: Pick<MesaBorrador, 'clave' | 'forma' | 'plazas'>, x: number, y: number): { x: number; y: number } | null {
+  let mejor: { x: number; y: number; d: number } | null = null
+  for (let yy = 0; yy < LADO_PLANO; yy++) {
+    for (let xx = 0; xx < LADO_PLANO; xx++) {
+      if (!dentro(m, xx, yy) || choca(mesas, m, xx, yy)) continue
+      // Se prefiere quedarse en la misma fila: las filas pesan un poco más que las columnas.
+      const d = Math.abs(xx - x) + Math.abs(yy - y) * 1.1
+      if (!mejor || d < mejor.d) mejor = { x: xx, y: yy, d }
+    }
+  }
+  return mejor ? { x: mejor.x, y: mejor.y } : null
+}
+
+/** Quita los choques (planos viejos o mesas que han crecido): cada mesa que pisa a otra pasa al hueco más cercano. */
+export function separar(mesas: MesaBorrador[]): MesaBorrador[] {
+  const puestas: MesaBorrador[] = []
+  for (const m of mesas) {
+    const sitio = dentro(m, m.x, m.y) && !choca(puestas, m, m.x, m.y) ? { x: m.x, y: m.y } : huecoCerca(puestas, m, m.x, m.y)
+    puestas.push(sitio ? { ...m, ...sitio } : m)
+  }
+  return puestas
+}
+
+/** Columnas y filas que se ven del plano: lo usado y un margen para seguir dibujando. */
+export function tamanoVisible(mesas: Pick<MesaBorrador, 'x' | 'y' | 'forma' | 'plazas'>[], minColumnas = 8, minFilas = 6) {
+  const columnas = Math.max(minColumnas, ...mesas.map((m) => m.x + anchoDe(m) + 2))
+  const filas = Math.max(minFilas, ...mesas.map((m) => m.y + 3))
+  return { columnas: Math.min(LADO_PLANO, columnas), filas: Math.min(LADO_PLANO, filas) }
+}
+
+/** Dónde van las sillas alrededor de la mesa, en fracciones de su caja (0–1) y su giro en grados. */
+export type Silla = { x: number; y: number; giro: number }
+export function sillasDe(m: Pick<MesaBorrador, 'forma' | 'plazas'>): Silla[] {
+  const n = Math.min(m.plazas, 16)
+  if (m.forma === 'redonda') {
+    return Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * Math.PI * 2 - Math.PI / 2
+      return { x: 0.5 + Math.cos(a) * 0.43, y: 0.5 + Math.sin(a) * 0.43, giro: (a * 180) / Math.PI + 90 }
+    })
+  }
+  // Lados: arriba, abajo, izquierda, derecha. En la larga van casi todas a lo largo.
+  const lados = [0, 0, 0, 0]
+  if (m.forma === 'larga') {
+    const puntas = n >= 6 ? 2 : 0
+    lados[2] = puntas / 2
+    lados[3] = puntas / 2
+    lados[0] = Math.ceil((n - puntas) / 2)
+    lados[1] = n - puntas - lados[0]
+  } else {
+    const orden = [0, 1, 2, 3]
+    for (let i = 0; i < n; i++) lados[orden[i % 4]]++
+  }
+  const sillas: Silla[] = []
+  const reparte = (k: number) => Array.from({ length: k }, (_, i) => (i + 1) / (k + 1))
+  for (const t of reparte(lados[0])) sillas.push({ x: t, y: 0.06, giro: 0 })
+  for (const t of reparte(lados[1])) sillas.push({ x: t, y: 0.94, giro: 180 })
+  for (const t of reparte(lados[2])) sillas.push({ x: 0.04, y: t, giro: 270 })
+  for (const t of reparte(lados[3])) sillas.push({ x: 0.96, y: t, giro: 90 })
+  return sillas
 }
 
 /** Lo que falla antes de mandar el plano (el servidor lo vuelve a mirar). null si vale. */
@@ -134,7 +218,12 @@ export function borradorDelPlano(zonas: Zona[], mesas: Mesa[]): ZonaBorrador[] {
       {
         clave: 'sala',
         nombre: 'Sala',
-        mesas: [2, 2, 4, 4].map((plazas, i) => ({ clave: `m${i + 1}`, nombre: String(i + 1), plazas, forma: 'cuadrada' as Forma, x: 0, y: 0 })),
+        mesas: colocar([2, 2, 4, 4].map((plazas, i) => ({ clave: `m${i + 1}`, nombre: String(i + 1), plazas, forma: 'cuadrada' as Forma, x: 0, y: 0 }))).map((m) => ({
+          ...m,
+          // Dejar un pasillo entre mesas: se ve mejor y deja sitio para las sillas.
+          x: m.x * 2 + 1,
+          y: m.y * 2 + 1,
+        })),
       },
     ]
   }
@@ -142,11 +231,13 @@ export function borradorDelPlano(zonas: Zona[], mesas: Mesa[]): ZonaBorrador[] {
     id: z.id,
     clave: z.id,
     nombre: z.nombre,
-    mesas: mesas
+    mesas: separar(
+      mesas
       .filter((m) => m.zona_id === z.id)
       // El orden del plano: por filas y, dentro de cada fila, de izquierda a derecha.
       .sort((a, b) => a.y - b.y || a.x - b.x || porOrden(a, b))
       .map((m) => ({ id: m.id, clave: m.id, nombre: m.nombre, plazas: m.plazas, forma: aForma(m.forma), x: m.x, y: m.y })),
+    ),
   }))
 }
 
