@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { formatearDia, hoyEnMadrid, horaEnMadrid, instanteMadrid, minutosHasta, esFecha, diaSemana } from './fechas'
 import { etiquetaDeHora, horasDeTurno, ocupacionDeTurno, turnosDelDia } from './turnos'
 import { estadoVisible, idsSustituidos, llamadaDeReserva, origenVisible, reservaViva } from './reservas'
-import { duracion, resultadoDeLlamada } from './llamadas'
+import { conversacion, duracion, minutero, queHizo, quienLlamo, resultadoDeLlamada, telefonoVisible } from './llamadas'
 import { avisoDeAforo, avisoDeRegla, personas, textoDeMotivo } from './textos'
 import { casaLola, reserva, sabado } from './fixtures.test-util'
 import { delAgente, haceCuanto } from './dia'
@@ -128,5 +128,40 @@ describe('Hoy como tablero', () => {
       { reserva: reserva({ origen: 'agente' }), estado: 'sin_confirmar' },
     ]
     expect(delAgente(filas)).toBe(2)
+  })
+})
+
+describe('Llamadas', () => {
+  it('clasifica lo que hizo el agente', () => {
+    expect(queHizo(['reserva'])).toBe('reserva')
+    expect(queHizo(['sin_confirmar'])).toBe('reserva')
+    expect(queHizo(['cambio', 'recado'])).toBe('cambio')
+    expect(queHizo(['cancelacion'])).toBe('cancelacion')
+    expect(queHizo(['recado'])).toBe('recado')
+    expect(queHizo([])).toBe('nada')
+  })
+  it('enseña el teléfono legible y quién llamó', () => {
+    expect(telefonoVisible('+34600000021')).toBe('600 00 00 21')
+    expect(telefonoVisible('960322413')).toBe('960 32 24 13')
+    expect(telefonoVisible('+447700900123')).toBe('+447700900123')
+    expect(telefonoVisible(null)).toBe('Número oculto')
+    expect(quienLlamo({ tipo: 'phone_call', desde: '+34600000021', nombre: 'Lucía Martín' })).toBe('Lucía Martín')
+    expect(quienLlamo({ tipo: 'web_call', desde: null, nombre: null })).toBe('Prueba desde la web')
+  })
+  it('lee la conversación y aguanta lo que no entiende', () => {
+    const t = conversacion([
+      { role: 'agent', content: 'Buenas, le atiende toBook.', words: [{ word: 'Buenas', start: 0.4 }] },
+      { role: 'user', content: ' Quería reservar. ', words: [] },
+      { role: 'tool_call_invocation', content: 'x' },
+      { role: 'user', content: '' },
+      null,
+    ])
+    expect(t).toEqual([
+      { quien: 'Agente', texto: 'Buenas, le atiende toBook.', segundo: 0.4 },
+      { quien: 'Cliente', texto: 'Quería reservar.', segundo: null },
+    ])
+    expect(conversacion('nada')).toEqual([])
+    expect(minutero(92)).toBe('1:32')
+    expect(minutero(5.7)).toBe('0:05')
   })
 })

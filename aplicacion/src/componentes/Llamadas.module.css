@@ -1,0 +1,64 @@
+/* ─── Lista ─── */
+.filtros { display: flex; gap: var(--sp-2); overflow-x: auto; padding: 2px 2px var(--sp-1); margin-bottom: var(--sp-3); scrollbar-width: none; }
+.filtros button {
+  flex: none; display: inline-flex; align-items: center; gap: var(--sp-1);
+  min-height: 36px; padding: 0 var(--sp-3);
+  border: 1px solid var(--line-strong); border-radius: var(--r-field);
+  color: var(--ink); font-size: var(--fs-sub); font-weight: 600;
+}
+.filtros button span { color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+.filtros button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--on-brand); }
+.filtros button[aria-pressed='true'] span { color: var(--on-brand); opacity: .75; }
+
+.lista { border-top: 0.5px solid var(--line); margin: var(--sp-2) 0 var(--sp-5); }
+.fila {
+  display: grid; grid-template-columns: var(--col-time) minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3);
+  min-height: 60px; padding: var(--sp-2) var(--sp-2) var(--sp-2) 0;
+  border-bottom: 0.5px solid var(--line);
+}
+.fila:active { background: var(--bg-soft); }
+.fila[aria-current='page'] { background: var(--brand-soft); }
+.hora { font-weight: 600; font-variant-numeric: tabular-nums; padding-left: var(--sp-2); }
+.cuerpo { display: flex; flex-direction: column; min-width: 0; }
+.quien { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resultado { white-space: nowrap; }
+
+/* ─── Ficha ─── */
+.cabeza { margin-top: var(--sp-2); }
+.llamo { font-weight: 600; overflow-wrap: anywhere; }
+.llamo span { font-weight: 400; color: var(--ink-2); }
+.cuando { margin-top: 2px; font-variant-numeric: tabular-nums; }
+.titulo { margin: var(--sp-5) 0 var(--sp-2); }
+.resumen { font-size: var(--fs-body); line-height: var(--lh-body); }
+.seccion { margin-top: var(--sp-6); }
+.seccion :global(.section-title) { margin-bottom: var(--sp-2); }
+.acciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--sp-3); margin-top: var(--sp-6); }
+.pendiente { padding: var(--sp-3) 0; border-bottom: 0.5px solid var(--line); }
+
+/* Reproductor: la barra es un deslizador nativo (accesible y cómodo con el dedo), pintado como la onda */
+.barra {
+  flex: 1; min-width: 0; height: var(--tap); margin: 0;
+  appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer;
+}
+.barra::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--ink) var(--hecho), var(--line-strong) var(--hecho)); }
+.barra::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--ink) var(--hecho), var(--line-strong) var(--hecho)); }
+.barra::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--ink); }
+.barra::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--ink); }
+
+/* Conversación en burbujas: el agente a la izquierda, el cliente a la derecha */
+.conversacion { display: flex; flex-direction: column; gap: var(--sp-2); }
+.agente, .cliente { display: flex; }
+.cliente { justify-content: flex-end; }
+.burbuja {
+  display: block; max-width: min(85%, 560px); margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-card);
+  background: var(--bg-soft); color: var(--ink); text-align: left;
+  font-size: var(--fs-body); line-height: var(--lh-body);
+}
+.cliente .burbuja { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
+button.burbuja { cursor: pointer; }
+.burbuja[aria-current='true'] { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+.quienHabla { display: block; margin-bottom: 2px; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.burbuja[aria-current='true'] .quienHabla { color: var(--brand); font-weight: 600; }
+.frase { display: block; }
