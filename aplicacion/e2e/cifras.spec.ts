@@ -36,4 +36,18 @@ test.describe('dueño', () => {
     await expect(page.locator('.topbar')).toContainText('Lola Playa')
     await sinDesbordar(page)
   })
+
+  test('en el ordenador, los locales van en una tabla que se ordena', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/cifras/grupo')
+    const tabla = page.getByRole('table')
+    await expect(tabla.getByRole('row')).toHaveCount(4)
+    await tabla.getByRole('button', { name: 'Local', exact: true }).click()
+    await expect(tabla.getByRole('rowheader').first()).toHaveText('Casa Lola')
+    await tabla.getByRole('button', { name: 'Local', exact: true }).click()
+    await expect(tabla.getByRole('rowheader').first()).toHaveText('Lola Playa')
+    await tabla.getByRole('button', { name: 'Lola Mercado' }).click()
+    await expect(page).toHaveURL(/\/hoy$/)
+    await sinDesbordar(page)
+  })
 })
