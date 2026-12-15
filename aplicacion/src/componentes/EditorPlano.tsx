@@ -137,8 +137,9 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
 
   // ─── Arrastrar con el dedo (o el ratón) ─────────────────────────────────────────────
   const alPulsar = (e: PointerEvent<HTMLButtonElement>, m: MesaBorrador) => {
-    // Un solo dedo a la vez: un segundo toque no roba el arrastre que ya hay.
-    if (e.button !== 0 || !e.isPrimary || inicio.current) return
+    // Un solo dedo a la vez: el segundo toque no es el principal y no roba el arrastre que ya hay.
+    // (No se mira si quedó un arrastre a medias: si su mesa desapareció sin soltar, el siguiente toque empieza de cero.)
+    if (e.button !== 0 || !e.isPrimary) return
     trasArrastre.current = false
     e.currentTarget.setPointerCapture(e.pointerId)
     inicio.current = { dedo: e.pointerId, clave: m.clave, px: e.clientX, py: e.clientY, x: m.x, y: m.y, celda: celda(), moviendo: false }
