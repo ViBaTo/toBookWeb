@@ -45,6 +45,8 @@ const plazasTexto = (n: number) => (n === 1 ? '1 plaza' : `${n} plazas`)
 /** Tamaños a los que se puede ver el plano: de lejos para verlo entero, de cerca para afinar. */
 const ZOOMS = [0.6, 0.8, 1, 1.25]
 const PASOS_ATRAS = 50
+/** Lo más lejos que llega «ver el plano entero»: las 24 casillas caben en un móvil. */
+const ZOOM_ENTERO_MIN = 0.28
 
 type Arrastre = { clave: string; dx: number; dy: number; x: number; y: number; valido: boolean }
 type Inicio = { dedo: number; clave: string; px: number; py: number; x: number; y: number; celda: number; moviendo: boolean }
@@ -77,6 +79,8 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
   const [futuro, setFuturo] = useState<ZonaBorrador[][]>([])
   const fusion = useRef<string | null>(null)
   const [zoom, setZoom] = useState(1)
+  // Lado de una casilla sin zoom: lo fija el CSS (52 en el móvil, 64 desde el iPad) y aquí se lee.
+  const [base, setBase] = useState(52)
   const inicio = useRef<Inicio | null>(null)
   const trasArrastre = useRef(false)
   const lienzo = useRef<HTMLDivElement>(null)
@@ -100,6 +104,21 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
     window.addEventListener('beforeunload', avisar)
     return () => window.removeEventListener('beforeunload', avisar)
   }, [cambiado])
+
+  useEffect(() => {
+    const medir = () => {
+      const v = lienzo.current ? parseFloat(getComputedStyle(lienzo.current).getPropertyValue('--celda-base')) : NaN
+      if (v > 0) setBase(v)
+    }
+    medir()
+    window.addEventListener('resize', medir)
+    return () => window.removeEventListener('resize', medir)
+  }, [])
+
+  // Cambiar de mesa o cerrar la ficha termina el paso de deshacer que se estaba juntando.
+  useEffect(() => {
+    fusion.current = null
+  }, [elegida, abierta])
 
   useEffect(() => {
     if (!aviso) return
@@ -129,7 +148,8 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
     ponerA([...a, zonas])
     fusion.current = null
     setZonas(otro)
-    setCambiado(true)
+    // Deshecho todo hasta el plano tal como se abrió, ya no queda nada que guardar.
+    setCambiado(pendiente || otro !== inicial)
     setError(null)
     setAbierta(null)
     setArrastre(null)
@@ -169,13 +189,8 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
     setAbierta(null)
   }
 
-  /** Lado de una casilla sin zoom (lo fija el CSS: 52 en el móvil, 64 en el iPad). */
-  const celdaBase = () => {
-    const v = lienzo.current ? parseFloat(getComputedStyle(lienzo.current).getPropertyValue('--celda-base')) : NaN
-    return v > 0 ? v : 52
-  }
   /** Lado de una casilla en píxeles tal como se ve ahora. */
-  const celda = () => celdaBase() * zoom
+  const celda = () => base * zoom
 
   const acercar = (paso: 1 | -1) => {
     const sig = paso > 0 ? ZOOMS.find((z) => z > zoom + 0.001) : [...ZOOMS].reverse().find((z) => z < zoom - 0.001)
@@ -185,8 +200,9 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
   const ajustar = () => {
     const ancho = caja.current?.clientWidth ?? 0
     if (!ancho) return
-    const z = Math.floor((ancho / (columnas * celdaBase())) * 20) / 20
-    setZoom(Math.max(ZOOMS[0], Math.min(ZOOMS[ZOOMS.length - 1], z)))
+    const z = Math.floor((ancho / (columnas * base)) * 20) / 20
+    // Para ver entero un plano ancho en el móvil se deja alejar más que con el botón de menos.
+    setZoom(Math.max(ZOOM_ENTERO_MIN, Math.min(ZOOMS[ZOOMS.length - 1], z)))
     caja.current?.scrollTo({ left: 0, top: 0 })
   }
 
@@ -425,7 +441,7 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
           {/* Las acciones van encima de la mesa; si arriba no hay sitio (primeras filas), debajo. */}
           {mesaElegida ? (
             <div
-              className={`${estilos.acciones} ${mesaElegida.y * 52 * zoom < 58 ? estilos.accionesAbajo : ''}`}
+              className={`${estilos.acciones} ${mesaElegida.y * base * zoom < 58 ? estilos.accionesAbajo : ''}`}
               style={{ ['--x' as string]: mesaElegida.x, ['--y' as string]: mesaElegida.y, ['--w' as string]: anchoDe(mesaElegida) }}
               role="toolbar"
               aria-label={`Mesa ${mesaElegida.nombre}`}
