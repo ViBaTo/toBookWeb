@@ -23,6 +23,20 @@ export async function leerDia(localId: string, fecha: string): Promise<DatosDia 
   return { local: aLocal(loc.data), reservas: [...delDia, ...otras], bloqueos: bloq.data ?? [], pendientes: (pend.data ?? []) as Pendiente[] }
 }
 
+/** Las últimas reservas que han entrado (de cualquier día), la más nueva primero: «Acaba de entrar». */
+export async function leerRecientes(localId: string, desde: string, cuantas = 6): Promise<Reserva[]> {
+  const s = await crearClienteServidor()
+  const { data, error } = await s
+    .from('tobook_reservas')
+    .select(COLUMNAS_RESERVA)
+    .eq('local_id', localId)
+    .gte('creado_en', desde)
+    .order('creado_en', { ascending: false })
+    .limit(cuantas)
+  if (error) return []
+  return (data ?? []) as Reserva[]
+}
+
 /** Pendientes sin atender (el número rojo de la barra). */
 export async function contarPendientes(localId: string): Promise<number> {
   const s = await crearClienteServidor()

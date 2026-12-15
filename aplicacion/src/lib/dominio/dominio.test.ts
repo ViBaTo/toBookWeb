@@ -5,6 +5,7 @@ import { estadoVisible, idsSustituidos, llamadaDeReserva, origenVisible, reserva
 import { duracion, resultadoDeLlamada } from './llamadas'
 import { avisoDeAforo, avisoDeRegla, personas, textoDeMotivo } from './textos'
 import { casaLola, reserva, sabado } from './fixtures.test-util'
+import { delAgente, haceCuanto } from './dia'
 
 describe('fechas en Madrid', () => {
   it('a las 00:30 de Madrid ya es el día siguiente (riesgo 3)', () => {
@@ -107,5 +108,25 @@ describe('textos', () => {
     expect(avisoDeRegla('grupo_grande', { grupo_max: 10 })?.lineas[0]).toBe('Pasa del grupo máximo de 10. Si te cabe, guárdala igualmente.')
     expect(avisoDeRegla('cerrado', {})).toBeNull()
     expect(textoDeMotivo('lo_que_sea')).toBe('No se ha podido guardar. Inténtalo otra vez.')
+  })
+})
+
+describe('Hoy como tablero', () => {
+  const ahora = new Date('2026-12-12T17:00:00Z')
+  it('dice cuánto hace que entró una reserva', () => {
+    expect(haceCuanto('2026-12-12T16:59:40Z', ahora)).toBe('Ahora')
+    expect(haceCuanto('2026-12-12T16:55:00Z', ahora)).toBe('Hace 5 min')
+    expect(haceCuanto('2026-12-12T14:00:00Z', ahora)).toBe('Hace 3 h')
+    expect(haceCuanto('2026-12-11T12:00:00Z', ahora)).toBe('Ayer')
+    expect(haceCuanto('2026-12-09T12:00:00Z', ahora)).toBe('Hace 3 días')
+  })
+  it('cuenta las reservas vivas que cogió el agente', () => {
+    const filas = [
+      { reserva: reserva({ origen: 'agente' }), estado: 'confirmada' },
+      { reserva: reserva({ origen: 'agente' }), estado: 'cancelada' },
+      { reserva: reserva({ origen: 'personal' }), estado: 'confirmada' },
+      { reserva: reserva({ origen: 'agente' }), estado: 'sin_confirmar' },
+    ]
+    expect(delAgente(filas)).toBe(2)
   })
 })

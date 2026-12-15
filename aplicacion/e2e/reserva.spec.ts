@@ -67,7 +67,7 @@ test('cancelar y deshacer: vuelve a «Confirmada» con el mismo origen', async (
 
 test('cambiar de 21:00 a 22:15: una fila a las 22:15 y ninguna cancelada a las 21:00', async ({ page }) => {
   await page.goto('/hoy')
-  await page.getByRole('link', { name: 'Lucía Martín' }).click()
+  await page.locator('li.row-res').getByRole('link', { name: 'Lucía Martín' }).click()
   await page.getByRole('button', { name: 'Cambiar' }).click()
   const hoja = page.getByRole('dialog', { name: 'Cambiar reserva' })
   await hoja.getByRole('button', { name: /^22:15/ }).click()

@@ -11,3 +11,41 @@
 .proximaMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-3); }
 .proximaMeta :global(.row-res__src) { margin-top: 0; }
 .proximaNota { display: block; }
+
+/* ─── Tablero: cifras arriba, lo del día a la izquierda, lo que entra y las mesas a la derecha ─── */
+.tablero { display: block; }
+.cifras {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  margin: var(--sp-2) 0 var(--sp-4);
+  border-block: 0.5px solid var(--line);
+}
+.cifras > div { padding: var(--sp-3) var(--sp-2); }
+.cifras > div + div { border-left: 0.5px solid var(--line); }
+.cifras dt { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--ink-2); }
+.cifras dd { margin: 2px 0 0; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.3px; font-variant-numeric: tabular-nums; }
+.cifraAviso dd { color: var(--bad); }
+
+.columnas { display: grid; gap: var(--sp-6); }
+.principal, .lado { min-width: 0; }
+.lado { display: grid; gap: var(--sp-6); align-content: start; }
+.bloque :global(.section-title) { margin-bottom: var(--sp-2); }
+.bloqueCabeza { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.bloqueCabeza :global(.section-title) { margin-bottom: 0; }
+
+.recientes { border-top: 0.5px solid var(--line); }
+.reciente {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--sp-3);
+  min-height: 56px; padding: var(--sp-2) 0;
+  border-bottom: 0.5px solid var(--line);
+}
+.recienteIcono { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bg-soft); color: var(--ink-2); }
+.recienteTexto { display: flex; flex-direction: column; min-width: 0; }
+.recienteTexto strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recienteHora { color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+
+@media (min-width: 1024px) {
+  .cifras dd { font-size: 28px; line-height: 34px; }
+  .columnas { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; gap: var(--sp-6) var(--sp-8, 40px); }
+  .lado { position: sticky; top: var(--sp-4); }
+}
