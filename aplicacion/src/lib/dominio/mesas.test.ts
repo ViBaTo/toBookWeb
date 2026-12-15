@@ -69,6 +69,18 @@ describe('mapa del turno', () => {
     expect(sala.columnas).toBe(5)
     expect(sala.filas).toBe(2)
   })
+  it('un plano viejo con mesas que ahora se pisan se pinta separado', () => {
+    const z: Zona[] = [{ id: 'z', nombre: 'Sala', orden: 0 }]
+    const ms: Mesa[] = [
+      { id: 'a', zona_id: 'z', nombre: 'A', plazas: 20, x: 0, y: 0, forma: 'larga', orden: 0 },
+      { id: 'b', zona_id: 'z', nombre: 'B', plazas: 4, x: 3, y: 0, forma: 'cuadrada', orden: 1 },
+    ]
+    const [sala] = mapaDelTurno({ desde: '20:00', hasta: '23:59' }, z, ms, []).zonas
+    const [a, b] = sala.mesas
+    expect([a.x, a.y]).toEqual([0, 0])
+    expect(b.y !== 0 || b.x >= 5).toBe(true)
+    expect(sala.mesas[0]).not.toHaveProperty('clave')
+  })
   it('mesas para pasar: libres, donde caben y de menor a mayor', () => {
     expect(mesasParaPasar(mapa, { id: 'x', comensales: 3 }).map((m) => m.nombre)).toEqual(['2', 'T1'])
     expect(mesasParaPasar(mapa, { id: 'c', comensales: 12 })).toEqual([])

@@ -27,10 +27,11 @@ export function mapaDelTurno(turno: Pick<Turno, 'desde' | 'hasta'>, zonas: Zona[
     else sinMesa.push(r)
   }
   const zonasEnMapa = [...zonas].sort(porOrden).map((z) => {
-    const deZona = mesas
-      .filter((m) => m.zona_id === z.id)
-      .sort(porOrden)
-      .map((m) => ({ ...m, reservas: porMesa.get(m.id) ?? [] }))
+    // Un plano guardado antes de que las mesas largas crecieran con sus plazas puede traer mesas que ahora
+    // se pisan: se apartan solo para pintarlas (lo guardado no cambia hasta que el dueño guarde el plano).
+    const guardadas = mesas.filter((m) => m.zona_id === z.id).sort(porOrden)
+    const sitios = separar(guardadas.map((m) => ({ clave: m.id, forma: m.forma, plazas: m.plazas, x: m.x, y: m.y })))
+    const deZona = guardadas.map((m, i) => ({ ...m, x: sitios[i].x, y: sitios[i].y, reservas: porMesa.get(m.id) ?? [] }))
     const desdeX = deZona.length ? Math.min(...deZona.map((m) => m.x)) : 0
     const desdeY = deZona.length ? Math.min(...deZona.map((m) => m.y)) : 0
     return {
@@ -112,21 +113,24 @@ export function planoParaGuardar(zonas: ZonaBorrador[]) {
 
 // ─── El plano dibujado con el dedo: casillas, choques y huecos ─────────────────────────
 
+/** Lo mínimo de una mesa para saber qué casillas ocupa (vale para el borrador y para la mesa guardada). */
+export type Pieza = { clave: string; forma: string; plazas: number; x: number; y: number }
+
 /** El plano guardado es de 24 × 24 casillas; cada mesa ocupa una fila y una, dos o tres columnas. */
 export const LADO_PLANO = 24
 
 /** ¿Cabe la mesa en (x, y) dentro del plano? */
-export const dentro = (m: Pick<MesaBorrador, 'forma' | 'plazas'>, x: number, y: number) =>
+export const dentro = (m: Pick<Pieza, 'forma' | 'plazas'>, x: number, y: number) =>
   x >= 0 && y >= 0 && y < LADO_PLANO && x + anchoDe(m) <= LADO_PLANO
 
 /** ¿Pisa la mesa, puesta en (x, y), a otra de la zona? (se ignora a sí misma por su clave) */
-export function choca(mesas: MesaBorrador[], m: Pick<MesaBorrador, 'clave' | 'forma' | 'plazas'>, x: number, y: number): boolean {
+export function choca(mesas: Pieza[], m: Pick<Pieza, 'clave' | 'forma' | 'plazas'>, x: number, y: number): boolean {
   const ancho = anchoDe(m)
   return mesas.some((o) => o.clave !== m.clave && o.y === y && x < o.x + anchoDe(o) && o.x < x + ancho)
 }
 
 /** El sitio libre más cercano a (x, y) donde cabe la mesa; null si el plano está lleno. */
-export function huecoCerca(mesas: MesaBorrador[], m: Pick<MesaBorrador, 'clave' | 'forma' | 'plazas'>, x: number, y: number): { x: number; y: number } | null {
+export function huecoCerca(mesas: Pieza[], m: Pick<Pieza, 'clave' | 'forma' | 'plazas'>, x: number, y: number): { x: number; y: number } | null {
   let mejor: { x: number; y: number; d: number } | null = null
   for (let yy = 0; yy < LADO_PLANO; yy++) {
     for (let xx = 0; xx < LADO_PLANO; xx++) {
@@ -140,8 +144,8 @@ export function huecoCerca(mesas: MesaBorrador[], m: Pick<MesaBorrador, 'clave' 
 }
 
 /** Quita los choques (planos viejos o mesas que han crecido): cada mesa que pisa a otra pasa al hueco más cercano. */
-export function separar(mesas: MesaBorrador[]): MesaBorrador[] {
-  const puestas: MesaBorrador[] = []
+export function separar<T extends Pieza>(mesas: T[]): T[] {
+  const puestas: T[] = []
   for (const m of mesas) {
     const sitio = dentro(m, m.x, m.y) && !choca(puestas, m, m.x, m.y) ? { x: m.x, y: m.y } : huecoCerca(puestas, m, m.x, m.y)
     puestas.push(sitio ? { ...m, ...sitio } : m)

@@ -131,7 +131,8 @@
 
 /* ─── Hojas ─── */
 .vista { display: grid; place-items: center; padding: var(--sp-3) 0 var(--sp-4); }
-.vistaMesa { display: block; width: calc(min(96px, (100vw - 64px) / var(--w)) * var(--w)); height: min(96px, (100vw - 64px) / var(--w)); }
+/* La hoja no pasa de --app-max de ancho: la mesa larga se encoge para caber entera */
+.vistaMesa { --lado: min(96px, (min(100vw, var(--app-max)) - 64px) / var(--w)); display: block; width: calc(var(--lado) * var(--w)); height: var(--lado); }
 .campo { display: block; margin-top: var(--sp-4); }
 .etiqueta { display: block; margin-bottom: var(--sp-2); font-size: var(--fs-sub); font-weight: 600; color: var(--ink-2); }
 .campo :global(.field__input) { width: 100%; padding: 0 var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-field); background: var(--surface); text-align: left; font-weight: 600; }
