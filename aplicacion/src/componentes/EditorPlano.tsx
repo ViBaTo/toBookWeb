@@ -9,6 +9,8 @@ import {
   dentro,
   huecoCerca,
   LADO_PLANO,
+  PLAZAS_MAX,
+  PLAZAS_MESA_CORTA,
   problemaDelPlano,
   siguienteNombre,
   sillasDe,
@@ -33,11 +35,18 @@ const PALETA: { texto: string; plazas: number; forma: Forma }[] = [
   { texto: 'Mesa de 4', plazas: 4, forma: 'cuadrada' },
   { texto: 'Redonda de 6', plazas: 6, forma: 'redonda' },
   { texto: 'Larga de 8', plazas: 8, forma: 'larga' },
+  { texto: 'Grande de 20', plazas: 20, forma: 'larga' },
 ]
 
 const ZONAS_TIPICAS = ['Sala', 'Terraza', 'Salón', 'Reservado', 'Barra', 'Comedor', 'Planta alta']
 
 const plazasTexto = (n: number) => (n === 1 ? '1 plaza' : `${n} plazas`)
+
+/** Tamaños a los que se puede ver el plano: de lejos para verlo entero, de cerca para afinar. */
+const ZOOMS = [0.6, 0.8, 1, 1.25]
+const PASOS_ATRAS = 50
+/** Lo más lejos que llega «ver el plano entero»: las 24 casillas caben hasta en un móvil de 320 px. */
+const ZOOM_ENTERO_MIN = 0.2
 
 type Arrastre = { clave: string; dx: number; dy: number; x: number; y: number; valido: boolean }
 type Inicio = { dedo: number; clave: string; px: number; py: number; x: number; y: number; celda: number; moviendo: boolean }
@@ -65,6 +74,15 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [guardando, empezar] = useTransition()
+  // Deshacer y rehacer: cada cambio guarda cómo estaba el plano justo antes.
+  const [pasado, setPasado] = useState<ZonaBorrador[][]>([])
+  const [futuro, setFuturo] = useState<ZonaBorrador[][]>([])
+  const fusion = useRef<string | null>(null)
+  // El plano tal como se abrió (la página puede volver a mandar otro «inicial» igual pero distinto objeto).
+  const abierto = useRef(inicial)
+  const [zoom, setZoom] = useState(1)
+  // Lado de una casilla sin zoom: lo fija el CSS (52 en el móvil, 64 desde el iPad) y aquí se lee.
+  const [base, setBase] = useState(52)
   const inicio = useRef<Inicio | null>(null)
   const trasArrastre = useRef(false)
   const lienzo = useRef<HTMLDivElement>(null)
@@ -90,35 +108,104 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
   }, [cambiado])
 
   useEffect(() => {
+    const medir = () => {
+      const v = lienzo.current ? parseFloat(getComputedStyle(lienzo.current).getPropertyValue('--celda-base')) : NaN
+      if (v > 0) setBase(v)
+    }
+    medir()
+    window.addEventListener('resize', medir)
+    return () => window.removeEventListener('resize', medir)
+  }, [])
+
+  // Cambiar de mesa o cerrar la ficha termina el paso de deshacer que se estaba juntando.
+  useEffect(() => {
+    fusion.current = null
+  }, [elegida, abierta])
+
+  useEffect(() => {
     if (!aviso) return
     const t = setTimeout(() => setAviso(null), 2600)
     return () => clearTimeout(t)
   }, [aviso])
 
-  const cambiar = (fn: (zs: ZonaBorrador[]) => ZonaBorrador[]) => {
-    setZonas(fn)
+  /**
+   * Todo cambio del plano pasa por aquí. «junta» une cambios seguidos de lo mismo (escribir un
+   * nombre letra a letra) en un solo paso de deshacer.
+   */
+  const cambiar = (fn: (zs: ZonaBorrador[]) => ZonaBorrador[], junta?: string) => {
+    if (!junta || fusion.current !== junta) setPasado((p) => [...p.slice(1 - PASOS_ATRAS), zonas])
+    fusion.current = junta ?? null
+    setFuturo([])
+    setZonas(fn(zonas))
     setCambiado(true)
     setError(null)
   }
-  const cambiarMesas = (fn: (ms: MesaBorrador[]) => MesaBorrador[]) => cambiar((zs) => zs.map((z) => (z.clave === zona.clave ? { ...z, mesas: fn(z.mesas) } : z)))
+  const cambiarMesas = (fn: (ms: MesaBorrador[]) => MesaBorrador[], junta?: string) =>
+    cambiar((zs) => zs.map((z) => (z.clave === zona.clave ? { ...z, mesas: fn(z.mesas) } : z)), junta)
+
+  const volver = (de: ZonaBorrador[][], a: ZonaBorrador[][], ponerDe: (v: ZonaBorrador[][]) => void, ponerA: (v: ZonaBorrador[][]) => void) => {
+    const otro = de[de.length - 1]
+    if (!otro) return
+    ponerDe(de.slice(0, -1))
+    ponerA([...a, zonas])
+    fusion.current = null
+    setZonas(otro)
+    // Deshecho todo hasta el plano tal como se abrió, ya no queda nada que guardar.
+    setCambiado(pendiente || otro !== abierto.current)
+    setError(null)
+    setAbierta(null)
+    setArrastre(null)
+    inicio.current = null
+  }
+  const deshacer = () => volver(pasado, futuro, setPasado, setFuturo)
+  const rehacer = () => volver(futuro, pasado, setFuturo, setPasado)
 
   /** Cambia una mesa; si al crecer pisa a otra, se aparta al hueco más cercano. */
   const cambiarMesa = (clave: string, cambio: Partial<MesaBorrador>) => {
     const m = mesas.find((x) => x.clave === clave)
     if (!m) return
     let nueva = { ...m, ...cambio }
+    // Una mesa de 20 no se dibuja en una casilla: al pasar de 12 plazas se vuelve larga (salvo que se elija otra forma).
+    if (cambio.plazas !== undefined && cambio.forma === undefined && nueva.plazas > PLAZAS_MESA_CORTA && m.plazas <= PLAZAS_MESA_CORTA) nueva.forma = 'larga'
     if (!dentro(nueva, nueva.x, nueva.y) || choca(mesas, nueva, nueva.x, nueva.y)) {
       const sitio = huecoCerca(mesas, nueva, nueva.x, nueva.y)
       if (!sitio) return setAviso('Así no cabe: no queda hueco en el plano.')
       nueva = { ...nueva, ...sitio }
     }
-    cambiarMesas((ms) => ms.map((x) => (x.clave === clave ? nueva : x)))
+    const solo = Object.keys(cambio)
+    const junta = solo.length === 1 && (solo[0] === 'nombre' || solo[0] === 'plazas') ? `${solo[0]}:${clave}` : undefined
+    cambiarMesas((ms) => ms.map((x) => (x.clave === clave ? nueva : x)), junta)
+  }
+  const duplicarMesa = (m: MesaBorrador) => {
+    const copia = { ...m, id: undefined, clave: claveNueva(), nombre: siguienteNombre(zonas) }
+    const sitio = huecoCerca(mesas, copia, m.x + anchoDe(m), m.y)
+    setAbierta(null)
+    if (!sitio) return setAviso('Ya no cabe otra mesa.')
+    cambiarMesas((ms) => [...ms, { ...copia, ...sitio }])
+    setRecien(copia.clave)
+    setElegida(copia.clave)
+  }
+  const quitarMesa = (m: MesaBorrador) => {
+    cambiarMesas((ms) => ms.filter((x) => x.clave !== m.clave))
+    setElegida(null)
+    setAbierta(null)
   }
 
-  /** Lado de una casilla en píxeles (lo fija el CSS: 52 en el móvil, 64 en el iPad). */
-  const celda = () => {
-    const v = lienzo.current ? parseFloat(getComputedStyle(lienzo.current).getPropertyValue('--celda')) : NaN
-    return v > 0 ? v : 52
+  /** Lado de una casilla en píxeles tal como se ve ahora. */
+  const celda = () => base * zoom
+
+  const acercar = (paso: 1 | -1) => {
+    const sig = paso > 0 ? ZOOMS.find((z) => z > zoom + 0.001) : [...ZOOMS].reverse().find((z) => z < zoom - 0.001)
+    if (sig !== undefined) setZoom(sig)
+  }
+  /** Encoge o agranda el plano hasta que quepa entero a lo ancho. */
+  const ajustar = () => {
+    const ancho = caja.current?.clientWidth ?? 0
+    if (!ancho) return
+    const z = Math.floor((ancho / (columnas * base)) * 20) / 20
+    // Para ver entero un plano ancho en el móvil se deja alejar más que con el botón de menos.
+    setZoom(Math.max(ZOOM_ENTERO_MIN, Math.min(ZOOMS[ZOOMS.length - 1], z)))
+    caja.current?.scrollTo({ left: 0, top: 0 })
   }
 
   /** Pone una mesa nueva en el primer hueco cerca de lo que se ve del plano. */
@@ -141,6 +228,7 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
     // (No se mira si quedó un arrastre a medias: si su mesa desapareció sin soltar, el siguiente toque empieza de cero.)
     if (e.button !== 0 || !e.isPrimary) return
     trasArrastre.current = false
+    if (arrastreActual.current) setArrastre(null)
     e.currentTarget.setPointerCapture(e.pointerId)
     inicio.current = { dedo: e.pointerId, clave: m.clave, px: e.clientX, py: e.clientY, x: m.x, y: m.y, celda: celda(), moviendo: false }
   }
@@ -178,11 +266,16 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
       trasArrastre.current = false
       return
     }
-    setElegida(m.clave)
-    setAbierta({ tipo: 'mesa', clave: m.clave })
+    // El primer toque elige la mesa y saca sus acciones encima; tocarla otra vez abre la ficha entera.
+    if (elegida === m.clave) setAbierta({ tipo: 'mesa', clave: m.clave })
+    else setElegida(m.clave)
   }
-  /** Con el teclado: las flechas mueven la mesa una casilla. */
+  /** Con el teclado: las flechas mueven la mesa una casilla y Supr la quita. */
   const alTecla = (e: KeyboardEvent<HTMLButtonElement>, m: MesaBorrador) => {
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      return quitarMesa(m)
+    }
     const paso = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
     if (!paso) return
     e.preventDefault()
@@ -220,9 +313,19 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
   }
 
   const mesaAbierta = abierta?.tipo === 'mesa' ? mesas.find((m) => m.clave === abierta.clave) : undefined
+  const mesaElegida = !arrastre && !abierta ? mesas.find((m) => m.clave === elegida) : undefined
 
   return (
-    <div className={estilos.editor}>
+    <div
+      className={estilos.editor}
+      onKeyDown={(e) => {
+        // Ctrl o Cmd + Z deshace (con Mayús rehace), salvo mientras se escribe en un campo.
+        if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.target instanceof HTMLInputElement) return
+        e.preventDefault()
+        if (e.shiftKey) rehacer()
+        else deshacer()
+      }}
+    >
       <div className={estilos.zonas} role="tablist" aria-label="Zonas del local">
         {zonas.map((z) => {
           const sel = z.clave === zona?.clave
@@ -268,7 +371,32 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
         ))}
       </div>
 
-      <div ref={caja} className={estilos.caja}>
+      <div className={estilos.barra} role="toolbar" aria-label="Herramientas del plano">
+        <div className={estilos.grupo}>
+          <button type="button" className={estilos.util} aria-label="Deshacer" disabled={pasado.length === 0} onClick={deshacer}>
+            <Trazo d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+          </button>
+          <button type="button" className={estilos.util} aria-label="Rehacer" disabled={futuro.length === 0} onClick={rehacer}>
+            <Trazo d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />
+          </button>
+        </div>
+        <div className={estilos.grupo}>
+          <button type="button" className={estilos.util} aria-label="Alejar" disabled={zoom <= ZOOMS[0]} onClick={() => acercar(-1)}>
+            <Trazo d="M5 12h14" />
+          </button>
+          <button type="button" className={estilos.tanto} aria-label="Ver a tamaño normal" onClick={() => setZoom(1)}>
+            {Math.round(zoom * 100)}%
+          </button>
+          <button type="button" className={estilos.util} aria-label="Acercar" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => acercar(1)}>
+            <Trazo d="M12 5v14M5 12h14" />
+          </button>
+          <button type="button" className={estilos.util} aria-label="Ver el plano entero" onClick={ajustar}>
+            <Trazo d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+          </button>
+        </div>
+      </div>
+
+      <div ref={caja} className={estilos.caja} style={{ ['--zoom' as string]: zoom }}>
         <div
           ref={lienzo}
           className={estilos.lienzo}
@@ -312,12 +440,41 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
               </button>
             )
           })}
+          {/* Las acciones van encima de la mesa; si arriba no hay sitio (primeras filas), debajo. */}
+          {mesaElegida ? (
+            <div
+              className={`${estilos.acciones} ${mesaElegida.y * base * zoom < 58 ? estilos.accionesAbajo : ''}`}
+              style={{ ['--x' as string]: mesaElegida.x, ['--y' as string]: mesaElegida.y, ['--w' as string]: anchoDe(mesaElegida) }}
+              role="toolbar"
+              aria-label={`Mesa ${mesaElegida.nombre}`}
+            >
+              <button type="button" aria-label="Una silla menos" disabled={mesaElegida.plazas <= 1} onClick={() => cambiarMesa(mesaElegida.clave, { plazas: mesaElegida.plazas - 1 })}>
+                <Trazo d="M5 12h14" />
+              </button>
+              <output className={estilos.cuenta} aria-label={plazasTexto(mesaElegida.plazas)}>
+                {mesaElegida.plazas}
+              </output>
+              <button type="button" aria-label="Una silla más" disabled={mesaElegida.plazas >= PLAZAS_MAX} onClick={() => cambiarMesa(mesaElegida.clave, { plazas: mesaElegida.plazas + 1 })}>
+                <Trazo d="M12 5v14M5 12h14" />
+              </button>
+              <span className={estilos.raya} aria-hidden="true" />
+              <button type="button" aria-label="Duplicar mesa" onClick={() => duplicarMesa(mesaElegida)}>
+                <Trazo d="M9 9h11v11H9zM5 15H4V4h11v1" />
+              </button>
+              <button type="button" aria-label="Cambiar nombre y forma" onClick={() => setAbierta({ tipo: 'mesa', clave: mesaElegida.clave })}>
+                <Trazo d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4" />
+              </button>
+              <button type="button" className={estilos.peligro} aria-label="Quitar mesa" onClick={() => quitarMesa(mesaElegida)}>
+                <Trazo d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+              </button>
+            </div>
+          ) : null}
           {mesas.length === 0 ? <p className={estilos.vacio}>Toca «Mesa de 4» para poner la primera mesa de {zona?.nombre || 'esta zona'}.</p> : null}
         </div>
       </div>
 
       <p className={`small ${estilos.ayuda}`}>
-        Arrastra cada mesa a su sitio. Tócala para cambiar el nombre, las sillas o la forma. Toca la zona para cambiarle el nombre.
+        Arrastra cada mesa a su sitio. Tócala para ponerle o quitarle sillas, duplicarla o quitarla. Toca la zona para cambiarle el nombre.
       </p>
 
       <div className={estilos.pie}>
@@ -348,23 +505,8 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
         <HojaMesa
           mesa={mesaAbierta}
           alCambiar={(c) => cambiarMesa(mesaAbierta.clave, c)}
-          alDuplicar={() => {
-            const copia = { ...mesaAbierta, id: undefined, clave: claveNueva(), nombre: siguienteNombre(zonas) }
-            const sitio = huecoCerca(mesas, copia, mesaAbierta.x + anchoDe(mesaAbierta), mesaAbierta.y)
-            if (!sitio) {
-              setAbierta(null)
-              return setAviso('Ya no cabe otra mesa.')
-            }
-            cambiarMesas((ms) => [...ms, { ...copia, ...sitio }])
-            setRecien(copia.clave)
-            setElegida(copia.clave)
-            setAbierta(null)
-          }}
-          alQuitar={() => {
-            cambiarMesas((ms) => ms.filter((x) => x.clave !== mesaAbierta.clave))
-            setElegida(null)
-            setAbierta(null)
-          }}
+          alDuplicar={() => duplicarMesa(mesaAbierta)}
+          alQuitar={() => quitarMesa(mesaAbierta)}
           alCerrar={() => setAbierta(null)}
         />
       ) : null}
@@ -381,6 +523,15 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
         />
       ) : null}
     </div>
+  )
+}
+
+/** Un icono de trazo para las barras de herramientas. */
+function Trazo({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d={d} />
+    </svg>
   )
 }
 
@@ -416,6 +567,12 @@ function HojaMesa({
   alQuitar: () => void
   alCerrar: () => void
 }) {
+  // Lo que se está escribiendo en el número de sillas (puede estar vacío a medias).
+  const [texto, setTexto] = useState(String(mesa.plazas))
+  const poner = (n: number) => {
+    setTexto(String(n))
+    alCambiar({ plazas: n })
+  }
   return (
     <Hoja titulo={`Mesa ${mesa.nombre || ''}`.trim()} alCerrar={alCerrar} cerrarTexto="Listo">
       <div className={estilos.vista} aria-hidden="true">
@@ -434,21 +591,37 @@ function HojaMesa({
           Sillas
         </span>
         <div className={estilos.sillas} role="group" aria-labelledby="sillas-t">
-          <button type="button" className={estilos.paso} aria-label="Una silla menos" disabled={mesa.plazas <= 1} onClick={() => alCambiar({ plazas: mesa.plazas - 1 })}>
+          <button type="button" className={estilos.paso} aria-label="Una silla menos" disabled={mesa.plazas <= 1} onClick={() => poner(mesa.plazas - 1)}>
             −
           </button>
-          <output aria-live="polite">{plazasTexto(mesa.plazas)}</output>
-          <button type="button" className={estilos.paso} aria-label="Una silla más" disabled={mesa.plazas >= 40} onClick={() => alCambiar({ plazas: mesa.plazas + 1 })}>
+          <label className={estilos.cuantas}>
+            <span className="visually-hidden">Número de sillas</span>
+            <input
+              inputMode="numeric"
+              pattern="[0-9]*"
+              value={texto}
+              onChange={(e) => {
+                const t = e.target.value.replace(/\D/g, '').slice(0, 2)
+                setTexto(t)
+                const n = Number(t)
+                if (n >= 1 && n <= PLAZAS_MAX) alCambiar({ plazas: n })
+              }}
+              onBlur={() => setTexto(String(mesa.plazas))}
+            />
+            <span aria-hidden="true">{mesa.plazas === 1 ? 'plaza' : 'plazas'}</span>
+          </label>
+          <button type="button" className={estilos.paso} aria-label="Una silla más" disabled={mesa.plazas >= PLAZAS_MAX} onClick={() => poner(mesa.plazas + 1)}>
             +
           </button>
         </div>
         <div className={estilos.rapidas}>
-          {[2, 4, 6, 8, 10, 12].map((n) => (
-            <button key={n} type="button" aria-pressed={mesa.plazas === n} onClick={() => alCambiar({ plazas: n })}>
+          {[2, 4, 6, 8, 10, 12, 16, 20, 30].map((n) => (
+            <button key={n} type="button" aria-pressed={mesa.plazas === n} onClick={() => poner(n)}>
               {n}
             </button>
           ))}
         </div>
+        <p className={`small ${estilos.pista}`}>Hasta {PLAZAS_MAX} por mesa. Para un grupo más grande, pon dos mesas juntas.</p>
       </div>
 
       <div className={estilos.campo}>

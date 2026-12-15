@@ -1,10 +1,10 @@
 /* El editor se sale de la columna del móvil en el iPad o el ordenador: el plano necesita sitio. */
 .editor {
-  --celda: 52px;
+  --celda-base: 52px;
   padding-bottom: var(--sp-6);
 }
 @media (min-width: 768px) {
-  .editor { --celda: 64px; }
+  .editor { --celda-base: 64px; }
 }
 
 /* ─── Zonas ─── */
@@ -32,8 +32,17 @@
 .pieza:active { background: var(--bg-soft); }
 .muestra { display: inline-block; width: calc(36px * var(--w, 1)); height: 36px; --c: 36px; }
 
+/* ─── Herramientas: deshacer y zoom ─── */
+.barra { display: flex; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.grupo { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--r-field); background: var(--surface); }
+.util, .tanto { display: grid; place-items: center; min-width: var(--tap); height: var(--tap); color: var(--ink); }
+.tanto { min-width: 52px; font-size: var(--fs-sub); font-weight: 600; font-variant-numeric: tabular-nums; }
+.util[disabled] { opacity: .3; }
+.util:active, .tanto:active { background: var(--bg-soft); }
+
 /* ─── El plano ─── */
 .caja {
+  --celda: calc(var(--celda-base) * var(--zoom, 1));
   overflow: auto; max-height: min(70vh, 760px);
   border: 1px solid var(--line); border-radius: var(--r-card);
   background: var(--bg-soft);
@@ -76,6 +85,29 @@
   100% { transform: scale(1); }
 }
 
+/* ─── Acciones de la mesa elegida: flotan pegadas a ella ─── */
+.acciones {
+  --medio: 148px;
+  position: absolute; z-index: 5;
+  left: clamp(var(--medio), (var(--x) + var(--w) / 2) * var(--celda), 100% - var(--medio));
+  top: calc(var(--y) * var(--celda) - 54px);
+  transform: translateX(-50%);
+  display: inline-flex; align-items: center; padding: 2px;
+  border-radius: var(--r-field); background: var(--ink); color: var(--on-brand);
+  box-shadow: var(--shadow-float);
+  animation: asomar .14s ease;
+}
+.accionesAbajo { top: calc((var(--y) + 1) * var(--celda) + 6px); }
+.acciones button { display: grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: var(--r-field); color: inherit; }
+.acciones button[disabled] { opacity: .35; }
+.acciones button:active { background: var(--ink-2); }
+.cuenta { min-width: 28px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.raya { width: 1px; height: 24px; margin: 0 var(--sp-1); background: var(--on-brand); opacity: .3; }
+.acciones .peligro { color: var(--bad-bg); }
+@keyframes asomar {
+  from { opacity: 0; transform: translateX(-50%) translateY(4px); }
+}
+
 .huella {
   z-index: 0;
   border: 2px dashed var(--brand); border-radius: var(--r-field);
@@ -93,7 +125,7 @@
   line-height: 1;
 }
 .redonda .tablero { border-radius: 50%; inset: 19%; }
-.tablero b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding-inline: 2px; }
+.tablero b { font-size: max(10px, 15px * var(--zoom, 1)); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding-inline: 2px; }
 .tablero small { font-size: 10px; color: var(--ink-2); }
 .silla {
   position: absolute;
@@ -131,8 +163,8 @@
 
 /* ─── Hojas ─── */
 .vista { display: grid; place-items: center; padding: var(--sp-3) 0 var(--sp-4); }
-.vistaMesa { display: block; width: calc(96px * var(--w)); height: 96px; }
-.vistaMesa .tablero b { font-size: 22px; }
+/* La hoja no pasa de --app-max de ancho: la mesa larga se encoge para caber entera */
+.vistaMesa { --lado: min(96px, (min(100vw, var(--app-max)) - 64px) / var(--w)); display: block; width: calc(var(--lado) * var(--w)); height: var(--lado); }
 .campo { display: block; margin-top: var(--sp-4); }
 .etiqueta { display: block; margin-bottom: var(--sp-2); font-size: var(--fs-sub); font-weight: 600; color: var(--ink-2); }
 .campo :global(.field__input) { width: 100%; padding: 0 var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-field); background: var(--surface); text-align: left; font-weight: 600; }
@@ -140,7 +172,10 @@
 .sillas { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--line-strong); border-radius: var(--r-field); }
 .paso { width: 64px; height: 52px; font-size: 24px; color: var(--ink); }
 .paso[disabled] { opacity: .35; }
-.sillas output { flex: 1; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cuantas { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: var(--sp-1); font-weight: 700; }
+.cuantas input { width: 2.4ch; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 20px; text-align: right; font-variant-numeric: tabular-nums; }
+.cuantas input:focus-visible { outline: none; box-shadow: 0 2px 0 var(--brand); }
+.pista { margin: var(--sp-2) 0 0; color: var(--ink-2); }
 .rapidas { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
 .rapidas button {
   min-width: var(--tap); min-height: 36px; padding: 0 var(--sp-3);
@@ -161,5 +196,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mesa, .lienzo { transition: none; }
-  .recien { animation: none; }
+  .recien, .acciones { animation: none; }
 }

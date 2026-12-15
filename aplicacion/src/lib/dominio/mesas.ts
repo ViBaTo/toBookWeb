@@ -27,10 +27,13 @@ export function mapaDelTurno(turno: Pick<Turno, 'desde' | 'hasta'>, zonas: Zona[
     else sinMesa.push(r)
   }
   const zonasEnMapa = [...zonas].sort(porOrden).map((z) => {
-    const deZona = mesas
-      .filter((m) => m.zona_id === z.id)
-      .sort(porOrden)
-      .map((m) => ({ ...m, reservas: porMesa.get(m.id) ?? [] }))
+    // Un plano guardado antes de que las mesas largas crecieran con sus plazas puede traer mesas que ahora
+    // se pisan: se apartan solo para pintarlas (lo guardado no cambia hasta que el dueño guarde el plano).
+    const guardadas = mesas.filter((m) => m.zona_id === z.id).sort(porOrden)
+    // En el mismo orden que el editor (de lectura), para que el mapa y el editor las aparten igual.
+    const enLectura = [...guardadas].sort((a, b) => a.y - b.y || a.x - b.x || porOrden(a, b))
+    const sitios = new Map(separar(enLectura.map((m) => ({ clave: m.id, forma: m.forma, plazas: m.plazas, x: m.x, y: m.y }))).map((p) => [p.clave, p]))
+    const deZona = guardadas.map((m) => ({ ...m, x: sitios.get(m.id)?.x ?? m.x, y: sitios.get(m.id)?.y ?? m.y, reservas: porMesa.get(m.id) ?? [] }))
     const desdeX = deZona.length ? Math.min(...deZona.map((m) => m.x)) : 0
     const desdeY = deZona.length ? Math.min(...deZona.map((m) => m.y)) : 0
     return {
@@ -68,8 +71,12 @@ export function nombreCorto(nombre: string): string {
   return `${partes[0]} ${partes[1].charAt(0).toUpperCase()}.`
 }
 
-/** Ancho de la mesa en el plano (casillas): las largas ocupan dos. */
-export const anchoDe = (m: Pick<Mesa, 'forma' | 'plazas'>) => (m.forma === 'larga' ? (m.plazas >= 10 ? 3 : 2) : 1)
+/** Ancho de la mesa en el plano (casillas): las largas crecen con las plazas (de 8 → 2, de 12 → 3, de 20 → 5, de 30 o más → 8). */
+export const anchoDe = (m: Pick<Mesa, 'forma' | 'plazas'>) => (m.forma === 'larga' ? (m.plazas >= 10 ? Math.min(8, Math.ceil(m.plazas / 4)) : 2) : 1)
+
+/** A partir de aquí una mesa cuadrada o redonda ya no se entiende en el dibujo: pasa a larga. */
+export const PLAZAS_MESA_CORTA = 12
+export const PLAZAS_MAX = 40
 
 // ─── Editar el plano ─────────────────────────────────────────────────────────────────
 
@@ -108,21 +115,24 @@ export function planoParaGuardar(zonas: ZonaBorrador[]) {
 
 // ─── El plano dibujado con el dedo: casillas, choques y huecos ─────────────────────────
 
+/** Lo mínimo de una mesa para saber qué casillas ocupa (vale para el borrador y para la mesa guardada). */
+export type Pieza = { clave: string; forma: string; plazas: number; x: number; y: number }
+
 /** El plano guardado es de 24 × 24 casillas; cada mesa ocupa una fila y una, dos o tres columnas. */
 export const LADO_PLANO = 24
 
 /** ¿Cabe la mesa en (x, y) dentro del plano? */
-export const dentro = (m: Pick<MesaBorrador, 'forma' | 'plazas'>, x: number, y: number) =>
+export const dentro = (m: Pick<Pieza, 'forma' | 'plazas'>, x: number, y: number) =>
   x >= 0 && y >= 0 && y < LADO_PLANO && x + anchoDe(m) <= LADO_PLANO
 
 /** ¿Pisa la mesa, puesta en (x, y), a otra de la zona? (se ignora a sí misma por su clave) */
-export function choca(mesas: MesaBorrador[], m: Pick<MesaBorrador, 'clave' | 'forma' | 'plazas'>, x: number, y: number): boolean {
+export function choca(mesas: Pieza[], m: Pick<Pieza, 'clave' | 'forma' | 'plazas'>, x: number, y: number): boolean {
   const ancho = anchoDe(m)
   return mesas.some((o) => o.clave !== m.clave && o.y === y && x < o.x + anchoDe(o) && o.x < x + ancho)
 }
 
 /** El sitio libre más cercano a (x, y) donde cabe la mesa; null si el plano está lleno. */
-export function huecoCerca(mesas: MesaBorrador[], m: Pick<MesaBorrador, 'clave' | 'forma' | 'plazas'>, x: number, y: number): { x: number; y: number } | null {
+export function huecoCerca(mesas: Pieza[], m: Pick<Pieza, 'clave' | 'forma' | 'plazas'>, x: number, y: number): { x: number; y: number } | null {
   let mejor: { x: number; y: number; d: number } | null = null
   for (let yy = 0; yy < LADO_PLANO; yy++) {
     for (let xx = 0; xx < LADO_PLANO; xx++) {
@@ -136,8 +146,8 @@ export function huecoCerca(mesas: MesaBorrador[], m: Pick<MesaBorrador, 'clave' 
 }
 
 /** Quita los choques (planos viejos o mesas que han crecido): cada mesa que pisa a otra pasa al hueco más cercano. */
-export function separar(mesas: MesaBorrador[]): MesaBorrador[] {
-  const puestas: MesaBorrador[] = []
+export function separar<T extends Pieza>(mesas: T[]): T[] {
+  const puestas: T[] = []
   for (const m of mesas) {
     const sitio = dentro(m, m.x, m.y) && !choca(puestas, m, m.x, m.y) ? { x: m.x, y: m.y } : huecoCerca(puestas, m, m.x, m.y)
     puestas.push(sitio ? { ...m, ...sitio } : m)
@@ -155,7 +165,8 @@ export function tamanoVisible(mesas: Pick<MesaBorrador, 'x' | 'y' | 'forma' | 'p
 /** Dónde van las sillas alrededor de la mesa, en fracciones de su caja (0–1) y su giro en grados. */
 export type Silla = { x: number; y: number; giro: number }
 export function sillasDe(m: Pick<MesaBorrador, 'forma' | 'plazas'>): Silla[] {
-  const n = Math.min(m.plazas, 16)
+  // En las largas caben todas a la vista; en las de una casilla, hasta 16 (el resto lo dice el número).
+  const n = Math.min(m.plazas, m.forma === 'larga' ? PLAZAS_MAX : 16)
   if (m.forma === 'redonda') {
     return Array.from({ length: n }, (_, i) => {
       const a = (i / n) * Math.PI * 2 - Math.PI / 2
