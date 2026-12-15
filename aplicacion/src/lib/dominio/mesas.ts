@@ -68,8 +68,12 @@ export function nombreCorto(nombre: string): string {
   return `${partes[0]} ${partes[1].charAt(0).toUpperCase()}.`
 }
 
-/** Ancho de la mesa en el plano (casillas): las largas ocupan dos. */
-export const anchoDe = (m: Pick<Mesa, 'forma' | 'plazas'>) => (m.forma === 'larga' ? (m.plazas >= 10 ? 3 : 2) : 1)
+/** Ancho de la mesa en el plano (casillas): las largas crecen con las plazas (de 8 → 2, de 12 → 3, de 20 → 5, de 30 o más → 8). */
+export const anchoDe = (m: Pick<Mesa, 'forma' | 'plazas'>) => (m.forma === 'larga' ? (m.plazas >= 10 ? Math.min(8, Math.ceil(m.plazas / 4)) : 2) : 1)
+
+/** A partir de aquí una mesa cuadrada o redonda ya no se entiende en el dibujo: pasa a larga. */
+export const PLAZAS_MESA_CORTA = 12
+export const PLAZAS_MAX = 40
 
 // ─── Editar el plano ─────────────────────────────────────────────────────────────────
 
@@ -155,7 +159,8 @@ export function tamanoVisible(mesas: Pick<MesaBorrador, 'x' | 'y' | 'forma' | 'p
 /** Dónde van las sillas alrededor de la mesa, en fracciones de su caja (0–1) y su giro en grados. */
 export type Silla = { x: number; y: number; giro: number }
 export function sillasDe(m: Pick<MesaBorrador, 'forma' | 'plazas'>): Silla[] {
-  const n = Math.min(m.plazas, 16)
+  // En las largas caben todas a la vista; en las de una casilla, hasta 16 (el resto lo dice el número).
+  const n = Math.min(m.plazas, m.forma === 'larga' ? PLAZAS_MAX : 16)
   if (m.forma === 'redonda') {
     return Array.from({ length: n }, (_, i) => {
       const a = (i / n) * Math.PI * 2 - Math.PI / 2

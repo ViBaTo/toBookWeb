@@ -84,6 +84,10 @@ describe('textos de la mesa', () => {
     expect(anchoDe({ forma: 'cuadrada', plazas: 4 })).toBe(1)
     expect(anchoDe({ forma: 'larga', plazas: 6 })).toBe(2)
     expect(anchoDe({ forma: 'larga', plazas: 10 })).toBe(3)
+    expect(anchoDe({ forma: 'larga', plazas: 12 })).toBe(3)
+    expect(anchoDe({ forma: 'larga', plazas: 20 })).toBe(5)
+    expect(anchoDe({ forma: 'larga', plazas: 30 })).toBe(8)
+    expect(anchoDe({ forma: 'larga', plazas: 40 })).toBe(8)
   })
 })
 
@@ -133,7 +137,7 @@ describe('editar el plano', () => {
     for (const forma of ['cuadrada', 'redonda', 'larga'] as const) {
       for (const plazas of [1, 2, 4, 5, 8, 12, 30]) {
         const s = sillasDe({ forma, plazas })
-        expect(s).toHaveLength(Math.min(plazas, 16))
+        expect(s).toHaveLength(forma === 'larga' ? plazas : Math.min(plazas, 16))
         expect(s.every((c) => c.x >= 0 && c.x <= 1 && c.y >= 0 && c.y <= 1)).toBe(true)
       }
     }

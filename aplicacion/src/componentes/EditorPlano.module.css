@@ -131,8 +131,7 @@
 
 /* ─── Hojas ─── */
 .vista { display: grid; place-items: center; padding: var(--sp-3) 0 var(--sp-4); }
-.vistaMesa { display: block; width: calc(96px * var(--w)); height: 96px; }
-.vistaMesa .tablero b { font-size: 22px; }
+.vistaMesa { display: block; width: calc(min(96px, (100vw - 64px) / var(--w)) * var(--w)); height: min(96px, (100vw - 64px) / var(--w)); }
 .campo { display: block; margin-top: var(--sp-4); }
 .etiqueta { display: block; margin-bottom: var(--sp-2); font-size: var(--fs-sub); font-weight: 600; color: var(--ink-2); }
 .campo :global(.field__input) { width: 100%; padding: 0 var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-field); background: var(--surface); text-align: left; font-weight: 600; }
@@ -140,7 +139,10 @@
 .sillas { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--line-strong); border-radius: var(--r-field); }
 .paso { width: 64px; height: 52px; font-size: 24px; color: var(--ink); }
 .paso[disabled] { opacity: .35; }
-.sillas output { flex: 1; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cuantas { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: var(--sp-1); font-weight: 700; }
+.cuantas input { width: 2.4ch; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 20px; text-align: right; font-variant-numeric: tabular-nums; }
+.cuantas input:focus-visible { outline: none; box-shadow: 0 2px 0 var(--brand); }
+.pista { margin: var(--sp-2) 0 0; color: var(--ink-2); }
 .rapidas { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
 .rapidas button {
   min-width: var(--tap); min-height: 36px; padding: 0 var(--sp-3);
