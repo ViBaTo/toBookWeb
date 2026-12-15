@@ -47,14 +47,13 @@ async function Contenido({ params }: { params: Promise<{ telefono: string }> }) 
       </>
     )
   }
-  const { contacto: c, reservas, llamadas } = f
+  const { contacto: c, reservas, llamadas, recortado } = f
   const hoy = hoyEnMadrid(ahora())
   const numero = telefonoVisible(c.telefono)
   const sustituidos = idsSustituidos(reservas)
   // Lo que viene: todo lo de hoy en adelante (también sin confirmar o cancelado), sin las filas viejas de un cambio.
   const vienen = reservas.filter((r) => r.fecha >= hoy && !sustituidos.has(r.id)).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora.localeCompare(b.hora))
   const antes = reservas.filter((r) => r.fecha < hoy)
-  const recortado = reservas.length >= 100 || llamadas.length >= 30
 
   const listaReservas = (rs: typeof reservas) => (
     <ul className="group">

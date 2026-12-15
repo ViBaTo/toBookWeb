@@ -124,14 +124,17 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
       if (!a || a.target === '_blank') return
       const destino = new URL(a.href, window.location.href)
       if (destino.origin !== window.location.origin || destino.pathname === window.location.pathname) return
-      if (!window.confirm('El plano tiene cambios sin guardar. ¿Salir sin guardarlos?')) {
-        e.preventDefault()
-        e.stopPropagation()
-      }
+      e.preventDefault()
+      e.stopPropagation()
+      if (!window.confirm('El plano tiene cambios sin guardar. ¿Salir sin guardarlos?')) return
+      // Se sale sustituyendo la entrada de más del historial (si está), para que «atrás» no vuelva al editor.
+      const ruta = destino.pathname + destino.search + destino.hash
+      if (window.history.state?.__plano) router.replace(ruta)
+      else router.push(ruta)
     }
     document.addEventListener('click', alClic, true)
     return () => document.removeEventListener('click', alClic, true)
-  }, [cambiado])
+  }, [cambiado, router])
 
   // Ni con el botón o el gesto de atrás: se pone una entrada de más en el historial y, al volver
   // atrás, se pregunta. Si se queda, se vuelve a poner; si se va, se sigue hacia atrás de verdad.
@@ -436,7 +439,9 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
       const r = await guardarPlano(zonas)
       if (!r.ok) return setError(r.texto)
       setCambiado(false)
-      router.push('/mesas')
+      // Guardado: /mesas ocupa la entrada de más del historial, si la hay (así «atrás» no reabre el editor).
+      if (window.history.state?.__plano) router.replace('/mesas')
+      else router.push('/mesas')
       router.refresh()
     })
   }

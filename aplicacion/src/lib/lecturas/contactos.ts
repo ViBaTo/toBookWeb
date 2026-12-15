@@ -28,7 +28,7 @@ export async function leerContactos(localId: string): Promise<Contacto[]> {
 }
 
 export type LlamadaDeContacto = { call_id: string; inicio: string | null; creado_en: string; duracion_s: number | null; acciones: string[]; resumen: string | null }
-export type FichaContacto = { contacto: Contacto; reservas: Reserva[]; llamadas: LlamadaDeContacto[] }
+export type FichaContacto = { contacto: Contacto; reservas: Reserva[]; llamadas: LlamadaDeContacto[]; recortado: boolean }
 
 /** Un contacto con sus reservas (la más nueva primero) y sus llamadas. null si no es de este local. */
 export async function leerContacto(localId: string, telefono: string): Promise<FichaContacto | null> {
@@ -47,5 +47,7 @@ export async function leerContacto(localId: string, telefono: string): Promise<F
     contacto: aContacto(c.data as Fila),
     reservas: [...reservas, ...fuera.filter((x) => !ya.has(x.id))],
     llamadas: ((l.data ?? []) as LlamadaDeContacto[]).map((x) => ({ ...x, acciones: x.acciones ?? [] })),
+    // Se ha llegado al tope de alguna de las dos lecturas (las sustitutas que se añaden aparte no cuentan).
+    recortado: reservas.length >= 100 || (l.data ?? []).length >= 30,
   }
 }
