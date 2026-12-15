@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { cambiosEntre, diasTexto, problemaDeTurnos, turnosParaGuardar } from './ajustes'
 import { formatearDia, hoyEnMadrid, horaEnMadrid, instanteMadrid, minutosHasta, esFecha, diaSemana } from './fechas'
 import { etiquetaDeHora, horasDeTurno, ocupacionDeTurno, turnosDelDia } from './turnos'
 import { estadoVisible, idsSustituidos, llamadaDeReserva, origenVisible, reservaViva } from './reservas'
@@ -163,5 +164,36 @@ describe('Llamadas', () => {
     expect(conversacion('nada')).toEqual([])
     expect(minutero(92)).toBe('1:32')
     expect(minutero(5.7)).toBe('0:05')
+  })
+})
+
+describe('ajustes', () => {
+  it('dice los días como se dicen en la sala', () => {
+    expect(diasTexto([1, 2, 3, 4, 5])).toBe('L a V')
+    expect(diasTexto([6, 7])).toBe('S y D')
+    expect(diasTexto([1, 3, 5])).toBe('L, X, V')
+    expect(diasTexto([7, 1, 2, 3, 4, 5, 6])).toBe('Todos los días')
+  })
+  it('avisa de turnos vacíos, al revés o que se pisan', () => {
+    expect(problemaDeTurnos([])).toMatch(/al menos un turno/)
+    expect(problemaDeTurnos([{ dias: [], desde: '13:00', hasta: '16:00', aforo: 40 }])).toMatch(/ningún día/)
+    expect(problemaDeTurnos([{ dias: [1], desde: '16:00', hasta: '13:00', aforo: 40 }])).toMatch(/acaba antes/)
+    expect(problemaDeTurnos([{ dias: [1], desde: '13:00', hasta: '16:00', aforo: 0 }])).toMatch(/aforo/)
+    expect(
+      problemaDeTurnos([
+        { dias: [1, 2], desde: '13:00', hasta: '16:00', aforo: 40 },
+        { dias: [2], desde: '15:30', hasta: '17:00', aforo: 40 },
+      ])
+    ).toMatch(/1 y 2 se pisan/)
+    expect(
+      problemaDeTurnos([
+        { dias: [1, 2], desde: '13:00:00', hasta: '16:00:00', aforo: 40 },
+        { dias: [1, 2], desde: '20:00', hasta: '23:30', aforo: 40 },
+      ])
+    ).toBeNull()
+  })
+  it('manda los turnos limpios y solo lo que cambia', () => {
+    expect(turnosParaGuardar([{ dias: [3, 1, 1], desde: '13:00:00', hasta: '16:00:00', aforo: 4 }])).toEqual([{ dias: [1, 3], desde: '13:00', hasta: '16:00', aforo: 4 }])
+    expect(cambiosEntre({ a: 1, b: [1] }, { a: 1, b: [1, 2] })).toEqual({ b: [1, 2] })
   })
 })

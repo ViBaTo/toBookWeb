@@ -31,6 +31,7 @@ async function ContenidoMas() {
             Todos los locales
           </FilaEnlace>
         ) : null}
+        {sesion.papel === 'dueno' ? <FilaEnlace href="/ajustes">Ajustes y equipo</FilaEnlace> : null}
       </ul>
       <form action={cerrarSesion} style={{ marginTop: 'var(--sp-6)' }}>
         <button type="submit" className="btn btn--secondary btn--block">

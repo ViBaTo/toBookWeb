@@ -12,6 +12,7 @@ const PANTALLAS = [
   ['contactos', '/contactos'],
   ['cifras', '/cifras'],
   ['cifras-grupo', '/cifras/grupo'],
+  ['ajustes', '/ajustes'],
   ['mas', '/mas'],
 ] as const
 
