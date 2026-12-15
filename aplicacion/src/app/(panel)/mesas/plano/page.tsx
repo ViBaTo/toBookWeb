@@ -49,7 +49,7 @@ async function ContenidoPlano() {
     datos.zonas.length === 0 ||
     borrador.some((z) => z.mesas.some((m) => datos.mesas.some((o) => o.id === m.id && (o.x !== m.x || o.y !== m.y))))
   return (
-    <div className={estilos.ancho}>
+    <div className="ancho">
       {cabecera}
       <h1 className="large-title">{datos.mesas.length > 0 ? 'Cambiar plano' : 'Dibujar el plano'}</h1>
       <p className="sub">

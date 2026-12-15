@@ -146,6 +146,10 @@
   border: 1px solid var(--line); border-radius: var(--r-card);
   background: var(--surface); box-shadow: var(--shadow-float);
 }
+@media (min-width: 768px) {
+  .pie { bottom: calc(var(--sp-4) + env(safe-area-inset-bottom, 0px)); }
+  .aviso { left: calc(50% + var(--lateral) / 2); bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+}
 .resumen { margin: 0; font-size: var(--fs-sub); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .resumen strong { color: var(--ink); }
 .guardar { flex: 1 0 160px; max-width: 280px; margin-left: auto; }

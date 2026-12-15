@@ -5,3 +5,18 @@
   color: var(--bad); font-weight: 600;
   font-size: var(--fs-sub); line-height: var(--lh-sub);
 }
+
+/*
+ * iPad y ordenador: el menú pasa a la izquierda y el contenido usa el ancho.
+ * Las pantallas de lectura (fichas, formularios) siguen en una columna cómoda;
+ * las que necesitan sitio (tableros, mapas, listas con ficha al lado) marcan .ancho y lo cogen entero.
+ */
+@media (min-width: 768px) {
+  .pantalla {
+    width: auto; max-width: none;
+    margin: 0 0 0 var(--lateral);
+    padding: 0 var(--gutter-ancho) var(--sp-6);
+  }
+  main.pantalla > * { max-width: var(--lectura); margin-inline: auto; }
+  main.pantalla:has(:global(.ancho)) > * { max-width: var(--ancho-max); }
+}

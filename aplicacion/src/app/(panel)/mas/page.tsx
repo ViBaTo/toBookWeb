@@ -24,6 +24,7 @@ async function ContenidoMas() {
     <>
       <h1 className="large-title">Más</h1>
       <ul className="group">
+        <FilaEnlace href="/contactos">Contactos</FilaEnlace>
         <FilaEnlace href="/cifras">Cifras de {sesion.activo.nombre}</FilaEnlace>
         {grupo ? (
           <FilaEnlace href="/cifras/grupo" dato={delGrupo.length}>

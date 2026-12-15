@@ -8,7 +8,6 @@ import { esFecha, formatearDia, horaEnMadrid, hoyEnMadrid } from '@/lib/dominio/
 import { turnosDelDia } from '@/lib/dominio/turnos'
 import { mapaDelTurno } from '@/lib/dominio/mesas'
 import { Cargando } from '@/componentes/Cargando'
-import { Icono } from '@/componentes/Icono'
 import { Vacio } from '@/componentes/Vacio'
 import { MapaMesas } from '@/componentes/MapaMesas'
 import estilos from './mesas.module.css'
@@ -39,10 +38,6 @@ async function ContenidoMesas({ searchParams }: { searchParams: Busqueda }) {
   const cabecera = (
     <>
       <p className={`topbar__day ${estilos.dia}`}>
-        <Link href="/hoy" className={estilos.volver}>
-          <Icono nombre="chev-left" pequeno />
-          Hoy
-        </Link>
         <time dateTime={dia}>{formatearDia(dia, 'largo')}</time>
       </p>
       <div className={estilos.titulo}>
