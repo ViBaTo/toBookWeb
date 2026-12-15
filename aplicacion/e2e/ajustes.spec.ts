@@ -18,7 +18,11 @@ test.describe('dueño', () => {
     await expect(equipo.getByText(CORREOS.encargado)).toBeVisible()
     const guardar = page.getByRole('button', { name: 'Guardar', exact: true })
     await expect(guardar).toBeDisabled()
-    await page.getByLabel('Cómo llegar').fill('Frente al mercado, con aparcamiento en la plaza.')
+    // Hasta que React se engancha a la página, lo escrito no cuenta: se repite hasta que «Guardar» se enciende.
+    await expect(async () => {
+      await page.getByLabel('Cómo llegar').fill('Frente al mercado, con aparcamiento en la plaza.')
+      await expect(guardar).toBeEnabled({ timeout: 1000 })
+    }).toPass()
     await guardar.click()
     await expect(page.getByText('Guardado. El agente ya lo usa en la próxima llamada.')).toBeVisible()
     await page.reload()
@@ -28,8 +32,12 @@ test.describe('dueño', () => {
 
   test('cerrar un día con reservas avisa antes y no guarda', async ({ page }) => {
     await page.goto('/ajustes')
-    await page.getByLabel('Día que cierra').fill('2026-12-19')
-    await page.getByRole('button', { name: 'Cerrar ese día' }).click()
+    const cerrar = page.getByRole('button', { name: 'Cerrar ese día' })
+    await expect(async () => {
+      await page.getByLabel('Día que cierra').fill('2026-12-19')
+      await expect(cerrar).toBeEnabled({ timeout: 1000 })
+    }).toPass()
+    await cerrar.click()
     await page.getByRole('button', { name: 'Guardar', exact: true }).click()
     await expect(page.getByText(/Hay 1 reserva confirmada que quedaría fuera/)).toBeVisible()
     await page.getByRole('button', { name: 'Revisarlo' }).click()
