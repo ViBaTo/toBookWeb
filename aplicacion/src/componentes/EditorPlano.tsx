@@ -6,6 +6,9 @@ import {
   anchoDe,
   choca,
   claveNueva,
+  colocarPiezas,
+  PLANTILLAS,
+  plazasDeLarga,
   dentro,
   huecoCerca,
   LADO_PLANO,
@@ -49,7 +52,8 @@ const PASOS_ATRAS = 50
 const ZOOM_ENTERO_MIN = 0.2
 
 type Arrastre = { clave: string; dx: number; dy: number; x: number; y: number; valido: boolean }
-type Inicio = { dedo: number; clave: string; px: number; py: number; x: number; y: number; celda: number; moviendo: boolean }
+type Inicio = { dedo: number; clave: string; px: number; py: number; sx: number; sy: number; x: number; y: number; celda: number; moviendo: boolean }
+type Estirar = { dedo: number; clave: string; px: number; w0: number; w: number; celda: number }
 type Abierta = { tipo: 'mesa'; clave: string } | { tipo: 'zona'; nueva: boolean } | null
 
 /**
@@ -81,6 +85,9 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
   // El plano tal como se abrió (la página puede volver a mandar otro «inicial» igual pero distinto objeto).
   const abierto = useRef(inicial)
   const [zoom, setZoom] = useState(1)
+  // Estirar una mesa larga tirando de su borde: se ve mientras se arrastra y se guarda al soltar.
+  const [estirando, setEstirando] = useState<Estirar | null>(null)
+  const pellizco = useRef<{ d: number; z: number } | null>(null)
   // Lado de una casilla sin zoom: lo fija el CSS (52 en el móvil, 64 desde el iPad) y aquí se lee.
   const [base, setBase] = useState(52)
   const inicio = useRef<Inicio | null>(null)
@@ -105,6 +112,24 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
     const avisar = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener('beforeunload', avisar)
     return () => window.removeEventListener('beforeunload', avisar)
+  }, [cambiado])
+
+  // Y que tampoco se pierda al irse a otra sección del panel con un enlace.
+  useEffect(() => {
+    if (!cambiado) return
+    const alClic = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (!a || a.target === '_blank') return
+      const destino = new URL(a.href, window.location.href)
+      if (destino.origin !== window.location.origin || destino.pathname === window.location.pathname) return
+      if (!window.confirm('El plano tiene cambios sin guardar. ¿Salir sin guardarlos?')) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+    document.addEventListener('click', alClic, true)
+    return () => document.removeEventListener('click', alClic, true)
   }, [cambiado])
 
   useEffect(() => {
@@ -230,15 +255,26 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
     trasArrastre.current = false
     if (arrastreActual.current) setArrastre(null)
     e.currentTarget.setPointerCapture(e.pointerId)
-    inicio.current = { dedo: e.pointerId, clave: m.clave, px: e.clientX, py: e.clientY, x: m.x, y: m.y, celda: celda(), moviendo: false }
+    inicio.current = { dedo: e.pointerId, clave: m.clave, px: e.clientX, py: e.clientY, sx: caja.current?.scrollLeft ?? 0, sy: caja.current?.scrollTop ?? 0, x: m.x, y: m.y, celda: celda(), moviendo: false }
   }
   const alMover = (e: PointerEvent<HTMLButtonElement>, m: MesaBorrador) => {
     const i = inicio.current
     if (!i || i.clave !== m.clave || i.dedo !== e.pointerId) return
-    const dx = e.clientX - i.px
-    const dy = e.clientY - i.py
-    if (!i.moviendo && Math.hypot(dx, dy) < 6) return
+    if (!i.moviendo && Math.hypot(e.clientX - i.px, e.clientY - i.py) < 6) return
     i.moviendo = true
+    // Cerca del borde del plano, el plano se desplaza solo para poder llevar la mesa más allá.
+    const c = caja.current
+    if (c) {
+      const r = c.getBoundingClientRect()
+      const borde = 40
+      const paso = (v: number, a: number, b: number) => (v < a + borde ? -12 : v > b - borde ? 12 : 0)
+      const px = paso(e.clientX, r.left, r.right)
+      const py = paso(e.clientY, r.top, r.bottom)
+      if (px || py) c.scrollBy(px, py)
+    }
+    // El desplazamiento del plano cuenta como movimiento de la mesa.
+    const dx = e.clientX - i.px + ((c?.scrollLeft ?? 0) - i.sx)
+    const dy = e.clientY - i.py + ((c?.scrollTop ?? 0) - i.sy)
     const ancho = anchoDe(m)
     const x = Math.max(0, Math.min(LADO_PLANO - ancho, Math.round(i.x + dx / i.celda)))
     const y = Math.max(0, Math.min(LADO_PLANO - 1, Math.round(i.y + dy / i.celda)))
@@ -282,6 +318,39 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
     const x = m.x + paso[0]
     const y = m.y + paso[1]
     if (dentro(m, x, y) && !choca(mesas, m, x, y)) cambiarMesa(m.clave, { x, y })
+  }
+
+  // ─── Estirar una mesa larga ──────────────────────────────────────────────────────────
+  const alPulsarTirador = (e: PointerEvent<HTMLSpanElement>, m: MesaBorrador) => {
+    if (e.button !== 0 || !e.isPrimary) return
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const w = anchoDe(m)
+    setEstirando({ dedo: e.pointerId, clave: m.clave, px: e.clientX, w0: w, w, celda: celda() })
+  }
+  const alMoverTirador = (e: PointerEvent<HTMLSpanElement>, m: MesaBorrador) => {
+    if (!estirando || estirando.dedo !== e.pointerId) return
+    const w = Math.max(2, Math.min(8, LADO_PLANO - m.x, estirando.w0 + Math.round((e.clientX - estirando.px) / estirando.celda)))
+    if (w !== estirando.w) setEstirando({ ...estirando, w })
+  }
+  const alSoltarTirador = (e: PointerEvent<HTMLSpanElement>, m: MesaBorrador) => {
+    if (!estirando || estirando.dedo !== e.pointerId) return
+    const { w, w0 } = estirando
+    setEstirando(null)
+    if (w !== w0) cambiarMesa(m.clave, { plazas: plazasDeLarga(w) })
+  }
+  /** La mesa como se ve ahora (con el estirado a medias, si lo hay). */
+  const vista = (m: MesaBorrador) => (estirando?.clave === m.clave ? { ...m, plazas: plazasDeLarga(estirando.w) } : m)
+
+  // ─── Plantillas ─────────────────────────────────────────────────────────────────────
+  const ponerPlantilla = (clave: string) => {
+    const p = PLANTILLAS.find((x) => x.clave === clave)
+    if (!p || !zona) return
+    const otras = zonas.filter((z) => z.clave !== zona.clave)
+    const r = colocarPiezas(mesas, p.piezas, (ya) => siguienteNombre([...otras, { ...zona, mesas: ya }]), claveNueva)
+    cambiarMesas(() => r.mesas)
+    setElegida(null)
+    setAviso(r.fuera > 0 ? `No han cabido ${r.fuera} mesas: no queda sitio en ${zona.nombre || 'la zona'}.` : `${p.texto} puesto en ${zona.nombre || 'la zona'}. Mueve cada mesa a su sitio.`)
   }
 
   // ─── Zonas ──────────────────────────────────────────────────────────────────────────
@@ -396,7 +465,29 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
         </div>
       </div>
 
-      <div ref={caja} className={estilos.caja} style={{ ['--zoom' as string]: zoom }}>
+      <div
+        ref={caja}
+        className={estilos.caja}
+        style={{ ['--zoom' as string]: zoom }}
+        onTouchStart={(e) => {
+          if (e.touches.length !== 2) return
+          // Dos dedos: se acerca o se aleja el plano; el arrastre de mesa que hubiera se olvida.
+          inicio.current = null
+          setArrastre(null)
+          const [a, b] = [e.touches[0], e.touches[1]]
+          pellizco.current = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: zoom }
+        }}
+        onTouchMove={(e) => {
+          const p = pellizco.current
+          if (!p || e.touches.length !== 2 || p.d === 0) return
+          const [a, b] = [e.touches[0], e.touches[1]]
+          const z = (p.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) / p.d
+          setZoom(Math.round(Math.max(ZOOM_ENTERO_MIN, Math.min(ZOOMS[ZOOMS.length - 1], z)) * 100) / 100)
+        }}
+        onTouchEnd={(e) => {
+          if (e.touches.length < 2) pellizco.current = null
+        }}
+      >
         <div
           ref={lienzo}
           className={estilos.lienzo}
@@ -424,7 +515,7 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
                 style={{
                   ['--x' as string]: m.x,
                   ['--y' as string]: m.y,
-                  ['--w' as string]: anchoDe(m),
+                  ['--w' as string]: anchoDe(vista(m)),
                   transform: a ? `translate(${a.dx}px, ${a.dy}px) scale(1.06)` : undefined,
                 }}
                 aria-label={`Mesa ${m.nombre}, ${plazasTexto(m.plazas)}, ${m.forma}. Columna ${m.x + 1}, fila ${m.y + 1}.`}
@@ -436,10 +527,35 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
                 onKeyDown={(e) => alTecla(e, m)}
                 onAnimationEnd={() => setRecien(null)}
               >
-                <Dibujo forma={m.forma} plazas={m.plazas} nombre={m.nombre} />
+                <Dibujo forma={m.forma} plazas={vista(m).plazas} nombre={m.nombre} />
               </button>
             )
           })}
+          {/* Tirador para estirar la mesa larga elegida: se arrastra hacia los lados y gana o pierde sillas */}
+          {mesaElegida && mesaElegida.forma === 'larga' && !arrastre && !abierta ? (
+            <span
+              className={estilos.tirador}
+              style={{ ['--x' as string]: mesaElegida.x + anchoDe(vista(mesaElegida)), ['--y' as string]: mesaElegida.y }}
+              role="slider"
+              tabIndex={0}
+              aria-label={`Largo de la mesa ${mesaElegida.nombre}`}
+              aria-valuemin={2}
+              aria-valuemax={8}
+              aria-valuenow={anchoDe(vista(mesaElegida))}
+              aria-valuetext={plazasTexto(vista(mesaElegida).plazas)}
+              onPointerDown={(e) => alPulsarTirador(e, mesaElegida)}
+              onPointerMove={(e) => alMoverTirador(e, mesaElegida)}
+              onPointerUp={(e) => alSoltarTirador(e, mesaElegida)}
+              onPointerCancel={() => setEstirando(null)}
+              onKeyDown={(e) => {
+                const w = anchoDe(mesaElegida)
+                const n = e.key === 'ArrowRight' ? w + 1 : e.key === 'ArrowLeft' ? w - 1 : null
+                if (n === null) return
+                e.preventDefault()
+                if (n >= 2 && n <= 8) cambiarMesa(mesaElegida.clave, { plazas: plazasDeLarga(n) })
+              }}
+            />
+          ) : null}
           {/* Las acciones van encima de la mesa; si arriba no hay sitio (primeras filas), debajo. */}
           {mesaElegida ? (
             <div
@@ -469,7 +585,19 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
               </button>
             </div>
           ) : null}
-          {mesas.length === 0 ? <p className={estilos.vacio}>Toca «Mesa de 4» para poner la primera mesa de {zona?.nombre || 'esta zona'}.</p> : null}
+          {mesas.length === 0 ? (
+            <div className={estilos.vacio}>
+              <p>Toca «Mesa de 4» para poner la primera mesa de {zona?.nombre || 'esta zona'}, o empieza con un salón hecho:</p>
+              <div className={estilos.plantillas}>
+                {PLANTILLAS.map((p) => (
+                  <button key={p.clave} type="button" onClick={() => ponerPlantilla(p.clave)}>
+                    <strong>{p.texto}</strong>
+                    <span className="small">{p.detalle}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
       </div>
 

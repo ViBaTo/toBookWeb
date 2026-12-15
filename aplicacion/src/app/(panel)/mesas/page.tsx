@@ -98,7 +98,7 @@ async function ContenidoMesas({ searchParams }: { searchParams: Busqueda }) {
   }
 
   return (
-    <>
+    <div className="ancho">
       {cabecera}
       {turnos.length > 1 ? (
         <nav className={estilos.turnos} aria-label="Turno">
@@ -122,7 +122,7 @@ async function ContenidoMesas({ searchParams }: { searchParams: Busqueda }) {
           ))}
         </nav>
       ) : null}
-      <MapaMesas mapa={mapa} zonaId={zona?.id ?? null} />
-    </>
+      <MapaMesas mapa={mapa} zonaId={zona?.id ?? null} conLista enlaceZona={Object.fromEntries(mapa.zonas.map((z) => [z.id, enlace({ zona: z.id })]))} />
+    </div>
   )
 }
