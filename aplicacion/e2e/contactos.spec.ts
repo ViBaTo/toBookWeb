@@ -28,7 +28,7 @@ test('la nota del cliente se guarda', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Editar nota' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Nota del cliente' }).getByText('Le gusta la mesa de la ventana.')).toBeVisible()
   await page.reload()
-  await expect(page.getByText('Le gusta la mesa de la ventana.').first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Nota del cliente' }).getByText('Le gusta la mesa de la ventana.')).toBeVisible()
 })
 
 test('en el ordenador, la lista y la ficha van lado a lado', async ({ page }) => {
