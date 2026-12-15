@@ -1,6 +1,6 @@
 'use client'
 import { useState, useTransition } from 'react'
-import { anadirEncargado, quitarEncargado, type Persona } from '@/acciones/ajustes'
+import { anadirEncargado, leerEquipo, quitarEncargado, type Persona } from '@/acciones/ajustes'
 import { Icono } from './Icono'
 import estilos from './Ajustes.module.css'
 
@@ -23,10 +23,13 @@ export function Equipo({ inicial, local, error: errorInicial }: { inicial: Perso
         setHecho(null)
         return
       }
-      setPersonas((p) => [...p, { id: `nuevo-${correo}`, email: correo, papel: 'encargado', local }])
+      // Se vuelve a leer el equipo para tener su id de verdad (y poder quitarlo luego).
+      const otra = await leerEquipo()
+      if (otra.ok) setPersonas(otra.personas)
+      else setPersonas((p) => [...p, { id: `nuevo-${correo}`, email: correo, papel: 'encargado', local }])
       setEmail('')
       setError(null)
-      setHecho(`${correo} ya puede entrar en panel.tobook.ai con el código que le llegará al correo.`)
+      setHecho(`${correo} ya puede entrar: que abra panel.tobook.ai, ponga su correo y le llegará un código.`)
     })
   }
 
@@ -39,6 +42,7 @@ export function Equipo({ inicial, local, error: errorInicial }: { inicial: Perso
         return
       }
       setPersonas((x) => x.filter((y) => y.id !== p.id))
+      setError(null)
       setHecho(`${p.email} ya no entra en ${p.local ?? 'el local'}.`)
     })
   }
@@ -62,7 +66,7 @@ export function Equipo({ inicial, local, error: errorInicial }: { inicial: Perso
                   <button type="button" className="btn btn--text" disabled={ocupado} onClick={() => quitar(p)}>
                     Quitar
                   </button>
-                  <button type="button" className="btn btn--text" onClick={() => setQuitando(null)}>
+                  <button type="button" className="btn btn--text" disabled={ocupado} onClick={() => setQuitando(null)}>
                     No
                   </button>
                 </span>

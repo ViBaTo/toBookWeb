@@ -88,6 +88,7 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
   // Estirar una mesa larga tirando de su borde: se ve mientras se arrastra y se guarda al soltar.
   const [estirando, setEstirando] = useState<Estirar | null>(null)
   const pellizco = useRef<{ d: number; z: number } | null>(null)
+  const [pellizcando, setPellizcando] = useState(false)
   // Lado de una casilla sin zoom: lo fija el CSS (52 en el móvil, 64 desde el iPad) y aquí se lee.
   const [base, setBase] = useState(52)
   const inicio = useRef<Inicio | null>(null)
@@ -131,6 +132,65 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
     document.addEventListener('click', alClic, true)
     return () => document.removeEventListener('click', alClic, true)
   }, [cambiado])
+
+  // Ni con el botón o el gesto de atrás: se pone una entrada de más en el historial y, al volver
+  // atrás, se pregunta. Si se queda, se vuelve a poner; si se va, se sigue hacia atrás de verdad.
+  useEffect(() => {
+    if (!cambiado) return
+    window.history.pushState({ ...window.history.state, __plano: true }, '', window.location.href)
+    const alVolver = () => {
+      if (window.confirm('El plano tiene cambios sin guardar. ¿Salir sin guardarlos?')) {
+        window.removeEventListener('popstate', alVolver)
+        window.history.back()
+      } else {
+        window.history.pushState({ ...window.history.state, __plano: true }, '', window.location.href)
+      }
+    }
+    window.addEventListener('popstate', alVolver)
+    // La entrada de más se queda al guardar: quitarla con back() se cruzaría con el paso a /mesas.
+    return () => window.removeEventListener('popstate', alVolver)
+  }, [cambiado])
+
+  // Pellizco con dos dedos: zoom del plano. Escuchador propio (no pasivo) para que el navegador no
+  // desplace ni amplíe la página a la vez; mientras dura, sin animaciones (data-pellizco).
+  const zoomActual = useRef(zoom)
+  useEffect(() => {
+    zoomActual.current = zoom
+  }, [zoom])
+  useEffect(() => {
+    const el = caja.current
+    if (!el) return
+    const distancia = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)
+    const empieza = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return
+      inicio.current = null
+      setArrastre(null)
+      pellizco.current = { d: distancia(e.touches), z: zoomActual.current }
+      setPellizcando(true)
+    }
+    const mueve = (e: TouchEvent) => {
+      const p = pellizco.current
+      if (!p || e.touches.length !== 2 || p.d === 0) return
+      e.preventDefault()
+      const z = (p.z * distancia(e.touches)) / p.d
+      setZoom(Math.round(Math.max(ZOOM_ENTERO_MIN, Math.min(ZOOMS[ZOOMS.length - 1], z)) * 100) / 100)
+    }
+    const acaba = (e: TouchEvent) => {
+      if (e.touches.length >= 2) return
+      pellizco.current = null
+      setPellizcando(false)
+    }
+    el.addEventListener('touchstart', empieza, { passive: true })
+    el.addEventListener('touchmove', mueve, { passive: false })
+    el.addEventListener('touchend', acaba)
+    el.addEventListener('touchcancel', acaba)
+    return () => {
+      el.removeEventListener('touchstart', empieza)
+      el.removeEventListener('touchmove', mueve)
+      el.removeEventListener('touchend', acaba)
+      el.removeEventListener('touchcancel', acaba)
+    }
+  }, [])
 
   useEffect(() => {
     const medir = () => {
@@ -469,24 +529,7 @@ export function EditorPlano({ inicial, pendiente = false }: { inicial: ZonaBorra
         ref={caja}
         className={estilos.caja}
         style={{ ['--zoom' as string]: zoom }}
-        onTouchStart={(e) => {
-          if (e.touches.length !== 2) return
-          // Dos dedos: se acerca o se aleja el plano; el arrastre de mesa que hubiera se olvida.
-          inicio.current = null
-          setArrastre(null)
-          const [a, b] = [e.touches[0], e.touches[1]]
-          pellizco.current = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: zoom }
-        }}
-        onTouchMove={(e) => {
-          const p = pellizco.current
-          if (!p || e.touches.length !== 2 || p.d === 0) return
-          const [a, b] = [e.touches[0], e.touches[1]]
-          const z = (p.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) / p.d
-          setZoom(Math.round(Math.max(ZOOM_ENTERO_MIN, Math.min(ZOOMS[ZOOMS.length - 1], z)) * 100) / 100)
-        }}
-        onTouchEnd={(e) => {
-          if (e.touches.length < 2) pellizco.current = null
-        }}
+        data-pellizco={pellizcando || undefined}
       >
         <div
           ref={lienzo}

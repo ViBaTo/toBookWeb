@@ -36,7 +36,7 @@ export function ListaContactos({ filas }: { filas: FilaContacto[] }) {
           const e = etiquetaContacto(c)
           return (
             <li key={c.telefono}>
-              <Link href={href} className={estilos.fila} aria-current={ruta === href ? 'page' : undefined}>
+              <Link href={href} className={estilos.fila} aria-current={ruta === href || (ruta && decodeURIComponent(ruta) === `/contactos/${c.telefono}`) ? 'page' : undefined}>
                 <span className={estilos.inicial} aria-hidden="true">
                   {iniciales(c.nombre)}
                 </span>

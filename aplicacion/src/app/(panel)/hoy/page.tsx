@@ -10,7 +10,7 @@ import { ahora } from '@/lib/dominio/reloj'
 import { diaRelativo, formatearDia, hhmm, horaEnMadrid, hoyEnMadrid } from '@/lib/dominio/fechas'
 import { agruparDia, delAgente, enCuanto, haceCuanto, loProximo } from '@/lib/dominio/dia'
 import { cifrasDelDia } from '@/lib/dominio/cifras'
-import { origenVisible } from '@/lib/dominio/reservas'
+import { idsSustituidos, origenVisible } from '@/lib/dominio/reservas'
 import { personas } from '@/lib/dominio/textos'
 import { BotonReservaNueva } from '@/componentes/BotonReservaNueva'
 import { Cargando } from '@/componentes/Cargando'
@@ -59,14 +59,19 @@ async function ContenidoHoy() {
   const mapa = mesas && mesas.mesas.length > 0 && turnoMapa ? mapaDelTurno(turnoMapa, mesas.zonas, mesas.mesas, mesas.reservas) : null
   const zonaMapa = mapa ? ([...mapa.zonas].sort((a, b) => b.mesas.length - a.mesas.length)[0] ?? null) : null
 
+  // Un cambio deja la fila vieja cancelada y crea otra: solo se enseña la nueva.
+  const sustituidas = idsSustituidos(recientes)
+  const entradas = recientes.filter((r) => !sustituidas.has(r.id))
+  const queEs = (r: (typeof entradas)[number]) =>
+    r.estado === 'cancelada' ? 'cancelada' : r.estado === 'sin_confirmar' ? 'sin confirmar' : r.sustituye_a ? 'cambiada' : origenVisible(r.origen).toLowerCase()
   const acabaDeEntrar =
-    recientes.length > 0 ? (
+    entradas.length > 0 ? (
       <section aria-labelledby="recien-t" className={estilos.bloque}>
         <h2 className="section-title" id="recien-t">
           Acaba de entrar
         </h2>
         <ul className={estilos.recientes}>
-          {recientes.map((r) => (
+          {entradas.map((r) => (
             <li key={r.id}>
               <Link href={`/reservas/${r.id}`} className={estilos.reciente}>
                 <span className={estilos.recienteIcono} aria-hidden="true">
@@ -77,7 +82,7 @@ async function ContenidoHoy() {
                     {r.nombre} · {personas(r.comensales)}
                   </strong>
                   <span className="sub">
-                    {diaRelativo(r.fecha, hoy)} a las {hhmm(r.hora)} · {r.estado === 'cancelada' ? 'cancelada' : origenVisible(r.origen).toLowerCase()}
+                    {diaRelativo(r.fecha, hoy)} a las {hhmm(r.hora)} · {queEs(r)}
                   </span>
                 </span>
                 <span className={`small ${estilos.recienteHora}`}>{r.creado_en ? haceCuanto(r.creado_en, t) : ''}</span>

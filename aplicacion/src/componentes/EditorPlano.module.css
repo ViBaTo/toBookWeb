@@ -223,3 +223,5 @@
   .mesa, .lienzo { transition: none; }
   .recien, .acciones { animation: none; }
 }
+/* Mientras se pellizca, el plano sigue a los dedos sin animar */
+.caja[data-pellizco] .lienzo, .caja[data-pellizco] .mesa { transition: none; }

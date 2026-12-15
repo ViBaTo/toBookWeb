@@ -51,8 +51,10 @@ async function Contenido({ params }: { params: Promise<{ telefono: string }> }) 
   const hoy = hoyEnMadrid(ahora())
   const numero = telefonoVisible(c.telefono)
   const sustituidos = idsSustituidos(reservas)
-  const vienen = reservas.filter((r) => r.fecha >= hoy && r.estado === 'confirmada').sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora.localeCompare(b.hora))
-  const antes = reservas.filter((r) => !vienen.includes(r))
+  // Lo que viene: todo lo de hoy en adelante (también sin confirmar o cancelado), sin las filas viejas de un cambio.
+  const vienen = reservas.filter((r) => r.fecha >= hoy && !sustituidos.has(r.id)).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora.localeCompare(b.hora))
+  const antes = reservas.filter((r) => r.fecha < hoy)
+  const recortado = reservas.length >= 100 || llamadas.length >= 30
 
   const listaReservas = (rs: typeof reservas) => (
     <ul className="group">
@@ -154,6 +156,8 @@ async function Contenido({ params }: { params: Promise<{ telefono: string }> }) 
           </ul>
         </section>
       ) : null}
+
+      {recortado ? <p className="small">Se enseñan las 100 reservas y las 30 llamadas más recientes.</p> : null}
 
       <div className={estilos.acciones}>
         <a className="btn btn--secondary" href={`tel:${c.telefono}`}>
