@@ -30,8 +30,10 @@ export function mapaDelTurno(turno: Pick<Turno, 'desde' | 'hasta'>, zonas: Zona[
     // Un plano guardado antes de que las mesas largas crecieran con sus plazas puede traer mesas que ahora
     // se pisan: se apartan solo para pintarlas (lo guardado no cambia hasta que el dueño guarde el plano).
     const guardadas = mesas.filter((m) => m.zona_id === z.id).sort(porOrden)
-    const sitios = separar(guardadas.map((m) => ({ clave: m.id, forma: m.forma, plazas: m.plazas, x: m.x, y: m.y })))
-    const deZona = guardadas.map((m, i) => ({ ...m, x: sitios[i].x, y: sitios[i].y, reservas: porMesa.get(m.id) ?? [] }))
+    // En el mismo orden que el editor (de lectura), para que el mapa y el editor las aparten igual.
+    const enLectura = [...guardadas].sort((a, b) => a.y - b.y || a.x - b.x || porOrden(a, b))
+    const sitios = new Map(separar(enLectura.map((m) => ({ clave: m.id, forma: m.forma, plazas: m.plazas, x: m.x, y: m.y }))).map((p) => [p.clave, p]))
+    const deZona = guardadas.map((m) => ({ ...m, x: sitios.get(m.id)?.x ?? m.x, y: sitios.get(m.id)?.y ?? m.y, reservas: porMesa.get(m.id) ?? [] }))
     const desdeX = deZona.length ? Math.min(...deZona.map((m) => m.x)) : 0
     const desdeY = deZona.length ? Math.min(...deZona.map((m) => m.y)) : 0
     return {
