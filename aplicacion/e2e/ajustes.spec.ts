@@ -20,6 +20,8 @@ test.describe('dueño', () => {
     await expect(guardar).toBeDisabled()
     // Hasta que React se engancha a la página, lo escrito no cuenta: se repite hasta que «Guardar» se enciende.
     await expect(async () => {
+      // Vaciar antes: si se escribió antes de engancharse React, repetir lo mismo no avisa del cambio.
+      await page.getByLabel('Cómo llegar').fill('')
       await page.getByLabel('Cómo llegar').fill('Frente al mercado, con aparcamiento en la plaza.')
       await expect(guardar).toBeEnabled({ timeout: 1000 })
     }).toPass()
@@ -34,6 +36,7 @@ test.describe('dueño', () => {
     await page.goto('/ajustes')
     const cerrar = page.getByRole('button', { name: 'Cerrar ese día' })
     await expect(async () => {
+      await page.getByLabel('Día que cierra').fill('')
       await page.getByLabel('Día que cierra').fill('2026-12-19')
       await expect(cerrar).toBeEnabled({ timeout: 1000 })
     }).toPass()

@@ -5,6 +5,7 @@ test('la lista de clientes busca por nombre y abre la ficha con sus reservas', a
   const lista = page.getByRole('list', { name: 'Clientes' })
   await expect(lista.getByRole('link', { name: /Lucía Martín/ })).toBeVisible()
   await expect(async () => {
+    await page.getByLabel('Buscar cliente').fill('')
     await page.getByLabel('Buscar cliente').fill('maria')
     await expect(lista.getByRole('link', { name: /Lucía Martín/ })).toHaveCount(0, { timeout: 1000 })
   }).toPass()
@@ -23,7 +24,9 @@ test('la nota del cliente se guarda', async ({ page }) => {
   await page.getByRole('button', { name: 'Añadir nota' }).click()
   await page.getByRole('textbox', { name: 'Nota del cliente' }).fill('Le gusta la mesa de la ventana.')
   await page.getByRole('button', { name: 'Guardar nota' }).click()
-  await expect(page.getByText('Le gusta la mesa de la ventana.')).toBeVisible()
+  // «Editar nota» solo sale cuando el servidor ha dicho que está guardada.
+  await expect(page.getByRole('button', { name: 'Editar nota' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Nota del cliente' }).getByText('Le gusta la mesa de la ventana.')).toBeVisible()
   await page.reload()
   await expect(page.getByText('Le gusta la mesa de la ventana.').first()).toBeVisible()
 })
