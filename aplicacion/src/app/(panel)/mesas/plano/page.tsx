@@ -44,11 +44,13 @@ async function ContenidoPlano() {
     )
   }
   return (
-    <>
+    <div className={estilos.ancho}>
       {cabecera}
       <h1 className="large-title">{datos.mesas.length > 0 ? 'Cambiar plano' : 'Dibujar el plano'}</h1>
-      <p className="sub">Escribe cada mesa y cuántas personas caben. Las mesas salen en el plano en el mismo orden que aquí.</p>
+      <p className="sub">
+        Dibuja {datos.local.nombre} como es: pon las mesas, arrástralas a su sitio y dile a cada una cuántas sillas tiene. Una zona por sala o terraza.
+      </p>
       <EditorPlano inicial={borradorDelPlano(datos.zonas, datos.mesas)} />
-    </>
+    </div>
   )
 }

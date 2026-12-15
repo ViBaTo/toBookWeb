@@ -15,3 +15,6 @@
 .zona { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: var(--tap); margin-bottom: -0.5px; white-space: nowrap; font-weight: 600; color: var(--ink-2); border-bottom: 2px solid transparent; }
 .zona span { font-weight: 400; font-variant-numeric: tabular-nums; }
 .zona[aria-current='true'] { color: var(--ink); border-bottom-color: var(--ink); }
+
+/* Dibujar el plano: en el iPad o el ordenador la pantalla se sale de la columna del móvil */
+.ancho { --ancho: min(1120px, calc(100vw - 2 * var(--gutter))); width: var(--ancho); margin-left: calc(50% - var(--ancho) / 2); }

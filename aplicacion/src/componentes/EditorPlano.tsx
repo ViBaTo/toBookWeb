@@ -1,8 +1,23 @@
 'use client'
 import { useRouter } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition, type KeyboardEvent, type PointerEvent } from 'react'
 import { guardarPlano } from '@/acciones/mesas'
-import { claveNueva, problemaDelPlano, siguienteNombre, type Forma, type MesaBorrador, type ZonaBorrador } from '@/lib/dominio/mesas'
+import {
+  anchoDe,
+  choca,
+  claveNueva,
+  dentro,
+  huecoCerca,
+  LADO_PLANO,
+  problemaDelPlano,
+  siguienteNombre,
+  sillasDe,
+  tamanoVisible,
+  type Forma,
+  type MesaBorrador,
+  type ZonaBorrador,
+} from '@/lib/dominio/mesas'
+import { Hoja } from './Hoja'
 import { Icono } from './Icono'
 import estilos from './EditorPlano.module.css'
 
@@ -12,24 +27,174 @@ const FORMAS: { valor: Forma; texto: string }[] = [
   { valor: 'larga', texto: 'Larga' },
 ]
 
-/** El dueño escribe sus zonas y mesas; al guardar, toBook vuelve a dar mesa a las reservas que vienen. */
+/** Lo que se puede poner en el plano de un toque. */
+const PALETA: { texto: string; plazas: number; forma: Forma }[] = [
+  { texto: 'Mesa de 2', plazas: 2, forma: 'cuadrada' },
+  { texto: 'Mesa de 4', plazas: 4, forma: 'cuadrada' },
+  { texto: 'Redonda de 6', plazas: 6, forma: 'redonda' },
+  { texto: 'Larga de 8', plazas: 8, forma: 'larga' },
+]
+
+const ZONAS_TIPICAS = ['Sala', 'Terraza', 'Salón', 'Reservado', 'Barra', 'Comedor', 'Planta alta']
+
+const plazasTexto = (n: number) => (n === 1 ? '1 plaza' : `${n} plazas`)
+
+type Arrastre = { clave: string; dx: number; dy: number; x: number; y: number; valido: boolean }
+type Inicio = { clave: string; px: number; py: number; x: number; y: number; celda: number; moviendo: boolean }
+type Abierta = { tipo: 'mesa'; clave: string } | { tipo: 'zona'; nueva: boolean } | null
+
+/**
+ * El dueño dibuja su local con el dedo: zonas (sala, terraza…), mesas que se arrastran por el
+ * plano y sillas que se ven alrededor. Al guardar, toBook vuelve a dar mesa a las reservas que vienen.
+ */
 export function EditorPlano({ inicial }: { inicial: ZonaBorrador[] }) {
   const router = useRouter()
   const [zonas, setZonas] = useState<ZonaBorrador[]>(inicial)
+  const [activa, setActiva] = useState<string>(inicial[0]?.clave ?? '')
+  const [elegida, setElegida] = useState<string | null>(null)
+  const [abierta, setAbierta] = useState<Abierta>(null)
+  const [arrastre, ponerArrastre] = useState<Arrastre | null>(null)
+  const arrastreActual = useRef<Arrastre | null>(null)
+  const setArrastre = (a: Arrastre | null) => {
+    arrastreActual.current = a
+    ponerArrastre(a)
+  }
+  const [recien, setRecien] = useState<string | null>(null)
+  const [cambiado, setCambiado] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
   const [guardando, empezar] = useTransition()
+  const inicio = useRef<Inicio | null>(null)
+  const trasArrastre = useRef(false)
+  const lienzo = useRef<HTMLDivElement>(null)
+  const caja = useRef<HTMLDivElement>(null)
 
-  const cambiarZona = (clave: string, cambio: (z: ZonaBorrador) => ZonaBorrador) => setZonas((zs) => zs.map((z) => (z.clave === clave ? cambio(z) : z)))
-  const cambiarMesa = (zona: string, mesa: string, cambio: Partial<MesaBorrador>) =>
-    cambiarZona(zona, (z) => ({ ...z, mesas: z.mesas.map((m) => (m.clave === mesa ? { ...m, ...cambio } : m)) }))
-  const anadirMesa = (zona: string) =>
-    setZonas((zs) =>
-      zs.map((z) =>
-        z.clave === zona ? { ...z, mesas: [...z.mesas, { clave: claveNueva(), nombre: siguienteNombre(zs), plazas: 4, forma: 'cuadrada', x: 0, y: 0 }] } : z,
-      ),
+  const zona = zonas.find((z) => z.clave === activa) ?? zonas[0]
+  const mesas = zona?.mesas ?? []
+  const fantasma = arrastre ? mesas.map((m) => (m.clave === arrastre.clave ? { ...m, x: arrastre.x, y: arrastre.y } : m)) : mesas
+  const { columnas, filas } = tamanoVisible(fantasma)
+  const totalMesas = zonas.reduce((s, z) => s + z.mesas.length, 0)
+  const totalPlazas = zonas.reduce((s, z) => s + z.mesas.reduce((t, m) => t + m.plazas, 0), 0)
+
+  // Que no se pierda un plano a medio dibujar al cerrar la pestaña.
+  useEffect(() => {
+    if (!cambiado) return
+    const avisar = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', avisar)
+    return () => window.removeEventListener('beforeunload', avisar)
+  }, [cambiado])
+
+  useEffect(() => {
+    if (!aviso) return
+    const t = setTimeout(() => setAviso(null), 2600)
+    return () => clearTimeout(t)
+  }, [aviso])
+
+  const cambiar = (fn: (zs: ZonaBorrador[]) => ZonaBorrador[]) => {
+    setZonas(fn)
+    setCambiado(true)
+    setError(null)
+  }
+  const cambiarMesas = (fn: (ms: MesaBorrador[]) => MesaBorrador[]) => cambiar((zs) => zs.map((z) => (z.clave === zona.clave ? { ...z, mesas: fn(z.mesas) } : z)))
+
+  /** Cambia una mesa; si al crecer pisa a otra, se aparta al hueco más cercano. */
+  const cambiarMesa = (clave: string, cambio: Partial<MesaBorrador>) =>
+    cambiarMesas((ms) =>
+      ms.map((m) => {
+        if (m.clave !== clave) return m
+        const nueva = { ...m, ...cambio }
+        if (dentro(nueva, nueva.x, nueva.y) && !choca(ms, nueva, nueva.x, nueva.y)) return nueva
+        const sitio = huecoCerca(ms, nueva, nueva.x, nueva.y)
+        return sitio ? { ...nueva, ...sitio } : m
+      }),
     )
-  const anadirZona = () =>
-    setZonas((zs) => [...zs, { clave: claveNueva(), nombre: zs.some((z) => z.nombre.trim().toLowerCase() === 'terraza') ? '' : 'Terraza', mesas: [] }])
+
+  /** Lado de una casilla en píxeles (lo fija el CSS: 52 en el móvil, 64 en el iPad). */
+  const celda = () => {
+    const v = lienzo.current ? parseFloat(getComputedStyle(lienzo.current).getPropertyValue('--celda')) : NaN
+    return v > 0 ? v : 52
+  }
+
+  /** Pone una mesa nueva en el primer hueco cerca de lo que se ve del plano. */
+  const anadir = (p: (typeof PALETA)[number]) => {
+    const c = celda()
+    const desdeX = Math.floor((caja.current?.scrollLeft ?? 0) / c)
+    const desdeY = Math.floor((caja.current?.scrollTop ?? 0) / c)
+    const base = { clave: claveNueva(), nombre: siguienteNombre(zonas), plazas: p.plazas, forma: p.forma }
+    const sitio = huecoCerca(mesas, base, desdeX + 1, desdeY + 1)
+    if (!sitio) return setAviso(`En ${zona.nombre || 'esta zona'} ya no cabe otra mesa.`)
+    cambiarMesas((ms) => [...ms, { ...base, ...sitio }])
+    setRecien(base.clave)
+    setElegida(base.clave)
+    setAviso(`Mesa ${base.nombre} puesta. Arrástrala a su sitio.`)
+  }
+
+  // ─── Arrastrar con el dedo (o el ratón) ─────────────────────────────────────────────
+  const alPulsar = (e: PointerEvent<HTMLButtonElement>, m: MesaBorrador) => {
+    if (e.button !== 0) return
+    trasArrastre.current = false
+    e.currentTarget.setPointerCapture(e.pointerId)
+    inicio.current = { clave: m.clave, px: e.clientX, py: e.clientY, x: m.x, y: m.y, celda: celda(), moviendo: false }
+  }
+  const alMover = (e: PointerEvent<HTMLButtonElement>, m: MesaBorrador) => {
+    const i = inicio.current
+    if (!i || i.clave !== m.clave) return
+    const dx = e.clientX - i.px
+    const dy = e.clientY - i.py
+    if (!i.moviendo && Math.hypot(dx, dy) < 6) return
+    i.moviendo = true
+    const ancho = anchoDe(m)
+    const x = Math.max(0, Math.min(LADO_PLANO - ancho, Math.round(i.x + dx / i.celda)))
+    const y = Math.max(0, Math.min(LADO_PLANO - 1, Math.round(i.y + dy / i.celda)))
+    setArrastre({ clave: m.clave, dx, dy, x, y, valido: !choca(mesas, m, x, y) })
+    setElegida(m.clave)
+  }
+  const alSoltar = () => {
+    const i = inicio.current
+    inicio.current = null
+    if (!i?.moviendo) return
+    trasArrastre.current = true
+    const a = arrastreActual.current
+    setArrastre(null)
+    if (a?.valido && (a.x !== i.x || a.y !== i.y)) cambiarMesa(a.clave, { x: a.x, y: a.y })
+    else if (a && !a.valido) setAviso('Ahí ya hay otra mesa.')
+  }
+  const alCancelar = () => {
+    inicio.current = null
+    setArrastre(null)
+  }
+  const alTocar = (m: MesaBorrador) => {
+    if (trasArrastre.current) {
+      trasArrastre.current = false
+      return
+    }
+    setElegida(m.clave)
+    setAbierta({ tipo: 'mesa', clave: m.clave })
+  }
+  /** Con el teclado: las flechas mueven la mesa una casilla. */
+  const alTecla = (e: KeyboardEvent<HTMLButtonElement>, m: MesaBorrador) => {
+    const paso = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+    if (!paso) return
+    e.preventDefault()
+    const x = m.x + paso[0]
+    const y = m.y + paso[1]
+    if (dentro(m, x, y) && !choca(mesas, m, x, y)) cambiarMesa(m.clave, { x, y })
+  }
+
+  // ─── Zonas ──────────────────────────────────────────────────────────────────────────
+  const anadirZona = (nombre: string) => {
+    const clave = claveNueva()
+    cambiar((zs) => [...zs, { clave, nombre, mesas: [] }])
+    setActiva(clave)
+    setElegida(null)
+    setAbierta(null)
+  }
+  const quitarZona = () => {
+    const resto = zonas.filter((z) => z.clave !== zona.clave)
+    cambiar(() => resto)
+    setActiva(resto[0]?.clave ?? '')
+    setAbierta(null)
+  }
 
   const guardar = () => {
     const problema = problemaDelPlano(zonas)
@@ -38,110 +203,342 @@ export function EditorPlano({ inicial }: { inicial: ZonaBorrador[] }) {
     empezar(async () => {
       const r = await guardarPlano(zonas)
       if (!r.ok) return setError(r.texto)
+      setCambiado(false)
       router.push('/mesas')
       router.refresh()
     })
   }
 
+  const mesaAbierta = abierta?.tipo === 'mesa' ? mesas.find((m) => m.clave === abierta.clave) : undefined
+
   return (
     <div className={estilos.editor}>
-      {zonas.map((z) => (
-        <section key={z.clave} className={estilos.zona} aria-label={z.nombre.trim() || 'Zona sin nombre'}>
-          <div className={estilos.cabeza}>
-            <label className={estilos.nombreZona}>
-              <span className="visually-hidden">Nombre de la zona</span>
-              <input
-                className="field__input"
-                value={z.nombre}
-                maxLength={40}
-                placeholder="Sala, Terraza…"
-                onChange={(e) => cambiarZona(z.clave, (x) => ({ ...x, nombre: e.target.value }))}
-              />
-            </label>
-            {zonas.length > 1 ? (
+      <div className={estilos.zonas} role="tablist" aria-label="Zonas del local">
+        {zonas.map((z) => {
+          const sel = z.clave === zona?.clave
+          return (
+            <button
+              key={z.clave}
+              type="button"
+              role="tab"
+              aria-selected={sel}
+              className={`${estilos.zona} ${sel ? estilos.zonaSel : ''}`}
+              onClick={() => {
+                if (sel) setAbierta({ tipo: 'zona', nueva: false })
+                else {
+                  setActiva(z.clave)
+                  setElegida(null)
+                }
+              }}
+            >
+              <span>{z.nombre.trim() || 'Sin nombre'}</span>
+              <small>
+                {z.mesas.length} · {z.mesas.reduce((s, m) => s + m.plazas, 0)} pl.
+              </small>
+              {sel ? <span className={estilos.lapiz} aria-hidden="true">✎</span> : null}
+            </button>
+          )
+        })}
+        {zonas.length < 20 ? (
+          <button type="button" className={estilos.zonaNueva} onClick={() => setAbierta({ tipo: 'zona', nueva: true })}>
+            <Icono nombre="plus" pequeno />
+            Zona
+          </button>
+        ) : null}
+      </div>
+
+      <div className={estilos.paleta} aria-label="Añadir al plano">
+        {PALETA.map((p) => (
+          <button key={p.texto} type="button" className={estilos.pieza} onClick={() => anadir(p)} disabled={!zona}>
+            <span className={estilos.muestra} style={{ ['--w' as string]: anchoDe(p) }} aria-hidden="true">
+              <Dibujo forma={p.forma} plazas={p.plazas} />
+            </span>
+            {p.texto}
+          </button>
+        ))}
+      </div>
+
+      <div ref={caja} className={estilos.caja}>
+        <div
+          ref={lienzo}
+          className={estilos.lienzo}
+          style={{ ['--cols' as string]: columnas, ['--filas' as string]: filas }}
+          role="group"
+          aria-label={`Plano de ${zona?.nombre || 'la zona'}. Arrastra las mesas; toca una para cambiarla.`}
+          onPointerDown={(e) => {
+            if (e.target === e.currentTarget) setElegida(null)
+          }}
+        >
+          {arrastre ? (
+            <span
+              className={`${estilos.huella} ${arrastre.valido ? '' : estilos.huellaMal}`}
+              style={{ ['--x' as string]: arrastre.x, ['--y' as string]: arrastre.y, ['--w' as string]: anchoDe(mesas.find((m) => m.clave === arrastre.clave) ?? { forma: 'cuadrada', plazas: 1 }) }}
+              aria-hidden="true"
+            />
+          ) : null}
+          {mesas.map((m) => {
+            const a = arrastre?.clave === m.clave ? arrastre : null
+            return (
               <button
+                key={m.clave}
                 type="button"
-                className={`btn btn--text ${estilos.quitar}`}
-                onClick={() => setZonas((zs) => zs.filter((x) => x.clave !== z.clave))}
+                className={[estilos.mesa, elegida === m.clave ? estilos.elegida : '', a ? estilos.arrastrando : '', recien === m.clave ? estilos.recien : ''].join(' ')}
+                style={{
+                  ['--x' as string]: m.x,
+                  ['--y' as string]: m.y,
+                  ['--w' as string]: anchoDe(m),
+                  transform: a ? `translate(${a.dx}px, ${a.dy}px) scale(1.06)` : undefined,
+                }}
+                aria-label={`Mesa ${m.nombre}, ${plazasTexto(m.plazas)}, ${m.forma}. Columna ${m.x + 1}, fila ${m.y + 1}.`}
+                onPointerDown={(e) => alPulsar(e, m)}
+                onPointerMove={(e) => alMover(e, m)}
+                onPointerUp={alSoltar}
+                onPointerCancel={alCancelar}
+                onClick={() => alTocar(m)}
+                onKeyDown={(e) => alTecla(e, m)}
+                onAnimationEnd={() => setRecien(null)}
               >
-                Quitar zona
+                <Dibujo forma={m.forma} plazas={m.plazas} nombre={m.nombre} />
               </button>
-            ) : null}
-          </div>
-          <ul className="group">
-            {z.mesas.map((m) => (
-              <li key={m.clave} className={estilos.mesa}>
-                <label className={estilos.nombreMesa}>
-                  <span className="visually-hidden">Nombre de la mesa</span>
-                  <input className="field__input" value={m.nombre} maxLength={12} onChange={(e) => cambiarMesa(z.clave, m.clave, { nombre: e.target.value })} />
-                </label>
-                <span className={estilos.stepper}>
-                  <button
-                    type="button"
-                    aria-label={`Una plaza menos en la mesa ${m.nombre}`}
-                    disabled={m.plazas <= 1}
-                    onClick={() => cambiarMesa(z.clave, m.clave, { plazas: m.plazas - 1 })}
-                  >
-                    −
-                  </button>
-                  <output aria-live="polite">{m.plazas === 1 ? '1 plaza' : `${m.plazas} plazas`}</output>
-                  <button
-                    type="button"
-                    aria-label={`Una plaza más en la mesa ${m.nombre}`}
-                    disabled={m.plazas >= 40}
-                    onClick={() => cambiarMesa(z.clave, m.clave, { plazas: m.plazas + 1 })}
-                  >
-                    +
-                  </button>
-                </span>
-                <label className={estilos.forma}>
-                  <span className="visually-hidden">Forma de la mesa {m.nombre}</span>
-                  <select className="field__input" value={m.forma} onChange={(e) => cambiarMesa(z.clave, m.clave, { forma: e.target.value as Forma })}>
-                    {FORMAS.map((f) => (
-                      <option key={f.valor} value={f.valor}>
-                        {f.texto}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  className={estilos.borrar}
-                  aria-label={`Quitar la mesa ${m.nombre}`}
-                  onClick={() => cambiarZona(z.clave, (x) => ({ ...x, mesas: x.mesas.filter((y) => y.clave !== m.clave) }))}
-                >
-                  <Icono nombre="x" pequeno />
-                </button>
-              </li>
-            ))}
-            <li>
-              <button type="button" className={estilos.anadir} onClick={() => anadirMesa(z.clave)}>
-                <Icono nombre="plus" pequeno />
-                Añadir mesa
-              </button>
-            </li>
-          </ul>
-        </section>
-      ))}
+            )
+          })}
+          {mesas.length === 0 ? <p className={estilos.vacio}>Toca «Mesa de 4» para poner la primera mesa de {zona?.nombre || 'esta zona'}.</p> : null}
+        </div>
+      </div>
 
-      {zonas.length < 20 ? (
-        <button type="button" className={`btn btn--text ${estilos.otraZona}`} onClick={anadirZona}>
-          <Icono nombre="plus" pequeno />
-          Añadir zona
+      <p className={`small ${estilos.ayuda}`}>
+        Arrastra cada mesa a su sitio. Tócala para cambiar el nombre, las sillas o la forma. Toca la zona para cambiarle el nombre.
+      </p>
+
+      <div className={estilos.pie}>
+        <p className={estilos.resumen}>
+          <strong>{totalMesas} mesas</strong> · {plazasTexto(totalPlazas)}
+          {zonas.length > 1 ? ` en ${zonas.length} zonas` : ''}
+        </p>
+        {error ? (
+          <p className={estilos.error} role="alert">
+            {error}
+          </p>
+        ) : null}
+        <button type="button" className={`btn btn--primary ${estilos.guardar}`} disabled={guardando || !cambiado} onClick={guardar}>
+          {guardando ? 'Guardando…' : cambiado ? 'Guardar plano' : 'Guardado'}
         </button>
-      ) : null}
-
-      <p className={`small ${estilos.aviso}`}>
+      </div>
+      <p className={`small ${estilos.nota}`}>
         Al guardar, toBook vuelve a repartir las mesas de las reservas que vienen. Las que habéis puesto a mano se quedan donde están si su mesa sigue en el plano.
       </p>
-      {error ? (
-        <p className={estilos.error} role="alert">
-          {error}
+
+      {aviso ? (
+        <p className={estilos.aviso} role="status">
+          {aviso}
         </p>
       ) : null}
-      <button type="button" className="btn btn--primary btn--block" disabled={guardando} onClick={guardar}>
-        {guardando ? 'Guardando…' : 'Guardar plano'}
-      </button>
+
+      {mesaAbierta ? (
+        <HojaMesa
+          mesa={mesaAbierta}
+          alCambiar={(c) => cambiarMesa(mesaAbierta.clave, c)}
+          alDuplicar={() => {
+            const copia = { ...mesaAbierta, id: undefined, clave: claveNueva(), nombre: siguienteNombre(zonas) }
+            const sitio = huecoCerca(mesas, copia, mesaAbierta.x + anchoDe(mesaAbierta), mesaAbierta.y)
+            if (!sitio) return setAviso('Ya no cabe otra mesa.')
+            cambiarMesas((ms) => [...ms, { ...copia, ...sitio }])
+            setRecien(copia.clave)
+            setElegida(copia.clave)
+            setAbierta(null)
+          }}
+          alQuitar={() => {
+            cambiarMesas((ms) => ms.filter((x) => x.clave !== mesaAbierta.clave))
+            setElegida(null)
+            setAbierta(null)
+          }}
+          alCerrar={() => setAbierta(null)}
+        />
+      ) : null}
+      {abierta?.tipo === 'zona' ? (
+        <HojaZona
+          nueva={abierta.nueva}
+          zona={abierta.nueva ? null : zona}
+          usadas={zonas.map((z) => z.nombre.trim().toLowerCase())}
+          puedeQuitar={zonas.length > 1}
+          alCrear={anadirZona}
+          alRenombrar={(nombre) => cambiar((zs) => zs.map((z) => (z.clave === zona.clave ? { ...z, nombre } : z)))}
+          alQuitar={quitarZona}
+          alCerrar={() => setAbierta(null)}
+        />
+      ) : null}
     </div>
+  )
+}
+
+/** La mesa vista desde arriba con sus sillas alrededor. */
+function Dibujo({ forma, plazas, nombre }: { forma: Forma; plazas: number; nombre?: string }) {
+  return (
+    <span className={`${estilos.dibujo} ${forma === 'redonda' ? estilos.redonda : ''}`}>
+      {sillasDe({ forma, plazas }).map((s, i) => (
+        <i key={i} className={estilos.silla} style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%`, transform: `translate(-50%, -50%) rotate(${s.giro}deg)` }} />
+      ))}
+      <span className={estilos.tablero}>
+        {nombre !== undefined ? (
+          <>
+            <b>{nombre}</b>
+            {plazas > 16 ? <small>{plazas}</small> : null}
+          </>
+        ) : null}
+      </span>
+    </span>
+  )
+}
+
+function HojaMesa({
+  mesa,
+  alCambiar,
+  alDuplicar,
+  alQuitar,
+  alCerrar,
+}: {
+  mesa: MesaBorrador
+  alCambiar: (c: Partial<MesaBorrador>) => void
+  alDuplicar: () => void
+  alQuitar: () => void
+  alCerrar: () => void
+}) {
+  return (
+    <Hoja titulo={`Mesa ${mesa.nombre || ''}`.trim()} alCerrar={alCerrar} cerrarTexto="Listo">
+      <div className={estilos.vista} aria-hidden="true">
+        <span className={estilos.vistaMesa} style={{ ['--w' as string]: anchoDe(mesa) }}>
+          <Dibujo forma={mesa.forma} plazas={mesa.plazas} nombre={mesa.nombre} />
+        </span>
+      </div>
+
+      <label className={estilos.campo}>
+        <span className={estilos.etiqueta}>Nombre</span>
+        <input className="field__input" value={mesa.nombre} maxLength={12} onChange={(e) => alCambiar({ nombre: e.target.value })} />
+      </label>
+
+      <div className={estilos.campo}>
+        <span className={estilos.etiqueta} id="sillas-t">
+          Sillas
+        </span>
+        <div className={estilos.sillas} role="group" aria-labelledby="sillas-t">
+          <button type="button" className={estilos.paso} aria-label="Una silla menos" disabled={mesa.plazas <= 1} onClick={() => alCambiar({ plazas: mesa.plazas - 1 })}>
+            −
+          </button>
+          <output aria-live="polite">{plazasTexto(mesa.plazas)}</output>
+          <button type="button" className={estilos.paso} aria-label="Una silla más" disabled={mesa.plazas >= 40} onClick={() => alCambiar({ plazas: mesa.plazas + 1 })}>
+            +
+          </button>
+        </div>
+        <div className={estilos.rapidas}>
+          {[2, 4, 6, 8, 10, 12].map((n) => (
+            <button key={n} type="button" aria-pressed={mesa.plazas === n} onClick={() => alCambiar({ plazas: n })}>
+              {n}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className={estilos.campo}>
+        <span className={estilos.etiqueta} id="forma-t">
+          Forma
+        </span>
+        <div className={estilos.formas} role="radiogroup" aria-labelledby="forma-t">
+          {FORMAS.map((f) => (
+            <button key={f.valor} type="button" role="radio" aria-checked={mesa.forma === f.valor} onClick={() => alCambiar({ forma: f.valor })}>
+              <span className={estilos.muestra} style={{ ['--w' as string]: f.valor === 'larga' ? 2 : 1 }} aria-hidden="true">
+                <Dibujo forma={f.valor} plazas={f.valor === 'larga' ? 8 : 4} />
+              </span>
+              {f.texto}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className={estilos.accionesMesa}>
+        <button type="button" className="btn btn--secondary" onClick={alDuplicar}>
+          Duplicar mesa
+        </button>
+        <button type="button" className={`btn btn--text ${estilos.peligro}`} onClick={alQuitar}>
+          Quitar mesa
+        </button>
+      </div>
+    </Hoja>
+  )
+}
+
+function HojaZona({
+  nueva,
+  zona,
+  usadas,
+  puedeQuitar,
+  alCrear,
+  alRenombrar,
+  alQuitar,
+  alCerrar,
+}: {
+  nueva: boolean
+  zona: ZonaBorrador | null
+  usadas: string[]
+  puedeQuitar: boolean
+  alCrear: (nombre: string) => void
+  alRenombrar: (nombre: string) => void
+  alQuitar: () => void
+  alCerrar: () => void
+}) {
+  const [nombre, setNombre] = useState(zona?.nombre ?? '')
+  const ideas = ZONAS_TIPICAS.filter((z) => !usadas.includes(z.toLowerCase()))
+  const listo = () => {
+    const n = nombre.trim()
+    if (nueva) {
+      if (n) alCrear(n)
+      else alCerrar()
+    } else {
+      alRenombrar(nombre)
+      alCerrar()
+    }
+  }
+  return (
+    <Hoja
+      titulo={nueva ? 'Zona nueva' : 'Zona'}
+      alCerrar={listo}
+      cerrarTexto={nueva ? 'Cancelar' : 'Listo'}
+      pie={
+        nueva ? (
+          <button type="button" className="btn btn--primary btn--block" disabled={!nombre.trim()} onClick={listo}>
+            Añadir zona
+          </button>
+        ) : undefined
+      }
+    >
+      <label className={estilos.campo}>
+        <span className={estilos.etiqueta}>Nombre de la zona</span>
+        <input
+          className="field__input"
+          value={nombre}
+          maxLength={40}
+          placeholder="Sala, Terraza…"
+          onChange={(e) => setNombre(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') listo()
+          }}
+        />
+      </label>
+      {ideas.length > 0 ? (
+        <div className={estilos.rapidas}>
+          {ideas.map((z) => (
+            <button key={z} type="button" aria-pressed={nombre === z} onClick={() => setNombre(z)}>
+              {z}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {!nueva && puedeQuitar ? (
+        <div className={estilos.accionesMesa}>
+          <button type="button" className={`btn btn--text ${estilos.peligro}`} onClick={alQuitar}>
+            Quitar {zona?.nombre.trim() || 'la zona'} y sus {zona?.mesas.length ?? 0} mesas
+          </button>
+        </div>
+      ) : null}
+    </Hoja>
   )
 }

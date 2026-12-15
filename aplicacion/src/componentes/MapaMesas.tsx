@@ -62,7 +62,7 @@ export function MapaMesas({ mapa, zonaId }: { mapa: Mapa; zonaId: string | null 
             className={estilos.plano}
             role="list"
             aria-label={`Plano de ${zona.nombre}`}
-            style={{ gridTemplateColumns: `repeat(${zona.columnas}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${zona.filas}, 52px)` }}
+            style={{ gridTemplateColumns: `repeat(${zona.columnas}, minmax(${zona.columnas > 6 ? '60px' : '0'}, 1fr))`, gridTemplateRows: `repeat(${zona.filas}, 52px)` }}
           >
             {zona.mesas.map((m) => {
               const r = m.reservas[0]
@@ -74,7 +74,7 @@ export function MapaMesas({ mapa, zonaId }: { mapa: Mapa; zonaId: string | null 
                   type="button"
                   role="listitem"
                   className={clases}
-                  style={{ gridColumn: `${m.x + 1} / span ${ancho}`, gridRow: m.y + 1 }}
+                  style={{ gridColumn: `${m.x - zona.desdeX + 1} / span ${ancho}`, gridRow: m.y - zona.desdeY + 1 }}
                   aria-label={etiqueta(m)}
                   onClick={() => setAbierta(r ? { tipo: 'reserva', reserva: r } : { tipo: 'libre', mesa: m })}
                 >
