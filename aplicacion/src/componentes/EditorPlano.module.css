@@ -47,6 +47,7 @@
   border: 1px solid var(--line); border-radius: var(--r-card);
   background: var(--bg-soft);
   overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
 }
 .lienzo {
   position: relative;
@@ -58,7 +59,27 @@
   background-position: calc(var(--celda) / -2) calc(var(--celda) / -2);
   transition: width .2s ease, height .2s ease;
 }
-.vacio { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--sp-6); margin: 0; text-align: center; color: var(--ink-2); pointer-events: none; }
+.vacio { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-4); padding: var(--sp-6); text-align: center; color: var(--ink-2); pointer-events: none; }
+.vacio p { margin: 0; max-width: 42ch; }
+.plantillas { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); pointer-events: auto; }
+.plantillas button {
+  display: grid; gap: 2px; min-width: 150px; padding: 10px 14px; text-align: left;
+  border: 1px solid var(--line); border-radius: var(--r-field); background: var(--bg); color: var(--ink); cursor: pointer;
+}
+.plantillas button:hover { border-color: var(--ink-2); }
+.plantillas button .small { color: var(--ink-2); }
+
+/* Tirador de la mesa larga: se arrastra a los lados para hacerla más larga o más corta */
+.tirador {
+  position: absolute; z-index: 3;
+  left: calc(var(--x) * var(--celda) - 10px);
+  top: calc(var(--y) * var(--celda) + var(--celda) / 2 - 16px);
+  width: 20px; height: 32px; border-radius: 10px;
+  background: var(--bg); border: 1px solid var(--line); box-shadow: var(--shadow-float);
+  cursor: ew-resize; touch-action: none;
+}
+.tirador::before { content: ''; position: absolute; left: 50%; top: 8px; bottom: 8px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink-2); }
+.tirador:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 .mesa, .huella {
   position: absolute;
@@ -146,6 +167,10 @@
   border: 1px solid var(--line); border-radius: var(--r-card);
   background: var(--surface); box-shadow: var(--shadow-float);
 }
+@media (min-width: 768px) {
+  .pie { bottom: calc(var(--sp-4) + env(safe-area-inset-bottom, 0px)); }
+  .aviso { left: calc(50% + var(--lateral) / 2); bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+}
 .resumen { margin: 0; font-size: var(--fs-sub); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .resumen strong { color: var(--ink); }
 .guardar { flex: 1 0 160px; max-width: 280px; margin-left: auto; }
@@ -198,3 +223,5 @@
   .mesa, .lienzo { transition: none; }
   .recien, .acciones { animation: none; }
 }
+/* Mientras se pellizca, el plano sigue a los dedos sin animar */
+.caja[data-pellizco] .lienzo, .caja[data-pellizco] .mesa { transition: none; }

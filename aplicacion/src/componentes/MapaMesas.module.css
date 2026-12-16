@@ -54,3 +54,28 @@
 .elegir button small { font-weight: 400; color: var(--ink-2); font-size: var(--fs-small); }
 .elegir button[disabled] { opacity: 0.4; }
 .acciones { display: grid; gap: var(--sp-2); margin-top: var(--sp-4); }
+
+/* Mesa que corresponde a la reserva señalada en la lista */
+.resaltada { outline: 3px solid var(--brand); outline-offset: 2px; }
+
+/* Plano con las reservas del turno al lado (pestaña Mesas) */
+.conLista { display: block; }
+.columnaPlano { min-width: 0; }
+.listaTurno :global(.section-title) { margin: var(--sp-4) 0 var(--sp-2); }
+.filasTurno { border-top: 0.5px solid var(--line); }
+.filasTurno li { border-bottom: 0.5px solid var(--line); }
+.filaTurno {
+  display: grid; grid-template-columns: var(--col-time) minmax(0, 1fr) minmax(0, max-content); align-items: center; gap: var(--sp-3);
+  width: 100%; min-height: 56px; padding: var(--sp-2) var(--sp-2) var(--sp-2) 0; text-align: left;
+}
+.filaTurno time { padding-left: var(--sp-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.filaNombre { display: flex; flex-direction: column; min-width: 0; }
+.filaNombre strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filaMesa { max-width: 14ch; font-size: var(--fs-sub); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.filaSin { font-size: var(--fs-sub); font-weight: 600; color: var(--wait); white-space: nowrap; }
+.filaResaltada, .filasTurno li:hover { background: var(--brand-soft); }
+.irZona { display: inline-flex; min-height: var(--tap); align-items: center; padding: 0 0 var(--sp-1) calc(var(--col-time) + var(--sp-3)); color: var(--brand); font-weight: 600; }
+@media (min-width: 1024px) {
+  .conLista { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 0 40px; align-items: start; }
+  .listaTurno { position: sticky; top: var(--sp-4); }
+}

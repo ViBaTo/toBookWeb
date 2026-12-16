@@ -10,6 +10,8 @@ import { personas } from '@/lib/dominio/textos'
 import { Cargando } from '@/componentes/Cargando'
 import { FilaDia, Numeros } from '@/componentes/Cifras'
 import { FilaLocalGrupo } from '@/componentes/FilaLocalGrupo'
+import { SoloAncho } from '@/componentes/SoloAncho'
+import { TablaGrupo } from '@/componentes/TablaGrupo'
 import estilos from '../cifras.module.css'
 
 export const metadata = { title: 'Todos los locales · toBook' }
@@ -58,7 +60,7 @@ async function ContenidoGrupo() {
   const pendientesTotal = Object.values(datos.pendientes).reduce((s, n) => s + n, 0)
 
   return (
-    <>
+    <div className={`ancho ${estilos.grupo}`}>
       <h1 className="large-title">Cifras</h1>
       <nav className={estilos.segmento} aria-label="Ver">
         <Link href="/cifras">{sesion.activo.nombre}</Link>
@@ -92,11 +94,17 @@ async function ContenidoGrupo() {
         <h2 className="section-title" id="g-locales-t">
           Hoy por local
         </h2>
-        <ul className="group">
-          {filas.map((f) => (
-            <FilaLocalGrupo key={f.local.id} fila={f} />
-          ))}
-        </ul>
+        <SoloAncho
+          sino={
+            <ul className="group">
+              {filas.map((f) => (
+                <FilaLocalGrupo key={f.local.id} fila={f} />
+              ))}
+            </ul>
+          }
+        >
+          <TablaGrupo filas={filas} />
+        </SoloAncho>
         <p className="group__footer">Toca un local para ver su día.</p>
       </section>
 
@@ -124,6 +132,6 @@ async function ContenidoGrupo() {
         />
         <p className="group__footer">Sin contar hoy. {semana.delAgente} reservas las cogió el agente.</p>
       </section>
-    </>
+    </div>
   )
 }

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   anchoDe,
+  colocarPiezas,
+  PLANTILLAS,
+  plazasDeLarga,
   borradorDelPlano,
   choca,
   dentro,
@@ -181,5 +184,32 @@ describe('editar el plano', () => {
     expect(siguienteNombre([{ clave: 'a', nombre: 'Sala', mesas: [m('1'), m('2')] }])).toBe('3')
     expect(siguienteNombre([{ clave: 'a', nombre: 'Sala', mesas: [m('1'), m('3')] }])).toBe('2')
     expect(siguienteNombre([{ clave: 'a', nombre: 'Sala', mesas: [m('T1'), m('2')] }])).toBe('1')
+  })
+})
+
+describe('plantillas y mesas que se estiran', () => {
+  it('coloca una plantilla en filas con pasillo, sin pisar nada', () => {
+    let n = 0
+    const { mesas, fuera } = colocarPiezas([], PLANTILLAS[0].piezas, (ya) => String(ya.length + 1), () => `k${++n}`)
+    expect(fuera).toBe(0)
+    expect(mesas).toHaveLength(12)
+    for (const m of mesas) expect(choca(mesas, m, m.x, m.y)).toBe(false)
+    expect(new Set(mesas.map((m) => m.nombre)).size).toBe(12)
+    // Pasillo: dos mesas seguidas de la misma fila no se tocan.
+    const fila = mesas.filter((m) => m.y === mesas[0].y).sort((a, b) => a.x - b.x)
+    for (let i = 1; i < fila.length; i++) expect(fila[i].x).toBeGreaterThan(fila[i - 1].x + anchoDe(fila[i - 1]))
+  })
+  it('una plantilla nueva va debajo de lo que ya hay', () => {
+    let n = 0
+    const ya: MesaBorrador[] = [{ clave: 'a', nombre: '1', forma: 'cuadrada', plazas: 4, x: 3, y: 4 }]
+    const { mesas } = colocarPiezas(ya, PLANTILLAS[1].piezas, (t) => String(t.length + 1), () => `k${++n}`)
+    expect(mesas.slice(1).every((m) => m.y >= 6)).toBe(true)
+  })
+  it('las plazas de una larga según su largo', () => {
+    expect(plazasDeLarga(2)).toBe(8)
+    expect(plazasDeLarga(3)).toBe(12)
+    expect(plazasDeLarga(5)).toBe(20)
+    expect(plazasDeLarga(8)).toBe(32)
+    for (const w of [3, 4, 5, 6, 7, 8]) expect(anchoDe({ forma: 'larga', plazas: plazasDeLarga(w) })).toBe(w)
   })
 })

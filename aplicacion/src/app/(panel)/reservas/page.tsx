@@ -16,6 +16,8 @@ import { Medidor } from '@/componentes/Medidor'
 import { TiraDeDias } from '@/componentes/TiraDeDias'
 import { Vacio } from '@/componentes/Vacio'
 import { Icono } from '@/componentes/Icono'
+import { Semana } from '@/componentes/Semana'
+import { SoloAncho } from '@/componentes/SoloAncho'
 import estilos from './reservas.module.css'
 
 export const metadata = { title: 'Reservas · toBook' }
@@ -40,7 +42,8 @@ async function ContenidoReservas({ searchParams }: { searchParams: Busqueda }) {
   const texto = (q ?? '').trim()
 
   return (
-    <>
+    <div className={`ancho ${estilos.columnas}`}>
+      <div className={estilos.principal}>
       <div className={estilos.titulo}>
         <h1 className="large-title">Reservas</h1>
         {!texto && dia >= hoy ? <BotonReservaNueva hoy={hoy} horaAhora={horaEnMadrid(t)} dia={dia} /> : null}
@@ -54,7 +57,15 @@ async function ContenidoReservas({ searchParams }: { searchParams: Busqueda }) {
         {!texto && dia !== hoy ? <input type="hidden" name="dia" value={dia} /> : null}
       </form>
       {texto ? <Resultados localId={sesion.activo.id} texto={texto} /> : <Dia localId={sesion.activo.id} dia={dia} hoy={hoy} />}
-    </>
+      </div>
+      {texto ? null : (
+        <SoloAncho>
+          <aside className={estilos.lado}>
+            <Semana localId={sesion.activo.id} dia={dia} hoy={hoy} />
+          </aside>
+        </SoloAncho>
+      )}
+    </div>
   )
 }
 

@@ -14,11 +14,13 @@ import estilos from './MapaMesas.module.css'
 type Abierta = { tipo: 'reserva'; reserva: ReservaConMesa } | { tipo: 'libre'; mesa: MesaEnMapa }
 
 /** El plano de una zona con lo que ha puesto toBook, las reservas sin mesa y la hoja para cambiar de mesa. */
-export function MapaMesas({ mapa, zonaId }: { mapa: Mapa; zonaId: string | null }) {
+export function MapaMesas({ mapa, zonaId, conLista = false, enlaceZona }: { mapa: Mapa; zonaId: string | null; conLista?: boolean; enlaceZona?: Record<string, string> }) {
   const router = useRouter()
   const [ocupado, empezar] = useTransition()
   const [abierta, setAbierta] = useState<Abierta | null>(null)
   const [aviso, setAviso] = useState<{ texto: string; deshacer?: () => void } | null>(null)
+  // La mesa que se resalta al pasar por una reserva de la lista (y la reserva al pasar por su mesa).
+  const [resaltada, setResaltada] = useState<string | null>(null)
   const zona = mapa.zonas.find((z) => z.id === zonaId) ?? null
   const mesaDe = (id: string | null) => mapa.zonas.flatMap((z) => z.mesas).find((m) => m.id === id) ?? null
   const zonaDe = (m: MesaEnMapa) => mapa.zonas.find((z) => z.id === m.zona_id)?.nombre ?? ''
@@ -52,7 +54,7 @@ export function MapaMesas({ mapa, zonaId }: { mapa: Mapa; zonaId: string | null 
     return `${base}, ocupada: ${hhmm(r.hora)}, ${r.nombre}, ${personas(r.comensales)}${r.mesa_a_mano ? '. Puesta a mano' : ''}`
   }
 
-  return (
+  const plano = (
     <>
       {zona ? (
         zona.mesas.length === 0 ? (
@@ -67,7 +69,7 @@ export function MapaMesas({ mapa, zonaId }: { mapa: Mapa; zonaId: string | null 
             {zona.mesas.map((m) => {
               const r = m.reservas[0]
               const ancho = anchoDe(m)
-              const clases = [estilos.mesa, m.forma === 'redonda' ? estilos.redonda : '', r ? estilos.ocupada : '', r?.mesa_a_mano ? estilos.mano : ''].join(' ')
+              const clases = [estilos.mesa, m.forma === 'redonda' ? estilos.redonda : '', r ? estilos.ocupada : '', r?.mesa_a_mano ? estilos.mano : '', resaltada === m.id ? estilos.resaltada : ''].join(' ')
               return (
                 <button
                   key={m.id}
@@ -77,6 +79,8 @@ export function MapaMesas({ mapa, zonaId }: { mapa: Mapa; zonaId: string | null 
                   style={{ gridColumn: `${m.x - zona.desdeX + 1} / span ${ancho}`, gridRow: m.y - zona.desdeY + 1 }}
                   aria-label={etiqueta(m)}
                   onClick={() => setAbierta(r ? { tipo: 'reserva', reserva: r } : { tipo: 'libre', mesa: m })}
+                  onPointerEnter={() => setResaltada(m.id)}
+                  onPointerLeave={() => setResaltada((x) => (x === m.id ? null : x))}
                 >
                   <span className={estilos.n}>
                     {m.nombre} <small>· {m.plazas}</small>
@@ -111,7 +115,7 @@ export function MapaMesas({ mapa, zonaId }: { mapa: Mapa; zonaId: string | null 
         </span>
       </p>
 
-      {mapa.sinMesa.length > 0 ? (
+      {mapa.sinMesa.length > 0 && !conLista ? (
         <section aria-labelledby="sin-t">
           <h2 className="section-title" id="sin-t">
             Sin mesa · {mapa.sinMesa.length}
@@ -141,6 +145,64 @@ export function MapaMesas({ mapa, zonaId }: { mapa: Mapa; zonaId: string | null 
         </section>
       ) : null}
 
+    </>
+  )
+
+  // Todas las reservas del turno por hora, cada una con su mesa (o «Sin mesa»).
+  const delTurno = conLista
+    ? [...mapa.zonas.flatMap((z) => z.mesas.flatMap((m) => m.reservas)), ...mapa.sinMesa].sort((a, b) => a.hora.localeCompare(b.hora) || a.nombre.localeCompare(b.nombre, 'es'))
+    : []
+  const lista = conLista ? (
+    <section aria-labelledby="turno-t" className={estilos.listaTurno}>
+      <h2 className="section-title" id="turno-t">
+        Reservas del turno · {delTurno.length}
+      </h2>
+      {delTurno.length === 0 ? <p className="sub">No hay reservas en este turno.</p> : null}
+      <ul className={estilos.filasTurno}>
+        {delTurno.map((r) => {
+          const m = mesaDe(r.mesa_id)
+          const enOtra = m && zona && m.zona_id !== zona.id
+          const donde = m ? `Mesa ${m.nombre}${enOtra ? ` · ${zonaDe(m)}` : ''}` : 'Sin mesa'
+          return (
+            <li key={r.id} className={m && resaltada === m.id ? estilos.filaResaltada : ''}>
+              <button
+                type="button"
+                className={estilos.filaTurno}
+                onClick={() => setAbierta({ tipo: 'reserva', reserva: r })}
+                onPointerEnter={() => setResaltada(m?.id ?? null)}
+                onPointerLeave={() => setResaltada(null)}
+                onFocus={() => setResaltada(m?.id ?? null)}
+                onBlur={() => setResaltada(null)}
+              >
+                <time>{hhmm(r.hora)}</time>
+                <span className={estilos.filaNombre}>
+                  <strong>{r.nombre}</strong>
+                  <span className="sub">{personas(r.comensales)}</span>
+                </span>
+                <span className={m ? estilos.filaMesa : estilos.filaSin}>{donde}</span>
+              </button>
+              {enOtra && enlaceZona?.[m.zona_id] ? (
+                <Link className={`small ${estilos.irZona}`} href={enlaceZona[m.zona_id]}>
+                  Ver {zonaDe(m)}
+                </Link>
+              ) : null}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  ) : null
+
+  return (
+    <>
+      {conLista ? (
+        <div className={estilos.conLista}>
+          <div className={estilos.columnaPlano}>{plano}</div>
+          {lista}
+        </div>
+      ) : (
+        plano
+      )}
       <p className={`small ${estilos.nota}`}>
         toBook da a cada reserva la mesa libre más pequeña donde caben. Si pone «terraza» en la nota, busca primero en la terraza. Si mueves una reserva, toBook ya no la cambia.
       </p>

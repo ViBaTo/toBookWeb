@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { cambiosEntre, diasTexto, problemaDeTurnos, turnosParaGuardar } from './ajustes'
 import { formatearDia, hoyEnMadrid, horaEnMadrid, instanteMadrid, minutosHasta, esFecha, diaSemana } from './fechas'
 import { etiquetaDeHora, horasDeTurno, ocupacionDeTurno, turnosDelDia } from './turnos'
 import { estadoVisible, idsSustituidos, llamadaDeReserva, origenVisible, reservaViva } from './reservas'
-import { duracion, resultadoDeLlamada } from './llamadas'
+import { conversacion, duracion, minutero, queHizo, quienLlamo, resultadoDeLlamada, telefonoVisible } from './llamadas'
 import { avisoDeAforo, avisoDeRegla, personas, textoDeMotivo } from './textos'
 import { casaLola, reserva, sabado } from './fixtures.test-util'
+import { delAgente, haceCuanto } from './dia'
 
 describe('fechas en Madrid', () => {
   it('a las 00:30 de Madrid ya es el día siguiente (riesgo 3)', () => {
@@ -107,5 +109,91 @@ describe('textos', () => {
     expect(avisoDeRegla('grupo_grande', { grupo_max: 10 })?.lineas[0]).toBe('Pasa del grupo máximo de 10. Si te cabe, guárdala igualmente.')
     expect(avisoDeRegla('cerrado', {})).toBeNull()
     expect(textoDeMotivo('lo_que_sea')).toBe('No se ha podido guardar. Inténtalo otra vez.')
+  })
+})
+
+describe('Hoy como tablero', () => {
+  const ahora = new Date('2026-12-12T17:00:00Z')
+  it('dice cuánto hace que entró una reserva', () => {
+    expect(haceCuanto('2026-12-12T16:59:40Z', ahora)).toBe('Ahora')
+    expect(haceCuanto('2026-12-12T16:55:00Z', ahora)).toBe('Hace 5 min')
+    expect(haceCuanto('2026-12-12T14:00:00Z', ahora)).toBe('Hace 3 h')
+    expect(haceCuanto('2026-12-11T12:00:00Z', ahora)).toBe('Ayer')
+    expect(haceCuanto('2026-12-09T12:00:00Z', ahora)).toBe('Hace 3 días')
+  })
+  it('cuenta las reservas vivas que cogió el agente', () => {
+    const filas = [
+      { reserva: reserva({ origen: 'agente' }), estado: 'confirmada' },
+      { reserva: reserva({ origen: 'agente' }), estado: 'cancelada' },
+      { reserva: reserva({ origen: 'personal' }), estado: 'confirmada' },
+      { reserva: reserva({ origen: 'agente' }), estado: 'sin_confirmar' },
+    ]
+    expect(delAgente(filas)).toBe(2)
+  })
+})
+
+describe('Llamadas', () => {
+  it('clasifica lo que hizo el agente', () => {
+    expect(queHizo(['reserva'])).toBe('reserva')
+    expect(queHizo(['sin_confirmar'])).toBe('reserva')
+    expect(queHizo(['cambio', 'recado'])).toBe('cambio')
+    expect(queHizo(['cancelacion'])).toBe('cancelacion')
+    expect(queHizo(['recado'])).toBe('recado')
+    expect(queHizo([])).toBe('nada')
+  })
+  it('enseña el teléfono legible y quién llamó', () => {
+    expect(telefonoVisible('+34600000021')).toBe('600 00 00 21')
+    expect(telefonoVisible('960322413')).toBe('960 32 24 13')
+    expect(telefonoVisible('+447700900123')).toBe('+447700900123')
+    expect(telefonoVisible(null)).toBe('Número oculto')
+    expect(quienLlamo({ tipo: 'phone_call', desde: '+34600000021', nombre: 'Lucía Martín' })).toBe('Lucía Martín')
+    expect(quienLlamo({ tipo: 'web_call', desde: null, nombre: null })).toBe('Prueba desde la web')
+  })
+  it('lee la conversación y aguanta lo que no entiende', () => {
+    const t = conversacion([
+      { role: 'agent', content: 'Buenas, le atiende toBook.', words: [{ word: 'Buenas', start: 0.4 }] },
+      { role: 'user', content: ' Quería reservar. ', words: [] },
+      { role: 'tool_call_invocation', content: 'x' },
+      { role: 'user', content: '' },
+      null,
+    ])
+    expect(t).toEqual([
+      { quien: 'Agente', texto: 'Buenas, le atiende toBook.', segundo: 0.4 },
+      { quien: 'Cliente', texto: 'Quería reservar.', segundo: null },
+    ])
+    expect(conversacion('nada')).toEqual([])
+    expect(minutero(92)).toBe('1:32')
+    expect(minutero(5.7)).toBe('0:05')
+  })
+})
+
+describe('ajustes', () => {
+  it('dice los días como se dicen en la sala', () => {
+    expect(diasTexto([1, 2, 3, 4, 5])).toBe('L a V')
+    expect(diasTexto([6, 7])).toBe('S y D')
+    expect(diasTexto([1, 3, 5])).toBe('L, X, V')
+    expect(diasTexto([7, 1, 2, 3, 4, 5, 6])).toBe('Todos los días')
+  })
+  it('avisa de turnos vacíos, al revés o que se pisan', () => {
+    expect(problemaDeTurnos([])).toMatch(/al menos un turno/)
+    expect(problemaDeTurnos([{ dias: [], desde: '13:00', hasta: '16:00', aforo: 40 }])).toMatch(/ningún día/)
+    expect(problemaDeTurnos([{ dias: [1], desde: '16:00', hasta: '13:00', aforo: 40 }])).toMatch(/acaba antes/)
+    expect(problemaDeTurnos([{ dias: [1], desde: '13:00', hasta: '16:00', aforo: 0 }])).toMatch(/aforo/)
+    expect(
+      problemaDeTurnos([
+        { dias: [1, 2], desde: '13:00', hasta: '16:00', aforo: 40 },
+        { dias: [2], desde: '15:30', hasta: '17:00', aforo: 40 },
+      ])
+    ).toMatch(/1 y 2 se pisan/)
+    expect(
+      problemaDeTurnos([
+        { dias: [1, 2], desde: '13:00:00', hasta: '16:00:00', aforo: 40 },
+        { dias: [1, 2], desde: '20:00', hasta: '23:30', aforo: 40 },
+      ])
+    ).toBeNull()
+  })
+  it('manda los turnos limpios y solo lo que cambia', () => {
+    expect(turnosParaGuardar([{ dias: [3, 1, 1], desde: '13:00:00', hasta: '16:00:00', aforo: 4 }])).toEqual([{ dias: [1, 3], desde: '13:00', hasta: '16:00', aforo: 4 }])
+    expect(cambiosEntre({ a: 1, b: [1] }, { a: 1, b: [1, 2] })).toEqual({ b: [1, 2] })
   })
 })

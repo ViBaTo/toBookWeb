@@ -17,4 +17,3 @@
 .zona[aria-current='true'] { color: var(--ink); border-bottom-color: var(--ink); }
 
 /* Dibujar el plano: en el iPad o el ordenador la pantalla se sale de la columna del móvil */
-.ancho { --ancho: min(1120px, calc(100vw - 2 * var(--gutter))); width: var(--ancho); margin-left: calc(50% - var(--ancho) / 2); }

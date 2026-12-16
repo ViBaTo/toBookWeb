@@ -8,7 +8,7 @@ test('Hoy enseña la ocupación, los pendientes y las 15 filas', async ({ page }
   await expect(page.getByText('Casi lleno')).toBeVisible()
   await expect(page.getByRole('heading', { name: /Pendientes\s*2/ })).toBeVisible()
   await expect(page.locator('li.row-res')).toHaveCount(15)
-  await expect(page.getByText('María del Carmen Fernández-Villaverde')).toBeVisible()
+  await expect(page.locator('li.row-res').getByText('María del Carmen Fernández-Villaverde')).toBeVisible()
   await expect(page.getByText('En 2 h 30 min')).toBeVisible()
   await sinDesbordar(page)
 })
@@ -52,12 +52,29 @@ test('otra sesión apunta una reserva y aparece sin recargar (riesgo 4)', async 
     body: JSON.stringify({ local_id: IDS.casaLola, fecha: '2026-12-12', hora: '22:45', comensales: 2, nombre: 'Rocío Vega', telefono: '600000080' }),
   })
   expect(r.ok).toBe(true)
-  await expect(page.getByText('Rocío Vega')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('li.row-res').getByText('Rocío Vega')).toBeVisible({ timeout: 15_000 })
 })
 
 test('a 360 px no hay desplazamiento lateral', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 })
   await page.goto('/hoy')
   await expect(page.locator('li.row-res').first()).toBeVisible()
+  await sinDesbordar(page)
+})
+
+test('el tablero: cifras del día y «Acaba de entrar»', async ({ page }) => {
+  await page.goto('/hoy')
+  await expect(page.getByRole('heading', { name: 'Acaba de entrar' })).toBeVisible()
+  await expect(page.getByText('Del agente')).toBeVisible()
+})
+
+test('en el iPad en horizontal, lo de hoy y lo que entra van lado a lado', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await page.goto('/hoy')
+  await expect(page.locator('li.row-res').first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Acaba de entrar' })).toBeVisible()
+  const lista = await page.locator('li.row-res').first().boundingBox()
+  const recien = await page.getByRole('heading', { name: 'Acaba de entrar' }).boundingBox()
+  expect(recien!.x).toBeGreaterThan(lista!.x + lista!.width - 1)
   await sinDesbordar(page)
 })

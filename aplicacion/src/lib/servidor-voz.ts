@@ -17,6 +17,8 @@ export type RutaPanel =
   | '/panel/bloquear-turno'
   | '/panel/mesa'
   | '/panel/plano'
+  | '/panel/ajustes'
+  | '/panel/usuarios'
 
 export type Respuesta<T> = { tipo: 'ok'; datos: T } | { tipo: 'sin_sesion' } | { tipo: 'no_disponible' } | { tipo: 'duda' }
 

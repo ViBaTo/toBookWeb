@@ -42,6 +42,21 @@ export function loProximo(reservas: Reserva[], fecha: string, ahora: Date): { re
   return candidatas[0] ?? null
 }
 
+/** Cuánto hace que pasó algo, para «Acaba de entrar»: «Ahora», «Hace 5 min», «Hace 2 h», «Ayer». */
+export function haceCuanto(instante: string, ahora: Date): string {
+  const min = Math.floor((ahora.getTime() - new Date(instante).getTime()) / 60000)
+  if (min < 1) return 'Ahora'
+  if (min < 60) return `Hace ${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `Hace ${h} h`
+  return h < 48 ? 'Ayer' : `Hace ${Math.floor(h / 24)} días`
+}
+
+/** Cuántas de las reservas vivas de un día cogió el agente (lo que toBook le ha quitado de encima al restaurante). */
+export function delAgente(filas: { reserva: Reserva; estado: string }[]): number {
+  return filas.filter((f) => f.reserva.origen === 'agente' && f.estado !== 'cancelada').length
+}
+
 export function enCuanto(minutos: number): string {
   if (minutos < 1) return 'Ahora'
   if (minutos < 60) return `En ${minutos} min`

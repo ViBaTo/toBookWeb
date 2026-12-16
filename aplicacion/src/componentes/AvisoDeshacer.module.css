@@ -14,3 +14,7 @@
 @media (min-width: 600px) {
   .toast { left: 50%; right: auto; width: calc(var(--app-max) - var(--sp-5)); transform: translateX(-50%); }
 }
+/* Sin barra de abajo: el aviso baja y se centra en el contenido, no en la pantalla entera */
+@media (min-width: 768px) {
+  .toast { left: calc(50% + var(--lateral) / 2); bottom: calc(var(--sp-5) + env(safe-area-inset-bottom, 0px)); }
+}

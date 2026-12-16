@@ -1,10 +1,4 @@
-export const metadata = { title: 'Contactos · toBook' }
-
+/** La lista la pinta el layout; sin cliente elegido no hay ficha. */
 export default function Contactos() {
-  return (
-    <>
-      <h1 className="large-title">Contactos</h1>
-      <p className="sub">Todavía no está. Llega en la siguiente tanda.</p>
-    </>
-  )
+  return null
 }

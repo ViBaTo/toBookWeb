@@ -260,3 +260,65 @@ export function siguienteNombre(zonas: ZonaBorrador[]): string {
   while (usados.has(String(n))) n++
   return String(n)
 }
+
+// ─── Plantillas de salón ─────────────────────────────────────────────────────────────
+
+export type Plantilla = { clave: string; texto: string; detalle: string; piezas: { forma: Forma; plazas: number }[] }
+
+const repetir = (n: number, p: { forma: Forma; plazas: number }) => Array.from({ length: n }, () => ({ ...p }))
+
+/** Salones típicos para empezar de un toque; luego cada mesa se mueve o se cambia como cualquier otra. */
+export const PLANTILLAS: Plantilla[] = [
+  {
+    clave: 'comedor',
+    texto: 'Comedor',
+    detalle: '4 de 2, 6 de 4 y 2 redondas de 6',
+    piezas: [...repetir(4, { forma: 'cuadrada', plazas: 2 }), ...repetir(6, { forma: 'cuadrada', plazas: 4 }), ...repetir(2, { forma: 'redonda', plazas: 6 })],
+  },
+  { clave: 'terraza', texto: 'Terraza', detalle: '8 mesas de 4', piezas: repetir(8, { forma: 'cuadrada', plazas: 4 }) },
+  {
+    clave: 'grupos',
+    texto: 'Salón de grupos',
+    detalle: '2 de 20 y 3 de 8',
+    piezas: [...repetir(2, { forma: 'larga', plazas: 20 }), ...repetir(3, { forma: 'larga', plazas: 8 })],
+  },
+]
+
+/**
+ * Pone unas mesas nuevas en filas con pasillo (una casilla entre mesas y una fila libre entre
+ * filas), por debajo de lo que ya hay. Lo que no quepa así va al hueco libre más cercano; lo que
+ * no quepa en ningún sitio se queda fuera (se devuelve cuántas).
+ */
+export function colocarPiezas(
+  mesas: MesaBorrador[],
+  piezas: { forma: Forma; plazas: number }[],
+  nombre: (ya: MesaBorrador[]) => string,
+  clave: () => string,
+): { mesas: MesaBorrador[]; fuera: number } {
+  const todas = [...mesas]
+  let y = mesas.length ? Math.max(...mesas.map((m) => m.y)) + 2 : 1
+  let x = 1
+  let fuera = 0
+  for (const p of piezas) {
+    const nueva = { clave: clave(), nombre: '', forma: p.forma, plazas: p.plazas, x: 0, y: 0 }
+    const w = anchoDe(nueva)
+    if (x + w > LADO_PLANO - 1) {
+      x = 1
+      y += 2
+    }
+    const sitio = y < LADO_PLANO && dentro(nueva, x, y) && !choca(todas, nueva, x, y) ? { x, y } : huecoCerca(todas, nueva, x, Math.min(y, LADO_PLANO - 1))
+    if (!sitio) {
+      fuera++
+      continue
+    }
+    const puesta = { ...nueva, ...sitio, nombre: nombre(todas) }
+    todas.push(puesta)
+    if (sitio.x === x && sitio.y === y) x += w + 1
+  }
+  return { mesas: todas, fuera }
+}
+
+/** Plazas de una mesa larga de `w` casillas (la inversa de anchoDe para las largas). */
+export function plazasDeLarga(w: number): number {
+  return w <= 2 ? 8 : Math.min(PLAZAS_MAX, w * 4)
+}

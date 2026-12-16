@@ -21,3 +21,14 @@ li + li .local::before { content: ""; position: absolute; top: 0; left: var(--sp
 .barra { display: block; height: 3px; background: var(--line); overflow: hidden; }
 .barra span { display: block; height: 100%; background: var(--ink); }
 .barra span[data-lleno] { background: var(--wait); }
+
+/* Todos los locales en pantalla ancha: hoy y la semana arriba, la tabla de locales a todo lo ancho, luego los próximos días */
+@media (min-width: 1024px) {
+  .grupo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--sp-8); align-items: start; }
+  .grupo > h1, .grupo > nav { grid-column: 1 / -1; }
+  .grupo > nav { max-width: 480px; }
+  .grupo > section[aria-labelledby='g-hoy-t'] { order: 1; }
+  .grupo > section[aria-labelledby='g-semana-t'] { order: 2; }
+  .grupo > section[aria-labelledby='g-locales-t'] { order: 3; grid-column: 1 / -1; }
+  .grupo > section[aria-labelledby='g-proximos-t'] { order: 4; grid-column: 1 / -1; }
+}

@@ -8,7 +8,6 @@ import { esFecha, formatearDia, horaEnMadrid, hoyEnMadrid } from '@/lib/dominio/
 import { turnosDelDia } from '@/lib/dominio/turnos'
 import { mapaDelTurno } from '@/lib/dominio/mesas'
 import { Cargando } from '@/componentes/Cargando'
-import { Icono } from '@/componentes/Icono'
 import { Vacio } from '@/componentes/Vacio'
 import { MapaMesas } from '@/componentes/MapaMesas'
 import estilos from './mesas.module.css'
@@ -39,10 +38,6 @@ async function ContenidoMesas({ searchParams }: { searchParams: Busqueda }) {
   const cabecera = (
     <>
       <p className={`topbar__day ${estilos.dia}`}>
-        <Link href="/hoy" className={estilos.volver}>
-          <Icono nombre="chev-left" pequeno />
-          Hoy
-        </Link>
         <time dateTime={dia}>{formatearDia(dia, 'largo')}</time>
       </p>
       <div className={estilos.titulo}>
@@ -103,7 +98,7 @@ async function ContenidoMesas({ searchParams }: { searchParams: Busqueda }) {
   }
 
   return (
-    <>
+    <div className="ancho">
       {cabecera}
       {turnos.length > 1 ? (
         <nav className={estilos.turnos} aria-label="Turno">
@@ -127,7 +122,7 @@ async function ContenidoMesas({ searchParams }: { searchParams: Busqueda }) {
           ))}
         </nav>
       ) : null}
-      <MapaMesas mapa={mapa} zonaId={zona?.id ?? null} />
-    </>
+      <MapaMesas mapa={mapa} zonaId={zona?.id ?? null} conLista enlaceZona={Object.fromEntries(mapa.zonas.map((z) => [z.id, enlace({ zona: z.id })]))} />
+    </div>
   )
 }
