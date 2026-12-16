@@ -1,0 +1,4 @@
+.cargando { padding-top: var(--sp-4); }
+.fila { display: grid; grid-template-columns: var(--col-time) 1fr; column-gap: var(--sp-3); padding: var(--sp-3) 0; }
+.hora, .texto { display: block; height: var(--sp-3); border-radius: var(--r-tag); background: var(--bg-soft); }
+.hora { width: 40px; }

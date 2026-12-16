@@ -1,0 +1,13 @@
+.lista { margin-top: var(--sp-5); }
+.fila {
+  position: relative;
+  display: flex; align-items: center; gap: var(--sp-3);
+  width: 100%; min-height: var(--tap);
+  padding: var(--sp-3) var(--sp-4);
+  text-align: left;
+}
+li + li .fila::before { content: ""; position: absolute; top: 0; left: calc(var(--sp-4) + 24px + var(--sp-3)); right: 0; border-top: 0.5px solid var(--line); }
+.fila > svg { color: var(--ink-2); }
+.fila[aria-current="true"] { font-weight: 600; }
+.fila[aria-current="true"] > svg:last-child { color: var(--brand); }
+.nombre { flex: 1; overflow-wrap: anywhere; }

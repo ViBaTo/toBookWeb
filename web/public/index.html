@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>toBook · Reservas por teléfono para restaurantes</title>
+<meta name="description" content="toBook contesta las llamadas que no puedes coger en pleno servicio, da mesa según tus turnos y te deja la reserva en el móvil. 249 € al mes por local, sin permanencia.">
+<meta name="theme-color" content="#0E0C0A">
+<link rel="canonical" href="https://www.tobook.ai/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="toBook · Reservas por teléfono para restaurantes">
+<meta property="og:description" content="Cuando no puedes coger el teléfono, toBook apunta la reserva.">
+<meta property="og:url" content="https://www.tobook.ai/">
+<meta property="og:image" content="https://www.tobook.ai/img/photo-f86312672.jpg">
+<link rel="icon" type="image/png" href="/img/logo-toBook.png">
+<link rel="stylesheet" href="/site.css">
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+<a class="skip" href="#contenido">Saltar al contenido</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-tel" viewBox="0 0 24 24"><path d="M6.2 3.8h2.6l1.6 4.3-2.1 1.4a11.5 11.5 0 0 0 6.2 6.2l1.4-2.1 4.3 1.6v2.6a1.8 1.8 0 0 1-1.9 1.8C10.8 19.1 4.9 13.2 4.4 5.7a1.8 1.8 0 0 1 1.8-1.9z"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-senal" viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx=".8" fill="currentColor" stroke="none"/><rect x="4.5" y="5.5" width="3" height="6.5" rx=".8" fill="currentColor" stroke="none"/><rect x="9" y="3" width="3" height="9" rx=".8" fill="currentColor" stroke="none"/><rect x="13.5" y="0" width="3" height="12" rx=".8" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pila" viewBox="0 0 26 12"><rect x=".75" y=".75" width="21.5" height="10.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".45"/><rect x="2.5" y="2.5" width="15" height="7" rx="1.6" fill="currentColor" stroke="none"/></symbol>
+</svg>
+
+<nav class="nav" id="nav" aria-label="Principal">
+  <div class="wrap nav__in">
+    <a class="nav__brand" href="/"><img src="/img/logo-toBook.png" width="104" height="49" alt="toBook"></a>
+    <div class="nav__links">
+      <a href="#prueba">Escúchalo</a>
+      <a href="#que-hace">Qué hace</a>
+      <a href="#como">Cómo funciona</a>
+      <a href="#precio">Precio</a>
+      <a href="#preguntas">Preguntas</a>
+      <a href="https://panel.tobook.ai">Entrar</a>
+      <a class="btn btn--light btn--sm" href="#contacto">Prueba toBook</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <img class="hero__img" src="/img/photo-f86312672.jpg"
+       srcset="/img/photo-f86312672-500.jpg 500w, /img/photo-f86312672-960.jpg 960w, /img/photo-f86312672.jpg 1280w"
+       sizes="100vw" width="1280" height="962" alt="Sala de un restaurante pequeño con las mesas puestas para la cena" fetchpriority="high">
+  <div class="wrap hero__in">
+    <div class="hero__copy">
+      <p class="kicker">Reservas por teléfono para restaurantes</p>
+      <h1>Cuando no puedes coger el teléfono, toBook apunta la reserva.</h1>
+      <p class="hero__lead">Un asistente de voz contesta las llamadas que se te escapan en pleno servicio, da mesa según tus turnos y te deja la reserva en el móvil.</p>
+      <div class="hero__actions">
+        <a class="btn btn--light" href="#contacto">Prueba toBook con tu restaurante</a>
+        <a class="hero__call" href="tel:+34960322413">
+          <svg class="icon" aria-hidden="true"><use href="#i-tel"/></svg>
+          O llama y pide mesa: <span class="num">960 32 24 13</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="call" id="llamada" aria-label="Ejemplo de una llamada atendida por toBook">
+      <div class="call__head">
+        <p class="call__venue">La Demo</p>
+        <p class="call__live"><span class="wave" aria-hidden="true"><i style="--w:0"></i><i style="--w:1"></i><i style="--w:2"></i><i style="--w:3"></i><i style="--w:4"></i></span>Llamada en curso</p>
+      </div>
+      <div class="call__turn" style="--i:0"><p class="call__who">Agente</p><p>Buenas, le atiende el asistente virtual de La Demo. ¿En qué le ayudo?</p></div>
+      <div class="call__turn" style="--i:1"><p class="call__who">Cliente</p><p>Quería mesa para cuatro el sábado, a las nueve.</p></div>
+      <div class="call__turn" style="--i:2"><p class="call__who">Agente</p><p>El sábado 12 a las 21:00 tengo sitio para cuatro. ¿A nombre de quién la pongo?</p></div>
+      <div class="call__turn" style="--i:3"><p class="call__who">Cliente</p><p>Lucía Martín. Si puede ser, en la terraza.</p></div>
+      <p class="call__done" style="--i:4"><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>Reserva apuntada: sábado, 21:00, 4 personas</p>
+    </div>
+  </div>
+</header>
+
+<main id="contenido">
+
+  <section class="facts" aria-label="toBook en cuatro datos">
+    <div class="wrap facts__grid">
+      <div class="fact reveal"><p class="fact__n num">24 h</p><p class="fact__t">Contesta a cualquier hora, también con el local cerrado.</p></div>
+      <div class="fact reveal" style="--d:.08s"><p class="fact__n num">7 días</p><p class="fact__t">Es lo que tardas en tenerlo cogiendo llamadas.</p></div>
+      <div class="fact reveal" style="--d:.16s"><p class="fact__n num">30 días</p><p class="fact__t">Guardas la grabación y el texto de cada llamada.</p></div>
+      <div class="fact reveal" style="--d:.24s"><p class="fact__n num">0 €</p><p class="fact__t">De permanencia. Si no te sirve, lo dejas al mes siguiente.</p></div>
+    </div>
+  </section>
+
+  <section id="prueba" class="sec" aria-labelledby="prueba-t">
+    <div class="wrap try__grid">
+      <div class="reveal">
+        <p class="eyebrow">Prueba en directo</p>
+        <h2 id="prueba-t" class="h2">No te lo creas. <span class="muted">Llama y pide mesa.</span></h2>
+        <p class="lead">Al otro lado está La Demo, nuestro restaurante de prueba. Habla como hablaría un cliente tuyo un sábado por la noche.</p>
+        <a class="try__num num" href="tel:+34960322413">
+          <svg class="icon" aria-hidden="true"><use href="#i-tel"/></svg>
+          <span>960 32 24 13</span>
+        </a>
+        <p class="try__hint">La Demo es de prueba: reserva lo que quieras, no va a ningún sitio.</p>
+      </div>
+      <div class="asks reveal" style="--d:.1s">
+        <p class="asks__title">Ponlo en apuros</p>
+        <ul>
+          <li><p class="asks__q">«Mesa para cuatro el sábado a las nueve»</p><p class="asks__a">Mira si caben en ese turno y la apunta.</p></li>
+          <li><p class="asks__q">«¿Me la puedes pasar a las diez?»</p><p class="asks__a">Cambia la reserva sin que tengas que hacer nada.</p></li>
+          <li><p class="asks__q">«Uno de nosotros es celíaco»</p><p class="asks__a">Lo deja escrito en la reserva para que lo sepa cocina.</p></li>
+          <li><p class="asks__q">«¿Abrís el lunes?»</p><p class="asks__a">Sabe tu horario y los días que cierras.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="que-hace" class="sec sec--soft" aria-labelledby="que-t">
+    <div class="wrap">
+      <div class="sec__head reveal">
+        <p class="eyebrow">Qué hace</p>
+        <h2 id="que-t" class="h2">Coge la llamada. <span class="muted">Y te lo deja todo apuntado.</span></h2>
+      </div>
+
+      <div class="feats">
+        <article class="feat">
+          <div class="feat__stage reveal">
+            <div class="phone" role="img" aria-label="Ficha de una llamada en toBook: reserva hecha, grabación y conversación escrita">
+              <div class="phone__screen">
+                <div class="phone__bar" aria-hidden="true"><span class="num">21:02</span><span class="phone__island"></span><span class="phone__sys"><svg><use href="#i-senal"/></svg><svg><use href="#i-pila"/></svg></span></div>
+                <img src="/img/pantalla-llamada.webp" width="780" height="1520" alt="" loading="lazy" decoding="async">
+              </div>
+            </div>
+          </div>
+          <div class="reveal" style="--d:.1s">
+            <p class="feat__n num">01</p>
+            <h3>Reserva, cambia y cancela con tus reglas</h3>
+            <p class="feat__p">toBook conoce tu horario, tus turnos y cuántos caben. Da mesa solo si hay sitio y repite el día y la hora antes de guardar.</p>
+            <ul class="ticks">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>Apunta alergias, tronas y peticiones en la reserva</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>Toma recados de proveedores, quejas y eventos</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>Puedes escuchar cada llamada o leerla escrita</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="feat">
+          <div class="feat__stage reveal">
+            <div class="phone" role="img" aria-label="Pantalla Hoy de toBook: aforo de comida y cena, pendientes y próximas reservas">
+              <div class="phone__screen">
+                <div class="phone__bar" aria-hidden="true"><span class="num">20:35</span><span class="phone__island"></span><span class="phone__sys"><svg><use href="#i-senal"/></svg><svg><use href="#i-pila"/></svg></span></div>
+                <img src="/img/pantalla-hoy.webp" width="780" height="1520" alt="" loading="lazy" decoding="async">
+              </div>
+            </div>
+          </div>
+          <div class="reveal" style="--d:.1s">
+            <p class="feat__n num">02</p>
+            <h3>El día entero, en el móvil de tu equipo</h3>
+            <p class="feat__p">Cada reserva que entra aparece al momento. De un vistazo sabes cómo va la comida, cómo va la cena y qué queda por resolver.</p>
+            <ul class="ticks">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>Cuánto llevas reservado en cada turno</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>Lo pendiente arriba: reservas sin confirmar y recados</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>Tu equipo también apunta reservas a mano</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="feat">
+          <div class="feat__stage reveal">
+            <div class="phone" role="img" aria-label="Mapa de mesas de toBook: la sala con cada mesa y la reserva que tiene">
+              <div class="phone__screen">
+                <div class="phone__bar" aria-hidden="true"><span class="num">20:41</span><span class="phone__island"></span><span class="phone__sys"><svg><use href="#i-senal"/></svg><svg><use href="#i-pila"/></svg></span></div>
+                <img src="/img/pantalla-mesas.webp" width="780" height="1520" alt="" loading="lazy" decoding="async">
+              </div>
+            </div>
+          </div>
+          <div class="reveal" style="--d:.1s">
+            <p class="feat__n num">03</p>
+            <h3>Cada reserva, en su mesa</h3>
+            <p class="feat__p">Dibujas tu sala y tu terraza una vez. toBook pone cada reserva en la mesa libre más pequeña donde caben, y tú la mueves si quieres.</p>
+            <ul class="ticks">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>Sala y terraza, cada una con su plano</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>Si piden terraza, busca primero en la terraza</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>Lo que mueves tú, toBook ya no lo toca</li>
+            </ul>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec night" aria-labelledby="cuidado-t">
+    <div class="wrap">
+      <div class="sec__head reveal">
+        <p class="eyebrow">Con cuidado</p>
+        <h2 id="cuidado-t" class="h2">Si duda, no confirma.</h2>
+        <p class="lead">Una reserva mal apuntada la pagas tú el sábado por la noche. Por eso toBook prefiere avisarte antes que inventarse nada.</p>
+      </div>
+      <div class="rules">
+        <div class="rule reveal"><p class="rule__n num">01</p><h3>Repite el día y la hora</h3><p>Dice la fecha completa en voz alta antes de guardar la reserva.</p></div>
+        <div class="rule reveal" style="--d:.08s"><p class="rule__n num">02</p><h3>No pasa de tu aforo</h3><p>Le dices cuántos caben por turno y de ahí no se mueve.</p></div>
+        <div class="rule reveal" style="--d:.16s"><p class="rule__n num">03</p><h3>Si no lo tiene claro, te avisa</h3><p>Toma el nombre y el teléfono y te deja el recado para que llames tú.</p></div>
+        <div class="rule reveal" style="--d:.24s"><p class="rule__n num">04</p><h3>Lo apagas cuando quieras</h3><p>Quitas el desvío y tu teléfono vuelve a sonar como siempre.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="como" class="sec" aria-labelledby="como-t">
+    <div class="wrap">
+      <div class="sec__head reveal">
+        <p class="eyebrow">Cómo funciona</p>
+        <h2 id="como-t" class="h2">Tú sigues en la cocina. <span class="muted">Las reservas llegan solas.</span></h2>
+      </div>
+      <div class="how__grid">
+        <div class="how__stage reveal"><img class="how__photo" src="/img/photo-f67218624-960.jpg" srcset="/img/photo-f67218624-500.jpg 500w, /img/photo-f67218624-960.jpg 960w" sizes="(min-width: 720px) 50vw, 100vw" width="960" height="640" alt="Dos cocineros trabajando en la cocina durante el servicio" loading="lazy" decoding="async"></div>
+        <ol class="steps reveal" style="--d:.1s">
+          <li><div><h3>Nos cuentas cómo trabajas</h3><p>Horario, turnos, cuántos caben y qué días cierras. Con eso toBook sabe qué mesas puede dar.</p></div></li>
+          <li><div><h3>Lo llamas tú primero</h3><p>Haces una reserva de prueba y oyes cómo atiende. Si algo no te gusta, se cambia antes de empezar.</p></div></li>
+          <li><div><h3>Desvías las llamadas que no coges</h3><p>Tus clientes siguen llamando a tu número de siempre. Si no llegas o comunica, contesta toBook.</p></div></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="precio" class="sec sec--soft" aria-labelledby="precio-t">
+    <div class="wrap price__grid">
+      <div class="reveal">
+        <p class="eyebrow">Precio</p>
+        <h2 id="precio-t" class="h2">Un solo precio. <span class="muted">Por local.</span></h2>
+        <p class="lead">Pagas lo mismo cojas diez llamadas o cien. Sin permanencia: vas mes a mes y lo dejas cuando quieras.</p>
+      </div>
+      <div class="price__box reveal" style="--d:.1s">
+        <p class="price__amount num">249&nbsp;€</p>
+        <p class="price__per">al mes por local · IVA no incluido</p>
+        <ul class="ticks">
+          <li><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>Todas las llamadas que no coges</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>El panel en el móvil de todo tu equipo</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>Mapa de mesas de sala y terraza</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>Grabación y texto de cada llamada</li>
+        </ul>
+        <a class="btn btn--primary btn--block" href="#contacto">Prueba toBook con tu restaurante</a>
+        <p class="price__setup num">Y 300 € de alta, una sola vez</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="preguntas" class="sec" aria-labelledby="preg-t">
+    <div class="wrap faq__grid">
+      <div class="reveal">
+        <p class="eyebrow">Preguntas</p>
+        <h2 id="preg-t" class="h2">Lo que nos preguntan los dueños.</h2>
+      </div>
+      <div class="faq reveal" style="--d:.1s">
+        <details>
+          <summary>¿Tengo que cambiar de número?<svg class="icon" aria-hidden="true"><use href="#i-mas"/></svg></summary>
+          <p>No. Tus clientes llaman al número de siempre. Solo pasan a toBook las llamadas que no coges o que encuentran la línea ocupada.</p>
+        </details>
+        <details>
+          <summary>¿Mis clientes saben que hablan con un asistente?<svg class="icon" aria-hidden="true"><use href="#i-mas"/></svg></summary>
+          <p>Sí. Al descolgar dice que es el asistente virtual de tu restaurante. No se hace pasar por una persona.</p>
+        </details>
+        <details>
+          <summary>¿Qué pasa si no entiende a un cliente?<svg class="icon" aria-hidden="true"><use href="#i-mas"/></svg></summary>
+          <p>No confirma nada. Toma el nombre y el teléfono y te deja el recado para que le llames tú.</p>
+        </details>
+        <details>
+          <summary>Ya uso CoverManager o TheFork. ¿Me sirve?<svg class="icon" aria-hidden="true"><use href="#i-mas"/></svg></summary>
+          <p>Sí, aunque todavía no se conecta con ellos. Le reservas a toBook un cupo de mesas por turno para el teléfono y nunca pasa de ahí.</p>
+        </details>
+        <details>
+          <summary>¿Informa de la carta o de los alérgenos?<svg class="icon" aria-hidden="true"><use href="#i-mas"/></svg></summary>
+          <p>No. Si el cliente dice que tiene una alergia, la apunta en la reserva para que lo sepáis. Tampoco toma pedidos.</p>
+        </details>
+        <details>
+          <summary>¿Y si un día falla?<svg class="icon" aria-hidden="true"><use href="#i-mas"/></svg></summary>
+          <p>Tu teléfono sigue sonando como hoy. Y si quieres pararlo, quitas el desvío tú mismo en un minuto.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section id="contacto" class="close" aria-labelledby="cierre-t">
+    <img class="close__img" src="/img/photo-f86312672-960.jpg" width="960" height="722" alt="" loading="lazy" decoding="async">
+    <div class="wrap close__grid">
+      <div class="reveal">
+        <p class="kicker">Pruébalo con tu restaurante</p>
+        <h2 id="cierre-t">El sábado a las nueve, que no se te escape ninguna mesa.</h2>
+        <p class="close__lead">Déjanos tus datos y te llamamos nosotros. En diez minutos te contamos cómo quedaría en tu local, sin compromiso.</p>
+        <p class="close__call">¿Prefieres oírlo antes? Llama y pide mesa: <a class="num" href="tel:+34960322413">960 32 24 13</a></p>
+      </div>
+
+      <div class="lead-box reveal" style="--d:.1s">
+        <form id="form-contacto" class="lead-form" novalidate>
+          <p class="lead-form__title">Te llamamos</p>
+          <div class="field">
+            <label for="c-nombre">Tu nombre</label>
+            <input id="c-nombre" name="nombre" type="text" autocomplete="name" required minlength="2" maxlength="80">
+          </div>
+          <div class="field">
+            <label for="c-restaurante">Tu restaurante</label>
+            <input id="c-restaurante" name="restaurante" type="text" autocomplete="organization" required minlength="2" maxlength="120">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="c-telefono">Tu teléfono</label>
+              <input id="c-telefono" name="telefono" type="tel" inputmode="tel" autocomplete="tel" required maxlength="30" placeholder="600 000 000">
+            </div>
+            <div class="field field--cp">
+              <label for="c-cp">Código postal</label>
+              <input id="c-cp" name="cp" type="text" inputmode="numeric" autocomplete="postal-code" required pattern="(0[1-9]|[1-4][0-9]|5[0-2])[0-9]{3}" maxlength="5" placeholder="46001">
+            </div>
+          </div>
+          <div class="field">
+            <label for="c-email">Tu correo</label>
+            <input id="c-email" name="email" type="email" inputmode="email" autocomplete="email" required maxlength="120" placeholder="tu@restaurante.com">
+          </div>
+          <div class="field field--trampa" aria-hidden="true">
+            <label for="c-web">No rellenes este campo</label>
+            <input id="c-web" name="web" type="text" tabindex="-1" autocomplete="off">
+          </div>
+          <p class="lead-form__error" id="c-error" role="alert" hidden></p>
+          <button class="btn btn--primary btn--block" type="submit">Que me llamen</button>
+          <p class="lead-form__legal">Solo usamos tus datos para contactar contigo. <a href="/privacidad">Privacidad</a></p>
+        </form>
+        <div class="lead-ok" id="c-ok" role="status" tabindex="-1" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg>
+          <p class="lead-ok__title">Hecho. Te llamamos.</p>
+          <p>Hemos recibido tus datos. Te llamamos en menos de un día laborable.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__in">
+    <img class="foot__logo" src="/img/logo-toBook.png" width="86" height="40" alt="toBook">
+    <p>© 2026 toBook</p>
+    <ul aria-label="Enlaces">
+      <li><a href="https://panel.tobook.ai">Entrar al panel</a></li>
+      <li><a href="/terminos">Términos</a></li>
+      <li><a href="/privacidad">Privacidad</a></li>
+      <li><a href="mailto:info@tobook.ai">info@tobook.ai</a></li>
+    </ul>
+    <p class="foot__credits">Fotos: Joanbanjo, <a href="https://commons.wikimedia.org/wiki/File:Interior_d%27un_restaurant_al_carrer_de_la_Corretgeria,_Val%C3%A8ncia.jpg">CC BY-SA 4.0</a> · Heather Cowper, <a href="https://commons.wikimedia.org/wiki/File:Chefs_at_work_in_the_open_kitchen_at_Basement_in_Gothenburg,_Sweden_(6488855541).jpg">CC BY 2.0</a>, vía Wikimedia Commons.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var nav = document.getElementById('nav');
+  function alDesplazar() { nav.classList.toggle('nav--solid', window.scrollY > 24); }
+  alDesplazar();
+  window.addEventListener('scroll', alDesplazar, { passive: true });
+
+  var form = document.getElementById('form-contacto');
+  var aviso = document.getElementById('c-error');
+  var hecho = document.getElementById('c-ok');
+  var MENSAJES = {
+    nombre: 'Escribe tu nombre.',
+    restaurante: 'Escribe el nombre de tu restaurante.',
+    telefono: 'Escribe un teléfono al que podamos llamarte, por ejemplo 600 000 000.',
+    cp: 'Ese código postal no nos sale. Escribe el de tu restaurante, con sus cinco cifras.',
+    email: 'Escribe un correo válido, por ejemplo tu@restaurante.com.',
+    demasiados: 'Ahora mismo no podemos recibir más envíos. Prueba dentro de un rato o escríbenos a info@tobook.ai.'
+  };
+  var FALLO = 'No se ha podido enviar. Inténtalo otra vez o escríbenos a info@tobook.ai.';
+  function decir(texto, campo) {
+    aviso.textContent = texto; aviso.hidden = false;
+    if (campo && form.elements[campo]) form.elements[campo].focus();
+  }
+  document.querySelectorAll('a[href="#contacto"]').forEach(function (a) {
+    a.addEventListener('click', function () {
+      setTimeout(function () { if (!form.hidden) form.elements.nombre.focus({ preventScroll: true }); }, 50);
+    });
+  });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    aviso.hidden = true;
+    var d = { nombre: form.elements.nombre.value.trim(), restaurante: form.elements.restaurante.value.trim(), telefono: form.elements.telefono.value.trim(), cp: form.elements.cp.value.trim(), email: form.elements.email.value.trim(), web: form.elements.web.value };
+    if (d.nombre.length < 2) return decir(MENSAJES.nombre, 'nombre');
+    if (d.restaurante.length < 2) return decir(MENSAJES.restaurante, 'restaurante');
+    if (d.telefono.replace(/\D/g, '').length < 9) return decir(MENSAJES.telefono, 'telefono');
+    if (!/^(0[1-9]|[1-4]\d|5[0-2])\d{3}$/.test(d.cp)) return decir(MENSAJES.cp, 'cp');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) return decir(MENSAJES.email, 'email');
+    var boton = form.querySelector('button[type="submit"]');
+    boton.disabled = true; boton.textContent = 'Enviando…';
+    fetch('/contacto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok && j.ok === true, error: j.error }; }); })
+      .then(function (r) {
+        if (r.ok) { form.hidden = true; hecho.hidden = false; hecho.focus(); return; }
+        decir(MENSAJES[r.error] || FALLO, MENSAJES[r.error] && r.error !== 'demasiados' ? r.error : null);
+      })
+      .catch(function () { decir(FALLO); })
+      .then(function () { boton.disabled = false; boton.textContent = 'Que me llamen'; });
+  });
+
+  var llamada = document.getElementById('llamada');
+  var piezas = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window)) {
+    piezas.forEach(function (p) { p.classList.add('is-in'); });
+    llamada.classList.add('is-live');
+    return;
+  }
+  var ver = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      e.target.classList.add(e.target === llamada ? 'is-live' : 'is-in');
+      ver.unobserve(e.target);
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+  piezas.forEach(function (p) { ver.observe(p); });
+  ver.observe(llamada);
+})();
+</script>
+</body>
+</html>

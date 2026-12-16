@@ -1,0 +1,13 @@
+{
+  "name": "tobook-web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Web pública de toBook (tobook.ai): páginas estáticas de public/ y el formulario «Te llamamos». Sin dependencias. Se despliega en Railway.",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "start": "node servidor.mjs"
+  }
+}

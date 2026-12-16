@@ -1,0 +1,11 @@
+.fila {
+  position: relative;
+  display: flex; align-items: center; gap: var(--sp-3);
+  min-height: var(--tap);
+  padding: var(--sp-3) var(--sp-4);
+}
+li + li .fila::before { content: ""; position: absolute; top: 0; left: var(--sp-4); right: 0; border-top: 0.5px solid var(--line); }
+.fila:active { background: var(--bg-soft); }
+.fila > svg { color: var(--ink-2); }
+.texto { flex: 1; overflow-wrap: anywhere; }
+.dato { font-variant-numeric: tabular-nums; text-align: right; }

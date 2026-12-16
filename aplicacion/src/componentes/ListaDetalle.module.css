@@ -1,0 +1,13 @@
+.marco { display: block; }
+.marco[data-ficha='si'] .lista { display: none; }
+.marco[data-ficha='no'] .ficha { display: none; }
+
+@media (min-width: 1024px) {
+  .marco { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: 0 var(--sp-6); align-items: start; }
+  .marco[data-ficha] .lista, .marco[data-ficha] .ficha { display: block; }
+  .lista { position: sticky; top: 0; max-height: 100vh; max-height: 100dvh; overflow-y: auto; padding-bottom: var(--sp-6); overscroll-behavior: contain; }
+  .ficha { min-height: 60vh; padding-left: var(--sp-6); border-left: 0.5px solid var(--line); }
+  .vacio { display: grid; place-items: center; min-height: 60vh; color: var(--ink-2); text-align: center; }
+  /* En pantalla ancha la ficha no necesita «volver»: la lista está al lado */
+  .ficha :global(.volver-movil) { display: none; }
+}

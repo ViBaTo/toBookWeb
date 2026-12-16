@@ -1,0 +1,9 @@
+.tira { display: flex; align-items: center; gap: var(--sp-1); margin-top: var(--sp-3); }
+.flecha { flex: none; display: grid; place-items: center; width: 32px; min-height: var(--tap); color: var(--ink-2); }
+.dias { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.dia { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(var(--tap) + var(--sp-2)); border-radius: var(--r-field); }
+.semana { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--ink-2); }
+.numero { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; font-variant-numeric: tabular-nums; }
+.dia[data-hoy] .numero { color: var(--brand); }
+.dia[aria-current="date"] { background: var(--ink); }
+.dia[aria-current="date"] .semana, .dia[aria-current="date"] .numero { color: var(--surface); }

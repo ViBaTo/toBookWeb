@@ -1,0 +1,34 @@
+.bloque { position: relative; padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+.bloque + .bloque::before { content: ""; position: absolute; top: 0; left: var(--sp-4); right: 0; border-top: 0.5px solid var(--line-strong); }
+.cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.valor { color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+.chip {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 100%; min-height: calc(var(--tap) + var(--sp-1));
+  padding: var(--sp-1) 0;
+  border-radius: var(--r-field);
+  background: var(--bg-soft);
+  font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip[aria-pressed="true"], .chip[data-pulsado="true"] { background: var(--ink); color: var(--surface); }
+.chip:active { opacity: .7; }
+.estado { font-size: var(--fs-small); line-height: var(--lh-small); font-weight: 400; color: var(--ink-2); }
+.chip[aria-pressed="true"] .estado { color: var(--surface); }
+.personas { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sp-2); }
+.cuantas { margin-top: var(--sp-2); border-radius: var(--r-field); background: var(--bg-soft); }
+.dias { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
+.fechaOculta { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.turno + .turno { margin-top: var(--sp-3); }
+.turno :global(.small) { margin-bottom: var(--sp-2); }
+.horas { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); }
+.llena { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-2); font-weight: 500; }
+.llena[aria-pressed="true"] { background: var(--ink); box-shadow: none; color: var(--surface); font-weight: 600; }
+.datos { margin-top: var(--sp-5); }
+.etiqueta { font-size: var(--fs-sub); line-height: var(--lh-sub); color: var(--ink-2); }
+.opcional { margin-left: var(--sp-1); }
+.area { min-height: calc(3 * var(--lh-body)); resize: none; padding-top: var(--sp-1); }
+.error { margin-top: var(--sp-3); color: var(--bad); font-weight: 600; font-size: var(--fs-sub); line-height: var(--lh-sub); }
