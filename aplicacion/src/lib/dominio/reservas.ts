@@ -43,6 +43,19 @@ export function llamadaDeReserva(reservas: Reserva[], id: string): string | null
   return null
 }
 
+/**
+ * Qué pasó con el recordatorio por WhatsApp, para enseñarlo junto a la reserva.
+ * Lo que contestó el cliente manda; si aún no ha contestado, «Recordatorio enviado».
+ */
+export function avisoWhatsapp(r: Reserva): { texto: string; tono: 'ok' | 'wait' | 'bad' | 'info' } | null {
+  if (r.respuesta_cliente === 'voy') return { texto: 'Confirmó por WhatsApp', tono: 'ok' }
+  if (r.respuesta_cliente === 'cambiar') return { texto: 'Quiere cambiarla (WhatsApp)', tono: 'wait' }
+  // Solo si sigue cancelada: si el restaurante la reactivó, ya no es verdad.
+  if (r.respuesta_cliente === 'no_voy') return r.estado === 'cancelada' ? { texto: 'Canceló por WhatsApp', tono: 'bad' } : null
+  if (r.recordatorio_estado === 'enviado' && r.estado === 'confirmada') return { texto: 'Recordatorio enviado, sin respuesta', tono: 'info' }
+  return null
+}
+
 export function origenVisible(origen: string): string {
   if (origen === 'personal') return 'Personal'
   if (origen === 'enlace') return 'Cliente'

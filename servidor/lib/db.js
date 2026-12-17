@@ -8,7 +8,8 @@
 //          reservasEnTurno, bloquearTurno,                                               (panel, pieza 3)
 //          actualizarLocal, reservasDesde, miembrosDeCuenta, miembroPorId, anadirMiembro,
 //          quitarMiembro, usuarioPorEmail, crearUsuarioConfirmado,                       (dueño, pieza 3)
-//          guardarPlano, ponerMesa }                                                      (mapa de mesas)
+//          guardarPlano, ponerMesa,                                                       (mapa de mesas)
+//          cogerRecordatorios, apuntarRecordatorio, respuestaCliente, reservaPorRecordatorio }   (recordatorio WhatsApp)
 //
 // - Clave secreta nueva (sb_secret_...) en la cabecera `apikey` (doc de Supabase: las claves
 //   nuevas van en `apikey`, no en Authorization). Entra como service_role.
@@ -354,6 +355,62 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
         if (tocadas.length > 0) return
       }
       throw new ErrorBase('acciones_en_conflicto')
+    },
+
+    // ─── recordatorio por WhatsApp (supabase/tobook_recordatorios.sql) ──────────────────
+
+    /**
+     * rpc tobook_coger_recordatorios: marca y devuelve las reservas a las que toca recordar ya.
+     * soloA: teléfonos (modo pruebas) o null para todos. -> [{id, local_id, local_nombre, fecha, hora, comensales, nombre, telefono}]
+     */
+    async cogerRecordatorios(ahora, limite, soloA = null) {
+      const r = await rpc('tobook_coger_recordatorios', {
+        p_ahora: ahora instanceof Date ? ahora.toISOString() : ahora,
+        p_limite: limite,
+        p_solo_a: Array.isArray(soloA) ? soloA : null,
+      })
+      if (!Array.isArray(r)) throw new ErrorBase('respuesta_rara')
+      return r
+    },
+
+    /** rpc tobook_apuntar_recordatorio: 'enviado' (con el SM… de Twilio) o 'fallo'. */
+    async apuntarRecordatorio(reserva_id, estado, sid = null) {
+      const id = typeof reserva_id === 'string' ? reserva_id.trim() : ''
+      if (!UUID.test(id)) throw new ErrorBase('sin_reserva')
+      // La función devuelve void: PostgREST contesta 204 sin cuerpo.
+      await pedir('rpc/tobook_apuntar_recordatorio', {
+        method: 'POST',
+        body: JSON.stringify({ p_reserva: id, p_estado: estado, p_sid: sid }),
+        sinCuerpo: true,
+      })
+    },
+
+    /**
+     * rpc tobook_respuesta_cliente: lo que contestó el cliente al recordatorio.
+     * -> {ok:true, accion, ya_estaba, reserva} | {ok:false, motivo}
+     */
+    async respuestaCliente({ reserva_id, telefono, respuesta, ahora, texto = null, mensaje = null }) {
+      const id = typeof reserva_id === 'string' ? reserva_id.trim() : ''
+      if (!UUID.test(id)) return { ok: false, motivo: 'no_encontrada' }
+      const r = await rpc('tobook_respuesta_cliente', {
+        p_reserva: id,
+        p_telefono: telefono,
+        p_respuesta: respuesta,
+        p_ahora: ahora instanceof Date ? ahora.toISOString() : ahora,
+        p_texto: texto,
+        p_mensaje: mensaje,
+      })
+      if (!r || typeof r !== 'object' || typeof r.ok !== 'boolean') throw new ErrorBase('respuesta_rara')
+      return r
+    },
+
+    /** Id de la reserva a cuyo recordatorio (SM… de Twilio) contesta un mensaje, o null. */
+    async reservaPorRecordatorio(sid) {
+      const v = typeof sid === 'string' ? sid.trim() : ''
+      if (!/^(SM|MM)[0-9a-f]{32}$/i.test(v)) return null
+      const filas = await pedir(`tobook_reservas?recordatorio_sid=eq.${encodeURIComponent(v)}&select=id&limit=1`, { method: 'GET' })
+      if (!Array.isArray(filas)) throw new ErrorBase('respuesta_rara')
+      return typeof filas[0]?.id === 'string' ? filas[0].id : null
     },
 
     /** Un pendiente (recado o «sin confirmar») para el panel del local. */

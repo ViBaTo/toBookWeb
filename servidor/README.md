@@ -70,6 +70,13 @@ Cada vez que se fusiona un cambio dentro de `servidor/`, Railway vuelve a desple
 | `TWILIO_API_KEY` | API key de Twilio (`SK…`) | Para SMS |
 | `TWILIO_API_SECRET` | Secreto de esa API key | Para SMS |
 | `TWILIO_SMS_FROM` | Remitente del SMS: número `+34…`, nombre `tobook` o un Messaging Service `MG…` | Para SMS |
+| `WHATSAPP_MODO` | WhatsApp de confirmación al cliente: `apagado` (por defecto, no sale nada), `pruebas` (solo a `WHATSAPP_SOLO_A`) o `activo` (a todos) | No |
+| `WHATSAPP_SOLO_A` | En modo `pruebas`, móviles que sí reciben el WhatsApp, separados por comas | Solo en pruebas |
+| `WHATSAPP_FROM` | Número de WhatsApp de toBook en Twilio (`+34…`) | Para WhatsApp |
+| `WHATSAPP_PLANTILLA_CONFIRMACION` | Identificador `HX…` de la plantilla aprobada por Meta | Para WhatsApp |
+| `WHATSAPP_PLANTILLA_RECORDATORIO` | `HX…` de la plantilla del recordatorio con botones. Sin ella no se manda ningún recordatorio | Para el recordatorio |
+| `TWILIO_AUTH_TOKEN` | Auth Token de la cuenta de Twilio: comprueba la firma de las respuestas del cliente | Para las respuestas |
+| `WHATSAPP_URL_RESPUESTAS` | URL exacta puesta en Twilio para «A message comes in», p. ej. `https://<servidor>/twilio/whatsapp` | Para las respuestas |
 | `RESEND_API_KEY` | Clave de Resend | Para correo |
 | `AVISO_EMAIL_FROM` | Remitente del correo. Si no se pone: `tobook <reservas@tobook.ai>` | No |
 | `LOCALES_RESPALDO` | A quién avisar si la base no contesta (ver abajo). JSON en una línea | Muy recomendable |
@@ -136,6 +143,64 @@ Parámetros que rellena el agente:
 - `cambiar`: `fecha_original_texto` y `hora_original` (opcional) = la reserva que tiene; `fecha_texto` (si no, el mismo día), `hora` y `comensales` = cómo la quiere; `nombre`, `telefono` (el de la reserva, misma regla que cancelar), `telefono_nuevo` y `notas`, opcionales. Para **añadir solo una nota** (alergia, trona) a una reserva que no cambia: misma `hora` y `comensales`, sin `fecha_texto`, y la nota en `notas`: la base la añade a la reserva y el restaurante recibe «NOTA EN RESERVA …» (`nota_apuntada:true`). Respuestas: `ok:true` (cambio hecho), `sin_aforo` (+ `alternativas`; sigue con la de antes), `varias` (+ `opciones`: preguntar cuál y repetir con `hora_original`), `no_encontrada`, o un motivo de las reglas del local (`cerrado`, `grupo_grande`…). Con fallo: `ok:false`, `motivo:"error"` y el restaurante recibe un recado «quiere cambiar su reserva de X a Y, llámele».
 - `recado`: `nombre`, `texto`, `telefono` (opcional), `tipo` (`recado` o `sin_confirmar`) y, si es una reserva que no se pudo hacer, `fecha_texto`, `hora`, `comensales`. Sin un teléfono al que llamar (llamada web sin número dictado, número oculto, número que no vale) no se manda nada: `ok:false`, `motivo:"telefono_no_valido"` y el agente lo pide. El mismo recado repetido en una llamada sale una sola vez.
 - Las horas que se devuelven al agente llevan al lado `hora_hablada` («las nueve y media de la noche»), y `disponibilidad`/`reservar` devuelven `es_hoy` y `es_manana`.
+
+## WhatsApp de confirmación al cliente
+
+Cuando el agente guarda una reserva nueva, toBook manda al cliente un WhatsApp con la
+confirmación (`servidor/lib/whatsapp.js`). Sale por Twilio, con las mismas claves que el SMS
+(`TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET`), desde un solo número de toBook
+para todos los restaurantes. Solo a móviles; a un fijo no se manda. Nunca retrasa ni cambia lo
+que oye el cliente en la llamada; si no sale, queda en el registro (`whatsapp_confirmacion`).
+
+Plantilla que hay que dar de alta en Twilio (Content Template Builder) y pedir a Meta, categoría
+«Utility», idioma español:
+
+> Reserva confirmada en {{1}}: {{2}} a las {{3}}, {{4}}, a nombre de {{5}}.
+> Si necesitas cambiarla o cancelarla, llama al restaurante. ¡Te esperamos!
+
+Ejemplo: «Reserva confirmada en El Pato Mareao: sábado 12 de diciembre a las 21:30, 4 personas, a
+nombre de Marta López.» El código rellena siempre los 5 huecos; si se cambia la plantilla, hay que
+cambiar `huecosConfirmacion()` a la vez.
+
+Para encenderlo: `WHATSAPP_FROM`, `WHATSAPP_PLANTILLA_CONFIRMACION`, y primero
+`WHATSAPP_MODO=pruebas` con `WHATSAPP_SOLO_A` = tu móvil. Cuando llegue bien, `WHATSAPP_MODO=activo`.
+
+## Recordatorio por WhatsApp con botones
+
+La tarde antes de cada reserva, toBook manda al cliente un WhatsApp con tres botones: «Sí, allí
+estaré», «Cambiar la reserva» y «No puedo ir» (`servidor/lib/recordatorio.js`). El servidor mira
+cada 5 minutos a quién toca; las reglas están en la base (`supabase/tobook_recordatorios.sql`):
+
+- Reservada antes de las 18:00 del día anterior: se manda desde esa hora. Si no, 4 horas antes.
+- Nunca si se reservó menos de 6 horas antes, ni a menos de 90 minutos de la hora.
+- Solo entre las 9:00 y las 22:00, solo a móviles y una vez por reserva.
+
+Lo que contesta el cliente llega a `POST /twilio/whatsapp` (`servidor/rutas/whatsapp-entrante.js`):
+
+- «Sí, allí estaré»: la reserva sale en el panel como confirmada por el cliente.
+- «Cambiar la reserva»: pendiente en Hoy («Quiere cambiar su reserva del 19/12 a las 21:00…»).
+- «No puedo ir»: la reserva se cancela, la mesa queda libre y el restaurante recibe el aviso de
+  cancelación de siempre.
+- Un texto escrito contestando al recordatorio: pendiente en Hoy con lo que puso.
+
+Solo se toca la reserva si escribe el mismo número de la reserva.
+
+Plantilla para dar de alta en Twilio (Content Template Builder, tipo **Quick reply**) y pedir a
+Meta, categoría «Utility», español:
+
+> Hola {{1}}, te recordamos tu reserva en {{2}}: {{3}} a las {{4}}, {{5}}.
+> ¿Nos confirmas que vienes? Si no puedes, avísanos y la mesa le llegará a otra persona.
+
+Botones (título · id): «Sí, allí estaré» · `voy:{{6}}`, «Cambiar la reserva» · `cambiar:{{6}}`,
+«No puedo ir» · `no_voy:{{6}}`. {{3}} es «mañana, sábado 19 de diciembre» y {{6}} el id de la
+reserva (no se ve; vuelve en el botón).
+
+Para encenderlo:
+
+1. Aplicar `supabase/tobook_recordatorios.sql` en Supabase (después de `tobook_mesas.sql`).
+2. En Twilio, en el remitente de WhatsApp, «A message comes in» → `POST https://<servidor>/twilio/whatsapp`.
+3. Variables: `WHATSAPP_PLANTILLA_RECORDATORIO`, `TWILIO_AUTH_TOKEN`, `WHATSAPP_URL_RESPUESTAS`
+   (la misma URL del paso 2) y, como con la confirmación, primero `WHATSAPP_MODO=pruebas`.
 
 ## Registro (logs)
 

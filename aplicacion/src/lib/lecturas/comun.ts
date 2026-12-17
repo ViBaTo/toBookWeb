@@ -1,7 +1,7 @@
 import 'server-only'
 import type { Bloqueo, Llamada, Local, Pendiente, Reserva, TurnoBase } from '../dominio/tipos'
 
-export const COLUMNAS_RESERVA = 'id, local_id, fecha, hora, comensales, nombre, telefono, notas, estado, origen, no_presentado, call_id, sustituye_a, creado_en, cancelada_en'
+export const COLUMNAS_RESERVA = 'id, local_id, fecha, hora, comensales, nombre, telefono, notas, estado, origen, no_presentado, call_id, sustituye_a, creado_en, cancelada_en, recordatorio_estado, respuesta_cliente, respuesta_en'
 export const COLUMNAS_LOCAL = 'id, nombre, estado, activo, turnos, dias_cerrados, grupo_max, antelacion_min_minutos'
 
 /** Lee todas las filas, de 1000 en 1000 (PostgREST corta en 1000). */

@@ -23,8 +23,9 @@ import {
   abrir, respuesta, evaluar, alternativasTrasLleno, avisosEnviados, avisarUnaVez, enviarConGuardia, avisarEnSegundoPlano, registrarFallo,
   claveSinConfirmar, claveHuboSinConfirmar, apuntarAccionEnSegundoPlano, guardarPendienteEnSegundoPlano, textoSinConfirmar,
   fechaHablada, horaPedida, comensalesPedidos, textoPlano, mensajeNoCabe, horaHablada, aLaHora, diaRelativo, diaParaDecir,
-  MENSAJE_ERROR_RESERVA, MENSAJE_ERROR_SIN_AVISO, MENSAJE_SOLO_RECADOS,
+  MENSAJE_ERROR_RESERVA, MENSAJE_ERROR_SIN_AVISO, MENSAJE_SOLO_RECADOS, seGuardaLlamada,
 } from '../lib/comun.js'
+import { enSegundoPlano } from '../lib/pendientes.js'
 import { numeroDeLlamada } from '../lib/local.js'
 
 const RUTA = '/retell/reservar'
@@ -194,6 +195,21 @@ export async function reservar({ rawBody, headers, deps }) {
         avisosEnviados.set(claveNueva, true)
         // No retrasa la respuesta, pero si no sale se reintenta y acaba en la guardia (comun.js).
         avisarEnSegundoPlano({ deps, local, reserva: { ...pedido, fecha, telefono }, tipo: 'nueva', ruta: RUTA, call_id, numero: numeroDeLlamada(llamada) })
+        // WhatsApp de confirmación al cliente (pieza 6), con la misma regla de «una vez por reserva».
+        // Las simulaciones de Retell ('playground') no mandan nada. Si no sale, el cliente ya oyó
+        // la confirmación en la llamada: se registra y se sigue (sin reintentos ni guardia).
+        if (typeof deps.whatsapp === 'function' && seGuardaLlamada(call_id)) {
+          const datosWhatsapp = { ...pedido, fecha, telefono }
+          enSegundoPlano(
+            (async () => {
+              try {
+                await deps.whatsapp(local, datosWhatsapp)
+              } catch (e) {
+                registrarFallo(RUTA, call_id, 'whatsapp_confirmacion', e)
+              }
+            })()
+          )
+        }
       }
       // Queda en la llamada (tobook_llamadas.acciones). Repetirlo no duplica nada.
       apuntarAccionEnSegundoPlano({ deps, ruta: RUTA, call_id, local, accion: 'reserva' })
