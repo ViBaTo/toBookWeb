@@ -183,6 +183,18 @@ if (ES_LA_DE_VERDAD) {
       expect(fila.cancelada_en).not.toBeNull()
     }, TIEMPO)
 
+    it('cancelar tras pedir cambio deja ese pendiente atendido; reactivada, otro «No puedo ir» vuelve a cancelar', async () => {
+      const pend = await admin(`/rest/v1/tobook_pendientes?select=texto,atendido_en&local_id=eq.${LA}&texto=like.Quiere*`)
+      expect(pend).toHaveLength(1)
+      expect(pend[0].atendido_en).not.toBeNull()
+      // El restaurante la reactiva (como tobook_reactivar): vuelve a confirmada con respuesta_cliente 'no_voy'.
+      await admin(`/rest/v1/tobook_reservas?id=eq.${r.manana}`, { metodo: 'PATCH', cuerpo: { estado: 'confirmada', cancelada_en: null } })
+      const x = await db.respuestaCliente({ reserva_id: r.manana, telefono: '+34600000201', respuesta: 'no_voy', ahora: AHORA })
+      expect(x).toMatchObject({ ok: true, ya_estaba: false })
+      const [fila] = await admin(`/rest/v1/tobook_reservas?select=estado&id=eq.${r.manana}`)
+      expect(fila.estado).toBe('cancelada')
+    }, TIEMPO)
+
     it('una reserva ya pasada no se toca', async () => {
       const x = await db.respuestaCliente({ reserva_id: r.hoy, telefono: '+34600000205', respuesta: 'no_voy', ahora: new Date('2031-03-14T20:30:00Z') })
       expect(x).toEqual({ ok: false, motivo: 'pasada' })

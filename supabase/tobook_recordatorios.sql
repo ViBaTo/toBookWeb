@@ -262,9 +262,11 @@ begin
     if p_respuesta = 'texto' then
       v_ya := v_clave is not null and exists (
         select 1 from public.tobook_pendientes p where p.local_id = v_local and p.call_id = v_clave);
-    else
+    elsif p_respuesta in ('voy', 'cambiar') then
       v_ya := v_res.respuesta_cliente is not distinct from p_respuesta;
     end if;
+    -- 'no_voy' con la reserva confirmada nunca es «ya estaba»: si el restaurante la
+    -- reactivó tras una cancelación por WhatsApp, un nuevo «No puedo ir» vuelve a cancelar.
   end if;
 
   if not v_ya then
@@ -273,6 +275,12 @@ begin
          set estado = 'cancelada', cancelada_en = p_ahora,
              respuesta_cliente = 'no_voy', respuesta_en = p_ahora
        where r.id = v_res.id;
+      -- Si antes pidió cambiarla, ese pendiente ya no hace falta: queda atendido.
+      update public.tobook_pendientes p
+         set atendido_en = p_ahora
+       where p.local_id = v_local
+         and p.call_id = 'recordatorio:' || v_res.id::text
+         and p.atendido_en is null;
     elsif p_respuesta in ('voy', 'cambiar') then
       update public.tobook_reservas r
          set respuesta_cliente = p_respuesta, respuesta_en = p_ahora
@@ -291,7 +299,7 @@ begin
              else pg_catalog.format('Sobre su reserva del %s a las %s: «%s»',
                     to_char(v_res.fecha, 'DD/MM'), to_char(v_res.hora, 'HH24:MI'), left(v_texto, 500))
         end,
-        v_clave);
+        case when p_respuesta = 'cambiar' then 'recordatorio:' || v_res.id::text else v_clave end);
     end if;
   end if;
 

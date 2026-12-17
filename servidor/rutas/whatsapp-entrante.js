@@ -23,10 +23,36 @@
 import { Buffer } from 'node:buffer'
 import crypto from 'node:crypto'
 import { avisarEnSegundoPlano, registrarFallo } from '../lib/comun.js'
+import { dormir, enSegundoPlano } from '../lib/pendientes.js'
 
 const RUTA = '/twilio/whatsapp'
 const BOTON = /^(voy|cambiar|no_voy):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
 const MAX_TEXTO = 500
+// «No puedo ir» ya canceló la reserva: si el local no se puede leer al momento, se reintenta en
+// segundo plano para que el aviso al restaurante no se pierda (un reintento de Twilio vería
+// ya_estaba y no avisaría).
+const REINTENTOS_LOCAL_MS = [2_000, 10_000, 30_000]
+
+function avisarCancelacion(deps, reserva, localYa) {
+  enSegundoPlano(
+    (async () => {
+      let local = localYa
+      for (let i = 0; !local && i <= REINTENTOS_LOCAL_MS.length; i++) {
+        if (i > 0) await dormir(REINTENTOS_LOCAL_MS[i - 1])
+        try {
+          local = await deps.db.obtenerLocalPorId(reserva?.local_id)
+        } catch (e) {
+          registrarFallo(RUTA, null, 'whatsapp_entrante_local', e)
+        }
+      }
+      if (!local) {
+        registrarFallo(RUTA, null, 'aviso_cancelada_PERDIDO', { name: 'sin_local' })
+        return
+      }
+      await avisarEnSegundoPlano({ deps, local, reserva, tipo: 'cancelada', ruta: RUTA, call_id: null })
+    })()
+  )
+}
 
 const escaparXml = (s) =>
   String(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c])
@@ -118,8 +144,8 @@ export async function whatsappEntrante({ rawBody, headers, deps }) {
       }
     }
     // «No puedo ir»: el restaurante se entera como de cualquier cancelación (una sola vez).
-    if (respuesta === 'no_voy' && !r.ya_estaba && local && typeof deps.avisar === 'function') {
-      avisarEnSegundoPlano({ deps, local, reserva: r.reserva, tipo: 'cancelada', ruta: RUTA, call_id: null })
+    if (respuesta === 'no_voy' && !r.ya_estaba && typeof deps.avisar === 'function') {
+      avisarCancelacion(deps, r.reserva, local)
     }
     console.log(JSON.stringify({ nivel: 'info', ruta: RUTA, fase: 'whatsapp_entrante', respuesta, ya_estaba: r.ya_estaba === true, local: r.reserva?.local_id ?? null }))
     return xml(200, RESPUESTAS[respuesta](r.reserva, local))

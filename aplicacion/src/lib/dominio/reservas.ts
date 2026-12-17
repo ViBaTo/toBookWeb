@@ -50,7 +50,8 @@ export function llamadaDeReserva(reservas: Reserva[], id: string): string | null
 export function avisoWhatsapp(r: Reserva): { texto: string; tono: 'ok' | 'wait' | 'bad' | 'info' } | null {
   if (r.respuesta_cliente === 'voy') return { texto: 'Confirmó por WhatsApp', tono: 'ok' }
   if (r.respuesta_cliente === 'cambiar') return { texto: 'Quiere cambiarla (WhatsApp)', tono: 'wait' }
-  if (r.respuesta_cliente === 'no_voy') return { texto: 'Canceló por WhatsApp', tono: 'bad' }
+  // Solo si sigue cancelada: si el restaurante la reactivó, ya no es verdad.
+  if (r.respuesta_cliente === 'no_voy') return r.estado === 'cancelada' ? { texto: 'Canceló por WhatsApp', tono: 'bad' } : null
   if (r.recordatorio_estado === 'enviado' && r.estado === 'confirmada') return { texto: 'Recordatorio enviado, sin respuesta', tono: 'info' }
   return null
 }

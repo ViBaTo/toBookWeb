@@ -132,6 +132,9 @@ function registrar(fase, contexto, detalle) {
   console.error(JSON.stringify({ nivel: 'aviso', fase, ...contexto, ...detalle }))
 }
 
+/** ¿Están las claves de Twilio y el número de toBook? (sin eso no sale nada) */
+export const whatsappConfigurado = (env) => credenciales(env ?? {}) !== null
+
 /** Número de toBook (E.164) y claves de Twilio, o null si falta algo. */
 function credenciales(env) {
   const { TWILIO_ACCOUNT_SID: sid, TWILIO_API_KEY: key, TWILIO_API_SECRET: secreto } = env

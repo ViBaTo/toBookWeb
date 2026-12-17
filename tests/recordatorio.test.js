@@ -57,6 +57,9 @@ describe('huecos del recordatorio', () => {
     expect(recordatorioEncendido(ENV)).toBe(true)
     expect(recordatorioEncendido({ ...ENV, WHATSAPP_MODO: '' })).toBe(false)
     expect(recordatorioEncendido({ ...ENV, WHATSAPP_PLANTILLA_RECORDATORIO: '' })).toBe(false)
+    // Sin claves de Twilio o sin número de toBook no se coge nada (si no, quedarían en «fallo» para siempre).
+    expect(recordatorioEncendido({ ...ENV, TWILIO_API_SECRET: '' })).toBe(false)
+    expect(recordatorioEncendido({ ...ENV, WHATSAPP_FROM: '' })).toBe(false)
   })
 })
 
@@ -183,6 +186,19 @@ describe('POST /twilio/whatsapp', () => {
     await esperarPendientes(1000)
     expect(deps2.avisar).not.toHaveBeenCalled()
   })
+
+  it('«No puedo ir» con el local sin leer al momento: el aviso sale igual al reintentar', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const deps = depsEntrante({ ok: true, accion: 'no_voy', ya_estaba: false, reserva: { ...RESERVA } })
+    deps.db.obtenerLocalPorId = vi.fn()
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValue({ id: LOCAL_ID, nombre: 'El Pato Mareao' })
+    const r = await whatsappEntrante({ ...peticion({ ButtonPayload: `no_voy:${ID}` }), deps })
+    expect(r.xml).toContain('Reserva cancelada')
+    await esperarPendientes(5000)
+    expect(deps.avisar).toHaveBeenCalledTimes(1)
+  }, 10_000)
 
   it('«Cambiar la reserva»: le dice que le llamará el restaurante', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})

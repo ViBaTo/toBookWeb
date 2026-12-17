@@ -23,7 +23,7 @@
 // Interruptor: el mismo WHATSAPP_MODO de la confirmación (apagado | pruebas | activo). Además hace
 // falta WHATSAPP_PLANTILLA_RECORDATORIO (HX… de Twilio). Sin ella no se coge ninguna reserva.
 
-import { cortar, destinoWhatsapp, fechaParaWhatsapp, horaParaWhatsapp, limpio, listaPruebas, mandarPlantilla, modoWhatsapp, permitido } from './whatsapp.js'
+import { whatsappConfigurado, cortar, destinoWhatsapp, fechaParaWhatsapp, horaParaWhatsapp, limpio, listaPruebas, mandarPlantilla, modoWhatsapp, permitido } from './whatsapp.js'
 
 const ZONA = 'Europe/Madrid'
 const MAX_HUECO = 60
@@ -58,9 +58,13 @@ export function huecosRecordatorio(reserva, ahora) {
   return { 1: nombre, 2: local, 3: cuando, 4: hora, 5: personas, 6: id.toLowerCase() }
 }
 
-/** ¿Está encendido el recordatorio? (modo distinto de apagado y plantilla puesta) */
+/**
+ * ¿Está encendido el recordatorio? Modo distinto de apagado, plantilla puesta y claves de Twilio y
+ * número de toBook: si falta algo no se coge ninguna reserva (si no, quedarían como «fallo» y ya no
+ * se les mandaría nunca, aunque luego se arregle la configuración).
+ */
 export function recordatorioEncendido(env) {
-  return modoWhatsapp(env) !== 'apagado' && /^HX[0-9a-f]{32}$/i.test(limpio(env?.WHATSAPP_PLANTILLA_RECORDATORIO))
+  return modoWhatsapp(env) !== 'apagado' && /^HX[0-9a-f]{32}$/i.test(limpio(env?.WHATSAPP_PLANTILLA_RECORDATORIO)) && whatsappConfigurado(env)
 }
 
 /**

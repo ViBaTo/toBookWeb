@@ -95,6 +95,8 @@ describe('reservas', () => {
     expect(avisoWhatsapp(reserva({ recordatorio_estado: 'enviado', respuesta_cliente: 'voy' }))).toEqual({ texto: 'Confirmó por WhatsApp', tono: 'ok' })
     expect(avisoWhatsapp(reserva({ recordatorio_estado: 'enviado', respuesta_cliente: 'cambiar' }))?.tono).toBe('wait')
     expect(avisoWhatsapp(reserva({ estado: 'cancelada', recordatorio_estado: 'enviado', respuesta_cliente: 'no_voy' }))?.texto).toBe('Canceló por WhatsApp')
+    // Reactivada por el restaurante después de cancelar por WhatsApp: no se dice «canceló».
+    expect(avisoWhatsapp(reserva({ estado: 'confirmada', recordatorio_estado: 'enviado', respuesta_cliente: 'no_voy' }))).toBeNull()
     // Cancelada por el restaurante tras el recordatorio: no se dice «sin respuesta».
     expect(avisoWhatsapp(reserva({ estado: 'cancelada', recordatorio_estado: 'enviado' }))).toBeNull()
   })
