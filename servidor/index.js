@@ -12,6 +12,7 @@
 //   POST /panel/plano | /panel/mesa
 //        -> mapa de mesas: el dueño guarda el plano; el personal mueve una reserva de mesa (rutas/panel-mesas.js)
 //   POST /interno/llamada-web -> abre una llamada web con el agente único para un local (rutas/llamada-web.js)
+//   POST /twilio/whatsapp -> lo que el cliente contesta por WhatsApp (botones del recordatorio); firma de Twilio
 //   GET  /salud  -> 200 {ok:true} (sin tocar la base; lo usa el healthcheck de Railway)
 //
 // CORS solo en las rutas del panel y solo para los orígenes de env.PANEL_ORIGENES (lista separada
@@ -35,9 +36,11 @@ import { panelReservaDatos, panelReactivar, panelPendienteAtendido, panelContact
 import { panelAjustes, panelUsuarios } from './rutas/panel-ajustes.js'
 import { panelPlano, panelMesa } from './rutas/panel-mesas.js'
 import { llamadaWeb } from './rutas/llamada-web.js'
+import { whatsappEntrante } from './rutas/whatsapp-entrante.js'
 import { crearDb } from './lib/db.js'
 import { avisar as avisarReal } from './lib/aviso.js'
 import { confirmarPorWhatsapp } from './lib/whatsapp.js'
+import { arrancarRecordatorios, recordatorioEncendido } from './lib/recordatorio.js'
 import { apurar, esperarPendientes, cuantosPendientes } from './lib/pendientes.js'
 import { tieneFirmaConForma } from './lib/retell.js'
 
@@ -279,6 +282,35 @@ export function crearServidor(deps) {
         return enviar(res, rp.status, rp.body, cors)
       }
 
+      // Respuestas del cliente por WhatsApp (Twilio): formulario pequeño, firma de Twilio, TwiML.
+      if (ruta === '/twilio/whatsapp') {
+        ruta = rutaLog
+        if (req.method !== 'POST') {
+          req.resume()
+          return enviar(res, 405, { ok: false, error: 'metodo_no_permitido' }, { Allow: 'POST' })
+        }
+        if (typeof req.headers['x-twilio-signature'] !== 'string') {
+          enviar(res, 401, { ok: false, error: 'no_autorizado' }, { Connection: 'close' })
+          descartarResto(req, MAX_DESCARTE_SIN_FIRMA)
+          return
+        }
+        const leidoWa = await leerCuerpo(req, MAX_CUERPO_PANEL)
+        if (leidoWa.demasiado) {
+          enviar(res, 413, { ok: false, error: 'cuerpo_demasiado_grande' }, { Connection: 'close' })
+          descartarResto(req, MAX_DESCARTE_SIN_FIRMA)
+          return
+        }
+        if (leidoWa.roto) return enviar(res, 400, { ok: false, error: 'cuerpo_no_valido' })
+        const rw = await whatsappEntrante({ rawBody: leidoWa.cuerpo, headers: req.headers, deps })
+        if (res.headersSent) return
+        res.writeHead(rw.status, {
+          'Content-Type': 'text/xml; charset=utf-8',
+          'Content-Length': Buffer.byteLength(rw.xml),
+          'Cache-Control': 'no-store',
+        })
+        return res.end(rw.xml)
+      }
+
       const manejador = Object.hasOwn(RUTAS, ruta) ? RUTAS[ruta] : null
       ruta = rutaLog
       if (!manejador) {
@@ -386,6 +418,9 @@ if (ejecutadoDirectamente) {
     ahora: () => new Date(),
   }
   const servidor = crearServidor(deps)
+  // Recordatorio por WhatsApp (lib/recordatorio.js): cada 5 minutos, si está encendido.
+  const pararRecordatorios = recordatorioEncendido(env) ? arrancarRecordatorios(deps) : () => {}
+  console.error(JSON.stringify({ nivel: 'aviso', fase: 'arranque', whatsapp_recordatorio: recordatorioEncendido(env), whatsapp_respuestas: Boolean(env.TWILIO_AUTH_TOKEN && env.WHATSAPP_URL_RESPUESTAS) }))
   servidor.requestTimeout = 30_000
   servidor.headersTimeout = 15_000
   const puerto = Number(env.PORT) || 3000
@@ -401,6 +436,7 @@ if (ejecutadoDirectamente) {
     const limite = Date.now() + ESPERA_APAGADO_MS
     setTimeout(() => process.exit(0), ESPERA_APAGADO_MS + 1000).unref()
     apurar()
+    pararRecordatorios()
     await new Promise((r) => {
       servidor.close(r)
       servidor.closeIdleConnections?.()

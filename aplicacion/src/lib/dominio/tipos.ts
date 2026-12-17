@@ -34,6 +34,10 @@ export type Reserva = {
   sustituye_a: string | null
   creado_en?: string
   cancelada_en?: string | null
+  /** Recordatorio por WhatsApp (supabase/tobook_recordatorios.sql). */
+  recordatorio_estado?: 'enviando' | 'enviado' | 'fallo' | string | null
+  respuesta_cliente?: 'voy' | 'cambiar' | 'no_voy' | string | null
+  respuesta_en?: string | null
 }
 
 export type Bloqueo = { fecha: string; desde: string; hasta: string }

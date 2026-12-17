@@ -48,10 +48,10 @@ const NUM_DIA = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
 // quitan los invisibles de dirección y de ancho cero (mismo saneado que aviso.js).
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g
 const INVISIBLES = /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g
-const limpio = (v) =>
+export const limpio = (v) =>
   v === undefined || v === null ? '' : String(v).replace(INVISIBLES, '').replace(CONTROL, ' ').replace(/\s+/g, ' ').trim()
 
-function cortar(s, max) {
+export function cortar(s, max) {
   if (s.length <= max) return s
   let out = ''
   for (const ch of s) {
@@ -106,65 +106,75 @@ export function huecosConfirmacion(local, reserva) {
   return { 1: nombreLocal, 2: fecha, 3: hora, 4: personas, 5: nombre }
 }
 
+/** Teléfonos de WHATSAPP_SOLO_A (modo pruebas), en E.164. */
+export function listaPruebas(env) {
+  return String(env?.WHATSAPP_SOLO_A ?? '')
+    .split(',')
+    .map((x) => destinoWhatsapp(x).to)
+    .filter(Boolean)
+}
+
+/** 'apagado' | 'pruebas' | 'activo' según WHATSAPP_MODO (cualquier otra cosa = apagado). */
+export function modoWhatsapp(env) {
+  const modo = limpio(env?.WHATSAPP_MODO).toLowerCase()
+  return modo === 'activo' || modo === 'pruebas' ? modo : 'apagado'
+}
+
 /** ¿Se puede mandar a este número según WHATSAPP_MODO? -> null (sí) o el motivo del no. */
-function permitido(env, to) {
-  const modo = limpio(env.WHATSAPP_MODO).toLowerCase()
+export function permitido(env, to) {
+  const modo = modoWhatsapp(env)
   if (modo === 'activo') return null
-  if (modo === 'pruebas') {
-    const lista = String(env.WHATSAPP_SOLO_A ?? '')
-      .split(',')
-      .map((x) => destinoWhatsapp(x).to)
-      .filter(Boolean)
-    return lista.includes(to) ? null : 'modo_pruebas_no_en_lista'
-  }
+  if (modo === 'pruebas') return listaPruebas(env).includes(to) ? null : 'modo_pruebas_no_en_lista'
   return 'apagado'
 }
 
-function registrar(contexto, detalle) {
-  console.error(JSON.stringify({ nivel: 'aviso', fase: 'whatsapp_confirmacion', ...contexto, ...detalle }))
+function registrar(fase, contexto, detalle) {
+  console.error(JSON.stringify({ nivel: 'aviso', fase, ...contexto, ...detalle }))
 }
 
-export async function confirmarPorWhatsapp(local, reserva, deps = {}) {
-  const contexto = { local: local?.id ?? null }
+/** Número de toBook (E.164) y claves de Twilio, o null si falta algo. */
+function credenciales(env) {
+  const { TWILIO_ACCOUNT_SID: sid, TWILIO_API_KEY: key, TWILIO_API_SECRET: secreto } = env
+  // El número de toBook puede ser un fijo (WhatsApp Business admite fijos): basta con E.164.
+  const from = limpio(env.WHATSAPP_FROM).replace(/^whatsapp:/, '').replace(/[\s.\-()]/g, '')
+  if (!sid || !key || !secreto || !/^\+[1-9]\d{7,14}$/.test(from)) return null
+  return { sid, key, secreto, from }
+}
+
+/**
+ * Manda una plantilla aprobada (ContentSid HX…) con sus huecos. Nunca lanza.
+ *   -> { enviado: true, sid? } | { enviado: false, motivo }
+ * fase: para el registro ('whatsapp_confirmacion', 'whatsapp_recordatorio'…).
+ */
+export async function mandarPlantilla({ to, plantilla, huecos, fase, contexto = {} }, deps = {}) {
   try {
     const env = deps.env ?? process.env
     const fetchFn = deps.fetch ?? globalThis.fetch
-
-    const { to, motivo } = destinoWhatsapp(reserva?.telefono)
-    if (!to) return { enviado: false, motivo }
-
-    const bloqueo = permitido(env, to)
-    if (bloqueo) return { enviado: false, motivo: bloqueo }
-
-    const { TWILIO_ACCOUNT_SID: sid, TWILIO_API_KEY: key, TWILIO_API_SECRET: secreto } = env
-    // El número de toBook puede ser un fijo (WhatsApp Business admite fijos): basta con E.164.
-    const from = limpio(env.WHATSAPP_FROM).replace(/^whatsapp:/, '').replace(/[\s.\-()]/g, '')
-    const plantilla = limpio(env.WHATSAPP_PLANTILLA_CONFIRMACION)
-    if (!sid || !key || !secreto || !/^\+[1-9]\d{7,14}$/.test(from) || !/^HX[0-9a-f]{32}$/i.test(plantilla)) {
-      registrar(contexto, { motivo: 'sin_configurar' })
+    const cred = credenciales(env)
+    const hx = limpio(plantilla)
+    if (!cred || !/^HX[0-9a-f]{32}$/i.test(hx)) {
+      registrar(fase, contexto, { motivo: 'sin_configurar' })
       return { enviado: false, motivo: 'sin_configurar' }
     }
-
-    const huecos = huecosConfirmacion(local, reserva)
     if (!huecos) {
-      registrar(contexto, { motivo: 'datos_incompletos' })
+      registrar(fase, contexto, { motivo: 'datos_incompletos' })
       return { enviado: false, motivo: 'datos_incompletos' }
     }
 
     const ctrl = new AbortController()
     const reloj = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
     try {
-      const res = await fetchFn(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
+      const res = await fetchFn(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(cred.sid)}/Messages.json`, {
         method: 'POST',
         signal: ctrl.signal,
         headers: {
-          Authorization: 'Basic ' + Buffer.from(`${key}:${secreto}`).toString('base64'),
+          Authorization: 'Basic ' + Buffer.from(`${cred.key}:${cred.secreto}`).toString('base64'),
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: new URLSearchParams({
-          From: `whatsapp:${from}`,
+          From: `whatsapp:${cred.from}`,
           To: `whatsapp:${to}`,
-          ContentSid: plantilla,
+          ContentSid: hx,
           ContentVariables: JSON.stringify(huecos),
         }).toString(),
       })
@@ -175,7 +185,7 @@ export async function confirmarPorWhatsapp(local, reserva, deps = {}) {
         /* cuerpo no JSON */
       }
       if (!res.ok) {
-        registrar(contexto, { motivo: 'twilio', status: res.status, codigo: cuerpo?.code ?? null })
+        registrar(fase, contexto, { motivo: 'twilio', status: res.status, codigo: cuerpo?.code ?? null })
         return { enviado: false, motivo: 'twilio' }
       }
       return { enviado: true, ...(typeof cuerpo?.sid === 'string' ? { sid: cuerpo.sid } : {}) }
@@ -184,7 +194,27 @@ export async function confirmarPorWhatsapp(local, reserva, deps = {}) {
     }
   } catch (e) {
     const error = e?.name === 'AbortError' ? 'timeout' : e?.name || 'error'
-    registrar(contexto, { motivo: 'fallo', error })
+    registrar(fase, contexto, { motivo: 'fallo', error })
     return { enviado: false, motivo: error }
+  }
+}
+
+export async function confirmarPorWhatsapp(local, reserva, deps = {}) {
+  const contexto = { local: local?.id ?? null }
+  try {
+    const env = deps.env ?? process.env
+    const { to, motivo } = destinoWhatsapp(reserva?.telefono)
+    if (!to) return { enviado: false, motivo }
+
+    const bloqueo = permitido(env, to)
+    if (bloqueo) return { enviado: false, motivo: bloqueo }
+
+    return await mandarPlantilla(
+      { to, plantilla: env.WHATSAPP_PLANTILLA_CONFIRMACION, huecos: huecosConfirmacion(local, reserva), fase: 'whatsapp_confirmacion', contexto },
+      { ...deps, env }
+    )
+  } catch (e) {
+    registrar('whatsapp_confirmacion', contexto, { motivo: 'fallo', error: e?.name || 'error' })
+    return { enviado: false, motivo: e?.name || 'error' }
   }
 }

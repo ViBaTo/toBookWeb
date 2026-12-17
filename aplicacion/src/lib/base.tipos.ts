@@ -193,14 +193,14 @@ isOneToOne: false
                   ]
                 },"tobook_reservas": {
                   Row: {
-                    "call_id": string | null,"cancelada_en": string | null,"comensales": number,"creada_por": string | null,"creado_en": string,"estado": string,"fecha": string,"hora": string,"id": string,"local_id": string,"mesa_a_mano": boolean,"mesa_id": string | null,"no_presentado": boolean,"nombre": string,"notas": string | null,"origen": string,"sustituye_a": string | null,"telefono": string | null
+                    "call_id": string | null,"cancelada_en": string | null,"comensales": number,"creada_por": string | null,"creado_en": string,"estado": string,"fecha": string,"hora": string,"id": string,"local_id": string,"mesa_a_mano": boolean,"mesa_id": string | null,"no_presentado": boolean,"nombre": string,"notas": string | null,"origen": string,"recordatorio_en": string | null,"recordatorio_estado": string | null,"recordatorio_sid": string | null,"respuesta_cliente": string | null,"respuesta_en": string | null,"sustituye_a": string | null,"telefono": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "call_id"?: string | null,"cancelada_en"?: string | null,"comensales": number,"creada_por"?: string | null,"creado_en"?: string,"estado"?: string,"fecha": string,"hora": string,"id"?: string,"local_id": string,"mesa_a_mano"?: boolean,"mesa_id"?: string | null,"no_presentado"?: boolean,"nombre": string,"notas"?: string | null,"origen"?: string,"sustituye_a"?: string | null,"telefono"?: string | null
+                    "call_id"?: string | null,"cancelada_en"?: string | null,"comensales": number,"creada_por"?: string | null,"creado_en"?: string,"estado"?: string,"fecha": string,"hora": string,"id"?: string,"local_id": string,"mesa_a_mano"?: boolean,"mesa_id"?: string | null,"no_presentado"?: boolean,"nombre": string,"notas"?: string | null,"origen"?: string,"recordatorio_en"?: string | null,"recordatorio_estado"?: string | null,"recordatorio_sid"?: string | null,"respuesta_cliente"?: string | null,"respuesta_en"?: string | null,"sustituye_a"?: string | null,"telefono"?: string | null
                   }
                   Update: {
-                    "call_id"?: string | null,"cancelada_en"?: string | null,"comensales"?: number,"creada_por"?: string | null,"creado_en"?: string,"estado"?: string,"fecha"?: string,"hora"?: string,"id"?: string,"local_id"?: string,"mesa_a_mano"?: boolean,"mesa_id"?: string | null,"no_presentado"?: boolean,"nombre"?: string,"notas"?: string | null,"origen"?: string,"sustituye_a"?: string | null,"telefono"?: string | null
+                    "call_id"?: string | null,"cancelada_en"?: string | null,"comensales"?: number,"creada_por"?: string | null,"creado_en"?: string,"estado"?: string,"fecha"?: string,"hora"?: string,"id"?: string,"local_id"?: string,"mesa_a_mano"?: boolean,"mesa_id"?: string | null,"no_presentado"?: boolean,"nombre"?: string,"notas"?: string | null,"origen"?: string,"recordatorio_en"?: string | null,"recordatorio_estado"?: string | null,"recordatorio_sid"?: string | null,"respuesta_cliente"?: string | null,"respuesta_en"?: string | null,"sustituye_a"?: string | null,"telefono"?: string | null
                   }
                   Relationships: [
                     {

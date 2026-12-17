@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { cambiosEntre, diasTexto, problemaDeTurnos, turnosParaGuardar } from './ajustes'
 import { formatearDia, hoyEnMadrid, horaEnMadrid, instanteMadrid, minutosHasta, esFecha, diaSemana } from './fechas'
 import { etiquetaDeHora, horasDeTurno, ocupacionDeTurno, turnosDelDia } from './turnos'
-import { estadoVisible, idsSustituidos, llamadaDeReserva, origenVisible, reservaViva } from './reservas'
+import { avisoWhatsapp, estadoVisible, idsSustituidos, llamadaDeReserva, origenVisible, reservaViva } from './reservas'
 import { conversacion, duracion, minutero, queHizo, quienLlamo, resultadoDeLlamada, telefonoVisible } from './llamadas'
 import { avisoDeAforo, avisoDeRegla, personas, textoDeMotivo } from './textos'
 import { casaLola, reserva, sabado } from './fixtures.test-util'
@@ -87,6 +87,16 @@ describe('reservas', () => {
     expect(origenVisible('enlace')).toBe('Cliente')
     expect(origenVisible('personal')).toBe('Personal')
     expect(origenVisible('agente')).toBe('Agente')
+  })
+  it('recordatorio por WhatsApp: manda lo que contestó el cliente', () => {
+    expect(avisoWhatsapp(reserva({}))).toBeNull()
+    expect(avisoWhatsapp(reserva({ recordatorio_estado: 'fallo' }))).toBeNull()
+    expect(avisoWhatsapp(reserva({ recordatorio_estado: 'enviado' }))?.texto).toBe('Recordatorio enviado, sin respuesta')
+    expect(avisoWhatsapp(reserva({ recordatorio_estado: 'enviado', respuesta_cliente: 'voy' }))).toEqual({ texto: 'Confirmó por WhatsApp', tono: 'ok' })
+    expect(avisoWhatsapp(reserva({ recordatorio_estado: 'enviado', respuesta_cliente: 'cambiar' }))?.tono).toBe('wait')
+    expect(avisoWhatsapp(reserva({ estado: 'cancelada', recordatorio_estado: 'enviado', respuesta_cliente: 'no_voy' }))?.texto).toBe('Canceló por WhatsApp')
+    // Cancelada por el restaurante tras el recordatorio: no se dice «sin respuesta».
+    expect(avisoWhatsapp(reserva({ estado: 'cancelada', recordatorio_estado: 'enviado' }))).toBeNull()
   })
 })
 
