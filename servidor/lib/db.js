@@ -377,7 +377,12 @@ export function crearDb({ url, clave, fetch: fetchFn = globalThis.fetch, timeout
     async apuntarRecordatorio(reserva_id, estado, sid = null) {
       const id = typeof reserva_id === 'string' ? reserva_id.trim() : ''
       if (!UUID.test(id)) throw new ErrorBase('sin_reserva')
-      await rpc('tobook_apuntar_recordatorio', { p_reserva: id, p_estado: estado, p_sid: sid })
+      // La función devuelve void: PostgREST contesta 204 sin cuerpo.
+      await pedir('rpc/tobook_apuntar_recordatorio', {
+        method: 'POST',
+        body: JSON.stringify({ p_reserva: id, p_estado: estado, p_sid: sid }),
+        sinCuerpo: true,
+      })
     },
 
     /**
