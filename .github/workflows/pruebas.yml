@@ -162,7 +162,7 @@ jobs:
           npx -y "$SUPABASE_CLI" status --workdir "$D" -o env > "$D/estado.env"
           cut -d= -f1 "$D/estado.env"
 
-      - name: Esperar al tiempo real y aplicar el SQL del repo
+      - name: Esperar al tiempo real y aplicar el SQL del repo (con el del recordatorio)
         run: |
           set -a; . "$RUNNER_TEMP/sbn/estado.env"; set +a
           ok=""
@@ -173,7 +173,7 @@ jobs:
             sleep 2
           done
           [ -n "$ok" ] || { echo "::error::realtime.messages no aparece tras 60 s"; exit 1; }
-          for f in supabase/tobook_fase0.sql supabase/tobook_pieza1.sql supabase/tobook_pieza1_funciones.sql supabase/tobook_pieza3.sql supabase/tobook_mesas.sql; do
+          for f in supabase/tobook_fase0.sql supabase/tobook_pieza1.sql supabase/tobook_pieza1_funciones.sql supabase/tobook_pieza3.sql supabase/tobook_mesas.sql supabase/tobook_recordatorios.sql; do
             echo "== $f"
             docker run --rm -i --network host postgres:17-alpine psql "$DB_URL" -v ON_ERROR_STOP=1 -q < "$f"
           done
