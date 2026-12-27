@@ -3,3 +3,10 @@
 .enlace::after { content: ""; position: absolute; inset: 0; }
 .enlace:focus-visible { outline: none; }
 .enlace:focus-visible::after { outline: 3px solid var(--brand); outline-offset: -3px; }
+
+/* Lo que pasó con el recordatorio por WhatsApp: una línea pequeña bajo las personas. */
+.whatsapp { margin: 2px 0 0; font-size: 0.8125rem; font-weight: 600; }
+.ok { color: var(--ok); }
+.wait { color: var(--wait); }
+.bad { color: var(--bad); }
+.info { color: var(--ink-2); font-weight: 500; }

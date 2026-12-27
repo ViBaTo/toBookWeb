@@ -193,14 +193,14 @@ isOneToOne: false
                   ]
                 },"tobook_reservas": {
                   Row: {
-                    "call_id": string | null,"cancelada_en": string | null,"comensales": number,"creada_por": string | null,"creado_en": string,"estado": string,"fecha": string,"hora": string,"id": string,"local_id": string,"mesa_a_mano": boolean,"mesa_id": string | null,"no_presentado": boolean,"nombre": string,"notas": string | null,"origen": string,"sustituye_a": string | null,"telefono": string | null
+                    "call_id": string | null,"cancelada_en": string | null,"comensales": number,"creada_por": string | null,"creado_en": string,"estado": string,"fecha": string,"hora": string,"id": string,"local_id": string,"mesa_a_mano": boolean,"mesa_id": string | null,"no_presentado": boolean,"nombre": string,"notas": string | null,"origen": string,"recordatorio_en": string | null,"recordatorio_estado": string | null,"recordatorio_sid": string | null,"respuesta_cliente": string | null,"respuesta_en": string | null,"sustituye_a": string | null,"telefono": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "call_id"?: string | null,"cancelada_en"?: string | null,"comensales": number,"creada_por"?: string | null,"creado_en"?: string,"estado"?: string,"fecha": string,"hora": string,"id"?: string,"local_id": string,"mesa_a_mano"?: boolean,"mesa_id"?: string | null,"no_presentado"?: boolean,"nombre": string,"notas"?: string | null,"origen"?: string,"sustituye_a"?: string | null,"telefono"?: string | null
+                    "call_id"?: string | null,"cancelada_en"?: string | null,"comensales": number,"creada_por"?: string | null,"creado_en"?: string,"estado"?: string,"fecha": string,"hora": string,"id"?: string,"local_id": string,"mesa_a_mano"?: boolean,"mesa_id"?: string | null,"no_presentado"?: boolean,"nombre": string,"notas"?: string | null,"origen"?: string,"recordatorio_en"?: string | null,"recordatorio_estado"?: string | null,"recordatorio_sid"?: string | null,"respuesta_cliente"?: string | null,"respuesta_en"?: string | null,"sustituye_a"?: string | null,"telefono"?: string | null
                   }
                   Update: {
-                    "call_id"?: string | null,"cancelada_en"?: string | null,"comensales"?: number,"creada_por"?: string | null,"creado_en"?: string,"estado"?: string,"fecha"?: string,"hora"?: string,"id"?: string,"local_id"?: string,"mesa_a_mano"?: boolean,"mesa_id"?: string | null,"no_presentado"?: boolean,"nombre"?: string,"notas"?: string | null,"origen"?: string,"sustituye_a"?: string | null,"telefono"?: string | null
+                    "call_id"?: string | null,"cancelada_en"?: string | null,"comensales"?: number,"creada_por"?: string | null,"creado_en"?: string,"estado"?: string,"fecha"?: string,"hora"?: string,"id"?: string,"local_id"?: string,"mesa_a_mano"?: boolean,"mesa_id"?: string | null,"no_presentado"?: boolean,"nombre"?: string,"notas"?: string | null,"origen"?: string,"recordatorio_en"?: string | null,"recordatorio_estado"?: string | null,"recordatorio_sid"?: string | null,"respuesta_cliente"?: string | null,"respuesta_en"?: string | null,"sustituye_a"?: string | null,"telefono"?: string | null
                   }
                   Relationships: [
                     {
@@ -263,7 +263,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "tobook_buscar_reservas":
+            "tobook_apuntar_recordatorio":
+{ Args: { "p_estado": string,"p_reserva": string,"p_sid"?: string }; Returns: undefined
+                           },
+"tobook_buscar_reservas":
 { Args: { "p_limite"?: number,"p_local": string,"p_texto": string }; Returns: {
               "call_id": string | null,
 "cancelada_en": string | null,
@@ -281,6 +284,11 @@ isOneToOne: false
 "nombre": string,
 "notas": string | null,
 "origen": string,
+"recordatorio_en": string | null,
+"recordatorio_estado": string | null,
+"recordatorio_sid": string | null,
+"respuesta_cliente": string | null,
+"respuesta_en": string | null,
 "sustituye_a": string | null,
 "telefono": string | null
             }[]
@@ -295,6 +303,9 @@ isOneToOne: false
                            },
 "tobook_cancelar":
 { Args: { "p_call_id"?: string,"p_fecha": string,"p_hora"?: string,"p_local": string,"p_telefono": string }; Returns: Json
+                           },
+"tobook_coger_recordatorios":
+{ Args: { "p_ahora": string,"p_limite"?: number,"p_solo_a"?: (string)[] }; Returns: Json
                            },
 "tobook_elegir_mesa":
 { Args: { "p_comensales": number,"p_excluir": string,"p_fecha": string,"p_hora": string,"p_local": string,"p_notas": string,"p_preferida": string }; Returns: string
@@ -327,6 +338,9 @@ isOneToOne: false
                            },
 "tobook_reservar":
 { Args: { "p_aforo": number,"p_call_id": string,"p_comensales": number,"p_creada_por"?: string,"p_desde": string,"p_fecha": string,"p_forzar"?: boolean,"p_hasta": string,"p_hora": string,"p_local": string,"p_nombre": string,"p_notas": string,"p_origen"?: string,"p_telefono": string }; Returns: Json
+                           },
+"tobook_respuesta_cliente":
+{ Args: { "p_ahora": string,"p_mensaje"?: string,"p_reserva": string,"p_respuesta": string,"p_telefono": string,"p_texto"?: string }; Returns: Json
                            },
 "tobook_resumen_mes":
 { Args: { "p_local": string,"p_mes": string }; Returns: Json

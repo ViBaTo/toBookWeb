@@ -5,7 +5,7 @@ import { leerDia, leerReserva } from '@/lib/lecturas/dia'
 import { agruparDia } from '@/lib/dominio/dia'
 import { ahora } from '@/lib/dominio/reloj'
 import { formatearDia, hhmm, horaEnMadrid, hoyEnMadrid } from '@/lib/dominio/fechas'
-import { estadoVisible, idsSustituidos, llamadaDeReserva, origenVisible, reservaViva } from '@/lib/dominio/reservas'
+import { avisoWhatsapp, estadoVisible, idsSustituidos, llamadaDeReserva, origenVisible, reservaViva } from '@/lib/dominio/reservas'
 import { personas } from '@/lib/dominio/textos'
 import { Cargando } from '@/componentes/Cargando'
 import { Etiqueta } from '@/componentes/Etiqueta'
@@ -81,6 +81,12 @@ async function ContenidoFicha({ params }: { params: Promise<{ id: string }> }) {
           <dt className="field__label">Origen</dt>
           <dd className="field__value">{origenVisible(r.origen)}</dd>
         </div>
+        {avisoWhatsapp(r) ? (
+          <div className="field">
+            <dt className="field__label">WhatsApp</dt>
+            <dd className="field__value">{avisoWhatsapp(r)?.texto}</dd>
+          </div>
+        ) : null}
       </dl>
       <FichaAcciones reserva={r} estado={estado} yaPaso={yaPaso} hoy={hoy} horaAhora={horaAhora} llamada={llamada} />
       </div>
