@@ -1,0 +1,15 @@
+.tabla { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tabla th, .tabla td { padding: var(--sp-3) var(--sp-2); border-bottom: 0.5px solid var(--line); text-align: left; vertical-align: middle; }
+.tabla thead th { padding-block: var(--sp-2); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: 600; color: var(--ink-2); border-bottom-color: var(--line-strong); white-space: nowrap; }
+.tabla thead button { font: inherit; color: inherit; cursor: pointer; }
+.tabla thead th[aria-sort='ascending'], .tabla thead th[aria-sort='descending'] { color: var(--ink); }
+.tabla tbody tr:hover { background: var(--bg-soft); }
+.num { text-align: right !important; }
+.local { font-weight: 600; text-align: left; cursor: pointer; color: var(--ink); }
+.local:hover { color: var(--brand); }
+.ocupacion { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); font-weight: 600; white-space: nowrap; }
+.barra { display: inline-block; width: 80px; height: 4px; background: var(--line); overflow: hidden; border-radius: 2px; }
+.barra span { display: block; height: 100%; background: var(--ink); }
+.barra span[data-lleno] { background: var(--wait); }
+.palabra { font-size: var(--fs-small); color: var(--wait); font-weight: 600; }
+.pend { color: var(--bad); font-weight: 600; }

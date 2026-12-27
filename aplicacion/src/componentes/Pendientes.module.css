@@ -1,0 +1,22 @@
+.cabeza { display: flex; align-items: baseline; gap: var(--sp-2); }
+.cuenta { font-weight: 400; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.fila {
+  position: relative;
+  display: grid; grid-template-columns: 40px 1fr auto;
+  column-gap: var(--sp-3); align-items: center;
+  min-height: var(--tap);
+  padding: var(--sp-3) var(--sp-4);
+}
+.fila + .fila::before { content: ""; position: absolute; top: 0; right: 0; left: calc(var(--sp-4) + 40px + var(--sp-3)); border-top: 0.5px solid var(--line); }
+.icono { align-self: start; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--bg-soft); color: var(--ink); }
+.tag { margin-bottom: var(--sp-1); }
+.titulo { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; overflow-wrap: anywhere; }
+.abrir { font-weight: inherit; text-align: left; }
+.abrir::after { content: ""; position: absolute; inset: 0; }
+.abrir:focus-visible { outline: none; }
+.abrir:focus-visible::after { outline: 3px solid var(--brand); outline-offset: -3px; }
+.motivo { font-size: var(--fs-sub); line-height: var(--lh-sub); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.motivo time { font-variant-numeric: tabular-nums; }
+.hecho { position: relative; z-index: 1; height: var(--tap); padding: 0 var(--sp-3); gap: var(--sp-1); font-size: var(--fs-sub); line-height: var(--lh-sub); }
+.vacio { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--tap); padding: var(--sp-3) 0; border-block: 0.5px solid var(--line); color: var(--ink-2); }
+.texto { margin: var(--sp-3) 0 var(--sp-5); overflow-wrap: anywhere; }

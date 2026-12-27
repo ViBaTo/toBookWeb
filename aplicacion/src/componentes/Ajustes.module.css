@@ -1,0 +1,76 @@
+/* Ajustes del local y equipo (solo el dueño) */
+.ficha section + section, .equipo { margin-top: var(--sp-6); }
+.ficha :global(.section-title), .equipo :global(.section-title) { margin-bottom: var(--sp-2); }
+.etiqueta { font-size: var(--fs-sub); line-height: var(--lh-sub); color: var(--ink-2); }
+.area { min-height: calc(2 * var(--lh-body)); resize: none; padding-top: var(--sp-1); }
+.nota { margin: var(--sp-2) 0; }
+.select { appearance: none; text-align-last: right; color: var(--ink); cursor: pointer; }
+
+.chip {
+  min-height: 36px; padding: 0 var(--sp-3);
+  border-radius: var(--r-field);
+  background: var(--bg-soft);
+  font-size: var(--fs-sub); line-height: var(--lh-sub); font-weight: 600;
+  cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.chip:active { opacity: .7; }
+.extras { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+
+.turnos { list-style: none; margin: 0; padding: 0; border-top: 0.5px solid var(--line); }
+.turno { padding: var(--sp-3) 0; border-bottom: 0.5px solid var(--line); display: grid; gap: var(--sp-3); }
+.turnoCabeza { display: flex; align-items: baseline; gap: var(--sp-2); }
+.turnoCabeza .quitar { margin-left: auto; }
+.dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--sp-1); }
+.dias .chip { padding: 0; }
+.horas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.horas label { display: grid; gap: 2px; }
+.campo {
+  width: 100%; min-height: var(--tap); padding: 0 var(--sp-3);
+  border: 1px solid var(--line-strong); border-radius: var(--r-field);
+  background: var(--surface); color: var(--ink);
+  font: inherit; font-size: var(--fs-body); font-variant-numeric: tabular-nums;
+}
+.campo:focus-visible { outline: 2px solid var(--brand); outline-offset: -1px; }
+
+.quitar {
+  display: inline-grid; place-items: center; flex: none;
+  width: 32px; height: 32px; border-radius: var(--r-field);
+  color: var(--ink-2); cursor: pointer;
+}
+.quitar:hover { background: var(--bg-soft); color: var(--bad); }
+
+.cerrados { list-style: none; margin: 0 0 var(--sp-2); padding: 0; border-top: 0.5px solid var(--line); }
+.cerrados li { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap); border-bottom: 0.5px solid var(--line); }
+.anadir { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
+.anadir .campo { flex: 1; min-width: 0; }
+
+.error { margin: var(--sp-2) 0 0; color: var(--bad); font-weight: 600; font-size: var(--fs-sub); line-height: var(--lh-sub); }
+.ok { margin: var(--sp-2) 0 0; color: var(--ok); font-weight: 600; font-size: var(--fs-sub); line-height: var(--lh-sub); }
+
+/* Pie fijo con «Guardar»: encima de las pestañas en el móvil, al pie de la columna en el iPad */
+.pie {
+  position: sticky; bottom: calc(60px + env(safe-area-inset-bottom, 0px)); z-index: 5;
+  margin: var(--sp-6) calc(-1 * var(--gutter)) 0; padding: var(--sp-3) var(--gutter);
+  background: var(--surface); box-shadow: var(--shadow-float);
+}
+.botones { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+.botones :global(.btn--primary) { min-width: 140px; }
+.confirmar p { margin: 0 0 var(--sp-3); color: var(--wait); font-weight: 600; font-size: var(--fs-sub); line-height: var(--lh-sub); }
+.confirmar div { display: flex; gap: var(--sp-2); justify-content: flex-end; }
+
+.persona { padding-block: var(--sp-2); }
+.quien { display: flex; flex-direction: column; min-width: 0; }
+.correo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.siNo { display: flex; }
+.siNo :global(.btn--text):first-child { color: var(--bad); }
+
+/* iPad en horizontal y ordenador: la ficha a la izquierda, el equipo a la derecha */
+.columnas { display: block; }
+@media (min-width: 768px) {
+  .pie { bottom: 0; margin-inline: 0; border-radius: var(--r-card); }
+}
+@media (min-width: 1024px) {
+  .columnas { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--sp-8); align-items: start; }
+  .columnas .equipo { margin-top: 0; position: sticky; top: var(--sp-4); }
+}

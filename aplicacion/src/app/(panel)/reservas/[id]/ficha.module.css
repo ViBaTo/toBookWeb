@@ -1,0 +1,15 @@
+.estado { margin: calc(-1 * var(--sp-3)) 0 var(--sp-4); }
+.datos { margin-top: 0; }
+.datos dd { margin: 0; }
+
+/* iPad en horizontal y ordenador: la lista del día a la izquierda y la ficha a la derecha */
+.columnas { display: block; }
+.ficha { min-width: 0; }
+.dia { min-width: 0; }
+.diaTitulo { margin: var(--sp-2) 0 var(--sp-3); font-weight: 600; }
+.diaTitulo a { color: var(--brand); }
+@media (min-width: 1024px) {
+  .columnas { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: 0 var(--sp-6); align-items: start; }
+  .dia { position: sticky; top: 0; max-height: 100vh; max-height: 100dvh; overflow-y: auto; padding-bottom: var(--sp-6); }
+  .ficha { max-width: var(--lectura); padding-left: var(--sp-6); border-left: 0.5px solid var(--line); }
+}

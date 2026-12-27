@@ -1,0 +1,42 @@
+.item { position: relative; }
+.badge {
+  position: absolute; top: 2px; left: calc(50% + 6px);
+  min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--bad); color: var(--on-brand);
+  font-size: var(--fs-small); line-height: 20px; font-weight: 600; text-align: center;
+}
+
+/* ─── Menú lateral (iPad y ordenador) ─── */
+.lateral { display: none; }
+
+@media (min-width: 768px) {
+  .abajo { display: none; }
+  .lateral {
+    position: fixed; z-index: 20; top: 0; bottom: 0; left: 0;
+    width: var(--lateral);
+    display: flex; flex-direction: column; gap: var(--sp-4);
+    padding: calc(var(--sp-4) + env(safe-area-inset-top, 0px)) var(--sp-2) calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+    border-right: 0.5px solid var(--line-strong);
+    background: var(--surface);
+  }
+  .marca { padding: 0 var(--sp-2); font-weight: 700; font-size: var(--fs-sub); letter-spacing: -0.2px; text-align: center; }
+  .grupo { display: flex; flex-direction: column; gap: 2px; }
+  .pie { margin-top: auto; }
+  .opcion {
+    position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-height: 56px; padding: var(--sp-1);
+    border-radius: var(--r-field);
+    color: var(--ink-2); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: 500;
+  }
+  .opcion:hover { background: var(--bg-soft); color: var(--ink); }
+  .opcion[aria-current='page'] { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+  .opcion .badge { top: 4px; }
+}
+
+@media (min-width: 1200px) {
+  .marca { text-align: left; font-size: var(--fs-body); padding: 0 var(--sp-3); }
+  .opcion { flex-direction: row; justify-content: flex-start; gap: var(--sp-3); min-height: var(--tap); padding: 0 var(--sp-3); font-size: var(--fs-body); line-height: var(--lh-body); }
+  .opcion .badge { position: static; margin-left: auto; }
+}

@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>toBook · Reserva nueva</title>
+<meta name="claude:search" content="Maqueta estática de la hoja «Reserva nueva» del panel de toBook, con la que el personal apunta una reserva a mano. Muestra personas, día, hora, nombre, teléfono y nota, y el aviso de aforo en línea bajo las horas con el botón «Guardar igualmente». Datos de ejemplo inventados.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  /* Página de maqueta: la ventana no se desplaza; lo único que se desplaza es el cuerpo de la hoja */
+  body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+
+  /* Franja de maqueta (fuera de la pantalla) */
+  .mq-bar {
+    flex: none;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 0 var(--sp-4);
+    padding: 0 var(--gutter);
+    background: var(--line);
+    font-size: var(--fs-small); line-height: var(--lh-small);
+    color: var(--ink-2);
+  }
+  .mq-bar a {
+    display: inline-flex; align-items: center; min-height: var(--tap);
+    color: var(--ink);
+  }
+  .mq-switch { display: flex; gap: var(--sp-4); }
+  .mq-switch a[aria-current="true"] { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  /* Referencias: al final del cuerpo desplazable de la hoja, no debajo de la página */
+  .mq-refs {
+    margin-top: var(--sp-7); padding-top: var(--sp-4);
+    border-top: 0.5px solid var(--line);
+    font-size: var(--fs-small); line-height: var(--lh-small);
+    color: var(--ink-2);
+  }
+  .mq-refs a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+
+  /* Escenario: ocupa el resto de la ventana; la hoja y el fondo oscurecido viven dentro */
+  .stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .stage .screen { min-height: 100%; }
+  .stage .sheet-backdrop { position: absolute; inset: 0; }
+
+  /* Hoja: columna de tres piezas. Cabecera y pie quietos; solo el cuerpo se desplaza */
+  .stage .sheet {
+    position: absolute;
+    top: var(--sp-3); bottom: 0; left: 0; right: 0;
+    max-height: none;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    padding: var(--sp-2) 0 0;
+  }
+  .stage .sheet::before { flex: none; }
+
+  /* A partir de 600 px: tarjeta centrada, como la hoja modal de iPad y Mac */
+  @media (min-width: 600px) {
+    .stage .sheet {
+      top: 50%; bottom: auto; left: 50%; right: auto;
+      width: min(var(--app-max), calc(100% - var(--sp-7)));
+      max-height: min(90vh, calc(100% - var(--sp-7)));
+      max-height: min(90dvh, calc(100% - var(--sp-7)));
+      transform: translate(-50%, -50%);
+      border-radius: var(--r-sheet);
+      padding-top: var(--sp-3);
+    }
+    .stage .sheet::before { display: none; }
+  }
+
+  /* Cabecera de la hoja: Cancelar a la izquierda, título centrado */
+  .sheet__head {
+    flex: none;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    padding: 0 var(--sp-2) var(--sp-2);
+  }
+  .sheet__head .btn--text { justify-self: start; font-weight: 400; }
+  .sheet__title { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; text-align: center; }
+
+  /* Cuerpo: el único sitio que se desplaza */
+  .sheet__body {
+    flex: 1 1 auto; min-height: 0;
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: var(--sp-2) var(--gutter) var(--sp-6);
+  }
+  .sheet .group__footer + .group { margin-top: var(--sp-5); }
+
+  /* Bloques dentro del grupo de personas, día y hora */
+  .blk { position: relative; padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+  .blk + .blk::before {
+    content: ""; position: absolute; top: 0; left: var(--sp-4); right: 0;
+    border-top: 0.5px solid var(--line-strong);
+  }
+  .blk__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+  .blk__label { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 400; }
+  .blk__value { font-size: var(--fs-body); line-height: var(--lh-body); color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Botón de opción: UNA sola forma para personas, día y hora (rectángulo radio 6, 48 px de alto) */
+  .chip {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    width: 100%; min-height: calc(var(--tap) + var(--sp-1));
+    padding: var(--sp-1) 0;
+    border-radius: var(--r-field);
+    background: var(--bg-soft);
+    font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+  .chip:active { opacity: .7; }
+  .chip__state { font-size: var(--fs-small); line-height: var(--lh-small); font-weight: 400; color: var(--ink-2); }
+  .chip[aria-pressed="true"] .chip__state { color: var(--surface); }
+
+  /* 1–9 y «10+» en dos filas de cinco: cada botón mide ≥ 44 px de ancho a 390 */
+  .party { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sp-2); }
+  .party-more { margin-top: var(--sp-2); }
+  .party-more .field { border-radius: var(--r-field); background: var(--bg-soft); }
+
+  .days { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
+  .days .chip { flex-direction: row; gap: var(--sp-2); }
+
+  /* Horas en rejilla de cuatro: «casi llena» cabe a 13 px sin apretarse (≈ 75 px por botón a 390) */
+  .hours { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); }
+  /* Llena del todo: atenuada (sin relleno, borde fino, cifra gris) y la palabra «llena». Se puede tocar igualmente */
+  .hours .chip.is-full { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-2); font-weight: 500; }
+  .hours .chip.is-full[aria-pressed="true"] { background: var(--ink); box-shadow: none; color: var(--surface); font-weight: 600; }
+
+  /* Aviso de aforo EN LÍNEA, justo debajo de las horas: no tapa nada */
+  .alert {
+    display: grid; grid-template-columns: auto 1fr; column-gap: var(--sp-2); align-items: start;
+    margin-top: var(--sp-3); padding: var(--sp-1) 0 0 var(--sp-3);
+    border-left: 2px solid var(--wait);   /* aviso sin caja: una raya de color a la izquierda */
+  }
+  .alert .icon { width: 20px; height: 20px; margin-top: 1px; color: var(--wait); }
+  .alert__body { min-width: 0; }
+  .alert__title { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; color: var(--wait); font-variant-numeric: tabular-nums; }
+  .alert__word { display: block; font-size: var(--fs-small); line-height: var(--lh-small); font-weight: 600; color: var(--wait); }
+  .alert__why { margin-top: var(--sp-1); font-size: var(--fs-sub); line-height: var(--lh-sub); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .alert__text { font-size: var(--fs-sub); line-height: var(--lh-sub); color: var(--ink); }
+  .alert .btn--text { margin-left: calc(-1 * var(--sp-2)); }
+
+  /* Nombre, Teléfono y Nota: el mismo patrón, etiqueta encima */
+  .field__opt { color: var(--ink-2); font-size: var(--fs-sub); margin-left: var(--sp-1); }
+  .field--stack .field__label { font-size: var(--fs-sub); line-height: var(--lh-sub); color: var(--ink-2); }
+  .field__area { min-height: calc(3 * var(--lh-body)); resize: none; padding-top: var(--sp-1); }
+
+  /* Pie fijo: solo el botón principal */
+  .stage .sheet__footer {
+    position: static; flex: none;
+    margin: 0;
+    padding: var(--sp-3) var(--gutter) calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+    border-top: 0.5px solid var(--line);
+  }
+</style>
+</head>
+<body>
+
+<!-- Iconos: trazo 1.75, dibujados a mano -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 9.5 17 19 7.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 19.5c1.2-3.3 3.9-5 7-5s5.8 1.7 7 5"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 11v2M7.5 8.5v7M11 5.5v13M14.5 8.5v7M18 10v4M21 11.5v1"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 4 21 19.5H3Z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
+</svg>
+
+<nav class="mq-bar" aria-label="Maqueta">
+  <a href="index.html">← Todas las pantallas</a>
+  <div class="mq-switch">
+    <a href="#" id="mq-normal" aria-current="true">Sin aviso</a>
+    <a href="#aviso" id="mq-aviso">Ver con aviso de aforo</a>
+  </div>
+</nav>
+
+<div class="stage">
+
+  <!-- Fondo: «Hoy» atenuado, inerte -->
+  <div class="screen" aria-hidden="true" inert>
+    <header class="topbar">
+      <span class="topbar__venue">Casa Lola <svg class="icon"><use href="#i-chevron-down"/></svg></span>
+      <span class="topbar__day">sáb 12 dic</span>
+    </header>
+    <p class="large-title">Hoy</p>
+    <ul class="group">
+      <li class="row-res">
+        <span class="row-res__time">20:30</span>
+        <div class="row-res__body">
+          <p class="row-res__name">Lucía Martín</p>
+          <p class="row-res__meta">4 personas · Terraza</p>
+          <span class="row-res__src"><svg class="icon"><use href="#i-wave"/></svg>Agente</span>
+        </div>
+        <div class="row-res__aside"><span class="tag tag--ok"><svg class="icon"><use href="#i-check"/></svg>Confirmada</span></div>
+      </li>
+      <li class="row-res">
+        <span class="row-res__time">21:00</span>
+        <div class="row-res__body">
+          <p class="row-res__name">María del Carmen Fernández-Villaverde</p>
+          <p class="row-res__meta">6 personas · Sala</p>
+          <p class="row-res__note">Celebran un cumpleaños y traen tarta. Una persona es celíaca y otra va en silla de ruedas. Prefieren mesa lejos de la puerta.</p>
+          <span class="row-res__src"><svg class="icon"><use href="#i-person"/></svg>Personal</span>
+        </div>
+        <div class="row-res__aside"><span class="tag tag--wait"><svg class="icon"><use href="#i-clock"/></svg>Sin confirmar</span></div>
+      </li>
+      <li class="row-res row-res--cancelled">
+        <span class="row-res__time">21:15</span>
+        <div class="row-res__body">
+          <p class="row-res__name">Andrés Gil</p>
+          <p class="row-res__meta">2 personas · Sala</p>
+          <span class="row-res__src"><svg class="icon"><use href="#i-wave"/></svg>Agente</span>
+        </div>
+        <div class="row-res__aside"><span class="tag tag--bad"><svg class="icon"><use href="#i-x"/></svg>Cancelada</span></div>
+      </li>
+    </ul>
+  </div>
+
+  <div class="sheet-backdrop"></div>
+
+  <!-- Hoja: Reserva nueva -->
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <header class="sheet__head">
+      <button type="button" class="btn btn--text">Cancelar</button>
+      <h1 class="sheet__title" id="sheet-title">Reserva nueva</h1>
+    </header>
+
+    <div class="sheet__body">
+      <form id="form" novalidate>
+        <!-- Personas, día y hora -->
+        <div class="group">
+          <section class="blk" aria-labelledby="h-party">
+            <div class="blk__head">
+              <h2 class="blk__label" id="h-party">Personas</h2>
+              <span class="blk__value" id="v-party">2 personas</span>
+            </div>
+            <ul class="party" aria-labelledby="h-party">
+              <li><button type="button" class="chip" data-party="1" aria-pressed="false">1</button></li>
+              <li><button type="button" class="chip" data-party="2" aria-pressed="true">2</button></li>
+              <li><button type="button" class="chip" data-party="3" aria-pressed="false">3</button></li>
+              <li><button type="button" class="chip" data-party="4" aria-pressed="false">4</button></li>
+              <li><button type="button" class="chip" data-party="5" aria-pressed="false">5</button></li>
+              <li><button type="button" class="chip" data-party="6" aria-pressed="false">6</button></li>
+              <li><button type="button" class="chip" data-party="7" aria-pressed="false">7</button></li>
+              <li><button type="button" class="chip" data-party="8" aria-pressed="false">8</button></li>
+              <li><button type="button" class="chip" data-party="9" aria-pressed="false">9</button></li>
+              <li><button type="button" class="chip" data-party="more" aria-pressed="false" aria-label="10 o más">10+</button></li>
+            </ul>
+            <div class="party-more" id="party-more" hidden>
+              <div class="field">
+                <label class="field__label" for="party-n">¿Cuántas?</label>
+                <input class="field__input num" id="party-n" type="number" inputmode="numeric" min="10" max="60" value="12">
+              </div>
+            </div>
+          </section>
+
+          <section class="blk" aria-labelledby="h-day">
+            <div class="blk__head">
+              <h2 class="blk__label" id="h-day">Día</h2>
+              <span class="blk__value" id="v-day">sábado 12 dic</span>
+            </div>
+            <ul class="days" aria-labelledby="h-day">
+              <li><button type="button" class="chip" data-day="hoy" aria-pressed="true">Hoy</button></li>
+              <li><button type="button" class="chip" data-day="manana" aria-pressed="false">Mañana</button></li>
+              <li><button type="button" class="chip" data-day="otro" aria-pressed="false"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-calendar"/></svg>Otro día</button></li>
+            </ul>
+          </section>
+
+          <section class="blk" aria-labelledby="h-hour" id="blk-hour">
+            <div class="blk__head">
+              <h2 class="blk__label" id="h-hour">Hora</h2>
+              <span class="blk__value" id="v-hour">21:00</span>
+            </div>
+            <ul class="hours" id="hours" aria-labelledby="h-hour">
+              <li><button type="button" class="chip" data-hour="20:00" aria-pressed="false">20:00</button></li>
+              <li><button type="button" class="chip" data-hour="20:15" aria-pressed="false">20:15</button></li>
+              <li><button type="button" class="chip" data-hour="20:30" aria-pressed="false">20:30</button></li>
+              <li><button type="button" class="chip" data-hour="20:45" aria-pressed="false">20:45</button></li>
+              <li><button type="button" class="chip is-near" data-hour="21:00" aria-pressed="true">21:00 <span class="chip__state">casi llena</span></button></li>
+              <li><button type="button" class="chip" data-hour="21:15" aria-pressed="false">21:15</button></li>
+              <li><button type="button" class="chip is-full" data-hour="21:30" aria-pressed="false">21:30 <span class="chip__state">llena</span></button></li>
+              <li><button type="button" class="chip is-full" data-hour="21:45" aria-pressed="false">21:45 <span class="chip__state">llena</span></button></li>
+              <li><button type="button" class="chip" data-hour="22:00" aria-pressed="false">22:00</button></li>
+              <li><button type="button" class="chip" data-hour="22:15" aria-pressed="false">22:15</button></li>
+              <li><button type="button" class="chip" data-hour="22:30" aria-pressed="false">22:30</button></li>
+              <li><button type="button" class="chip" data-hour="22:45" aria-pressed="false">22:45</button></li>
+            </ul>
+
+            <!-- Aviso de aforo: aquí, donde está el problema -->
+            <div role="status">
+              <div class="alert" id="alert" hidden>
+                <svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>
+                <div class="alert__body">
+                  <p class="alert__title"><span class="alert__word">Pasa del aforo</span>Con esta mesa, la cena queda en <span id="a-total">44</span> de <span class="a-cap">40</span></p>
+                  <p class="alert__why">A las <span id="a-hour">21:00</span> ya hay <span id="a-booked">38</span> de <span class="a-cap">40</span>; con <span id="a-party">estas 6 personas</span> se pasa en <span id="a-over">4</span>.</p>
+                  <p class="alert__text">Tú conoces tu sala: si te cabe, guárdala igualmente.</p>
+                  <button type="button" class="btn btn--text" id="change-hour">Elegir otra hora</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Quién -->
+        <div class="group">
+          <div class="field field--stack">
+            <label class="field__label" for="nombre">Nombre</label>
+            <input class="field__input" id="nombre" name="nombre" type="text" autocomplete="off" value="Javier Ortega">
+          </div>
+          <div class="field field--stack">
+            <label class="field__label" for="tel">Teléfono<span class="field__opt">opcional</span></label>
+            <input class="field__input num" id="tel" name="tel" type="tel" inputmode="tel" autocomplete="off" value="600 000 014">
+          </div>
+        </div>
+        <p class="group__footer">Si pones su móvil, le llega la confirmación por WhatsApp.</p>
+
+        <!-- Nota -->
+        <div class="group">
+          <div class="field field--stack">
+            <label class="field__label" for="nota">Nota</label>
+            <textarea class="field__input field__area" id="nota" name="nota" rows="2">Mesa en terraza si se puede</textarea>
+          </div>
+        </div>
+      </form>
+
+      <p class="mq-refs">Referencias (maqueta):
+        <a href="https://mobbin.com/screens/dc145896-87af-489f-8b4d-281a40fe3975?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Resy</a> (orden, hoja y fila de personas) ·
+        <a href="https://mobbin.com/screens/38f30c53-d4f4-4541-8202-ec2d25943fe2?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Google Health</a> (datos agrupados en tarjetas, botón fijo abajo) ·
+        <a href="https://mobbin.com/screens/04956d6d-fdf7-4fd3-95fb-d6cf8c9f8ae5?utm_source=claude&amp;utm_medium=ai-assistant&amp;utm_source_platform=mcp">Brick</a> (aviso sin bloquear y «Guardar igualmente»).
+      </p>
+    </div>
+
+    <!-- Pie fijo: solo el botón principal -->
+    <div class="sheet__footer">
+      <button type="submit" form="form" class="btn btn--primary btn--block" id="save">Guardar reserva</button>
+    </div>
+  </section>
+</div>
+
+<script>
+{
+  const CAP = 40;
+  const NEAR = 3; // con 3 sitios libres o menos, la hora sale «casi llena»
+  // Personas ya sentadas a cada hora de la cena (inventado)
+  const BOOKED = {
+    hoy:    { "20:00": 14, "20:15": 18, "20:30": 22, "20:45": 30, "21:00": 38, "21:15": 33, "21:30": 40, "21:45": 40, "22:00": 24, "22:15": 12, "22:30": 8, "22:45": 4 },
+    manana: { "20:00": 6, "20:15": 8, "20:30": 10, "20:45": 14, "21:00": 20, "21:15": 18, "21:30": 22, "21:45": 16, "22:00": 8, "22:15": 6, "22:30": 2, "22:45": 0 },
+    otro:   { "20:00": 2, "20:15": 2, "20:30": 4, "20:45": 6, "21:00": 12, "21:15": 10, "21:30": 8, "21:45": 6, "22:00": 4, "22:15": 2, "22:30": 0, "22:45": 0 }
+  };
+  const DAY_TEXT = { hoy: "sábado 12 dic", manana: "domingo 13 dic", otro: "lunes 14 dic" };
+
+  const state = { party: 2, more: false, day: "hoy", hour: "21:00" };
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => document.querySelectorAll(s);
+  const moreInput = $("#party-n");
+  const mins = (h) => { const [a, b] = h.split(":").map(Number); return a * 60 + b; };
+
+  function render() {
+    $$("[data-party]").forEach((b) => {
+      const on = state.more ? b.dataset.party === "more" : b.dataset.party === String(state.party);
+      b.setAttribute("aria-pressed", on);
+    });
+    $("#party-more").hidden = !state.more;
+    $("#v-party").textContent = state.party + (state.party === 1 ? " persona" : " personas");
+
+    $$("[data-day]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.day === state.day));
+    $("#v-day").textContent = DAY_TEXT[state.day];
+
+    const booked = BOOKED[state.day];
+    $$("[data-hour]").forEach((b) => {
+      const h = b.dataset.hour;
+      const full = booked[h] >= CAP;
+      const near = !full && CAP - booked[h] <= NEAR;
+      b.classList.toggle("is-full", full);
+      b.classList.toggle("is-near", near);
+      const word = full ? "llena" : near ? "casi llena" : "";
+      b.innerHTML = h + (word ? ' <span class="chip__state">' + word + "</span>" : "");
+      b.setAttribute("aria-pressed", h === state.hour);
+    });
+    $("#v-hour").textContent = state.hour;
+
+    const already = booked[state.hour];
+    const total = already + state.party;
+    const over = total > CAP;
+    $("#alert").hidden = !over;
+    if (over && !render.shown) requestAnimationFrame(() => $("#alert").scrollIntoView({ block: "nearest" }));
+    render.shown = over;
+    $("#a-total").textContent = total;
+    $("#a-hour").textContent = state.hour;
+    $("#a-booked").textContent = already;
+    $("#a-party").textContent = state.party === 1 ? "esta persona" : "estas " + state.party + " personas";
+    $("#a-over").textContent = total - CAP;
+    $$(".a-cap").forEach((s) => { s.textContent = CAP; });
+    $("#save").textContent = over ? "Guardar igualmente" : "Guardar reserva";
+  }
+
+  const MORE_MIN = 10;
+  $$("[data-party]").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.party === "more") { state.more = true; state.party = Math.max(MORE_MIN, Number(moreInput.value) || MORE_MIN); }
+    else { state.more = false; state.party = Number(b.dataset.party); }
+    render();
+    if (state.more) moreInput.focus();
+  }));
+  moreInput.addEventListener("input", () => { state.party = Math.max(MORE_MIN, Number(moreInput.value) || MORE_MIN); render(); });
+  $$("[data-day]").forEach((b) => b.addEventListener("click", () => { state.day = b.dataset.day; render(); }));
+  $$("[data-hour]").forEach((b) => b.addEventListener("click", () => { state.hour = b.dataset.hour; render(); }));
+
+  // «Elegir otra hora»: lleva el foco a la hora más cercana en la que sí caben
+  $("#change-hour").addEventListener("click", () => {
+    const booked = BOOKED[state.day];
+    const now = mins(state.hour);
+    const fits = [...$$("[data-hour]")]
+      .filter((b) => booked[b.dataset.hour] + state.party <= CAP)
+      .sort((a, b) => Math.abs(mins(a.dataset.hour) - now) - Math.abs(mins(b.dataset.hour) - now));
+    const target = fits[0] || $("#hours [aria-pressed='true']");
+    target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    target.focus({ preventScroll: true });
+  });
+  $("#form").addEventListener("submit", (e) => e.preventDefault());
+
+  // Conmutador de maqueta
+  function fromHash() {
+    const aviso = location.hash === "#aviso";
+    if (aviso) Object.assign(state, { party: 6, more: false, day: "hoy", hour: "21:00" });
+    else Object.assign(state, { party: 2, more: false, day: "hoy", hour: "21:00" });
+    $("#mq-aviso").setAttribute("aria-current", aviso);
+    $("#mq-normal").setAttribute("aria-current", !aviso);
+    render();
+  }
+  window.addEventListener("hashchange", fromHash);
+  fromHash();
+}
+</script>
+</body>
+</html>
